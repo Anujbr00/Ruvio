@@ -53,6 +53,17 @@ pub fn search_paused() -> bool {
 /// Execute one scraper's `getStreams`. Errors yield an empty list (Kotlin
 /// logs and returns []), except hard failures (missing engine) which bail.
 pub async fn execute_scraper(call: ScraperCall) -> Result<Vec<PluginRuntimeResult>> {
+    execute_scraper_timeout(call, PLUGIN_TIMEOUT_MS).await
+}
+
+/// `execute_scraper` with an explicit budget. The deadline is enforced
+/// inside `run_scraper_raw` (racing the JS promise) rather than by
+/// cancelling the outer future, so runtime teardown always runs even on
+/// timeout. Errors and timeouts yield an empty list.
+async fn execute_scraper_timeout(
+    call: ScraperCall,
+    timeout_ms: u64,
+) -> Result<Vec<PluginRuntimeResult>> {
     if call.respect_search_pause {
         while search_paused() {
             tokio::time::sleep(std::time::Duration::from_millis(200)).await;
@@ -60,7 +71,7 @@ pub async fn execute_scraper(call: ScraperCall) -> Result<Vec<PluginRuntimeResul
     }
     #[cfg(not(feature = "js"))]
     {
-        let _ = call;
+        let _ = (call, timeout_ms);
         bail!("Plugin JS runtime requires the `js` Cargo feature (rquickjs). Rebuild with --features js")
     }
     #[cfg(feature = "js")]
@@ -69,19 +80,10 @@ pub async fn execute_scraper(call: ScraperCall) -> Result<Vec<PluginRuntimeResul
             .acquire()
             .await
             .map_err(|_| anyhow!("plugin semaphore closed"))?;
-        match tokio::time::timeout(
-            std::time::Duration::from_millis(PLUGIN_TIMEOUT_MS),
-            run_scraper_inner(call),
-        )
-        .await
-        {
-            Ok(Ok(results)) => Ok(results),
-            Ok(Err(e)) => {
+        match run_scraper_inner(call, timeout_ms).await {
+            Ok(results) => Ok(results),
+            Err(e) => {
                 tracing::warn!("scraper execution failed: {e:#}");
-                Ok(Vec::new())
-            }
-            Err(_) => {
-                tracing::warn!("scraper timed out after {PLUGIN_TIMEOUT_MS}ms");
                 Ok(Vec::new())
             }
         }
@@ -108,7 +110,7 @@ pub async fn get_settings_layout(code: &str, scraper_id: &str) -> Result<Option<
             tmdb_api_key: None,
             respect_search_pause: false,
         };
-        let raw = run_scraper_raw(call, true).await?;
+        let raw = run_scraper_raw(call, true, PLUGIN_TIMEOUT_MS).await?;
         Ok(Some(raw))
     }
 }
@@ -120,15 +122,15 @@ pub fn wrap_plugin_module(code: &str) -> String {
 }
 
 #[cfg(feature = "js")]
-async fn run_scraper_inner(call: ScraperCall) -> Result<Vec<PluginRuntimeResult>> {
-    let raw_result = run_scraper_raw(call, false).await?;
+async fn run_scraper_inner(call: ScraperCall, timeout_ms: u64) -> Result<Vec<PluginRuntimeResult>> {
+    let raw_result = run_scraper_raw(call, false, timeout_ms).await?;
     Ok(parse_plugin_results(&raw_result))
 }
 
 #[cfg(feature = "js")]
-async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<String> {
+async fn run_scraper_raw(call: ScraperCall, settings_mode: bool, timeout_ms: u64) -> Result<String> {
     use rquickjs::function::Async;
-    use rquickjs::{async_with, AsyncContext, AsyncRuntime, Function, Promise};
+    use rquickjs::{async_with, AsyncContext, AsyncRuntime, Ctx, Function, Promise};
     use std::collections::BTreeMap;
     use std::sync::Mutex as StdMutexSafe;
 
@@ -143,6 +145,10 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
 
     let captured: Arc<StdMutexSafe<Option<String>>> = Arc::new(StdMutexSafe::new(None));
     let timers: Arc<StdMutexSafe<TimerState>> = Arc::new(StdMutexSafe::new(TimerState::default()));
+    // Global abort checked by every timer future each slice; covers timers
+    // that register after teardown snapshotted the per-id flags.
+    let abort_all = Arc::new(AtomicBool::new(false));
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_millis(timeout_ms);
 
     let runtime = AsyncRuntime::new().map_err(|e| anyhow!("runtime: {e:?}"))?;
     let context = AsyncContext::full(&runtime).await.map_err(|e| anyhow!("context: {e:?}"))?;
@@ -173,6 +179,8 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
     // references to the shared Arcs so they stay usable after the block.
     let timers_ref = &timers;
     let captured_ref = &captured;
+    let abort_all_ref = &abort_all;
+    let deadline_ref = &deadline;
 
     let js_result = async_with!(context => |ctx| {
         // __get_scraper_id
@@ -279,27 +287,34 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
         // that owns the context), then fires __fire_timer on the captured
         // Ctx. Cancellation is cooperative via shared AtomicBool flags.
         {
+            // Ctx arrives as a callback parameter (per call), never captured:
+            // a captured Ctx clone in this closure would live in the JS
+            // function's userdata, reachable from globals, and pin the
+            // JSContext refcount above zero forever (teardown cycle).
             let timers_set = timers_ref.clone();
-            let ctx_set = ctx.clone();
-            let f = Function::new(ctx.clone(), Async(move |id: i64, delay: i64| {
+            let abort_set = abort_all_ref.clone();
+            let f = Function::new(ctx.clone(), Async(move |ctx: Ctx<'_>, id: i64, delay: i64| {
                 let timers = timers_set.clone();
-                let ctx = ctx_set.clone();
+                let abort_all = abort_set.clone();
                 async move {
                     let delay_u = (delay.max(0) as u64).min(60_000);
                     let cancelled = Arc::new(AtomicBool::new(false));
                     timers.lock().unwrap().timeouts.insert(id, cancelled.clone());
-                    // Sleep in slices so the abort flag (set at teardown)
-                    // takes effect promptly instead of after the full delay.
-                    let deadline = tokio::time::Instant::now() + std::time::Duration::from_millis(delay_u);
+                    // Sleep in slices so abort flags (set at teardown) take
+                    // effect promptly instead of after the full delay.
+                    let wake_at = tokio::time::Instant::now() + std::time::Duration::from_millis(delay_u);
                     loop {
-                        if cancelled.load(AtomicOrd::SeqCst) {
+                        if cancelled.load(AtomicOrd::SeqCst) || abort_all.load(AtomicOrd::SeqCst) {
                             return Ok::<(), rquickjs::Error>(());
                         }
                         let now = tokio::time::Instant::now();
-                        if now >= deadline {
+                        if now >= wake_at {
                             break;
                         }
-                        tokio::time::sleep(std::time::Duration::from_millis(25).min(deadline - now)).await;
+                        tokio::time::sleep(std::time::Duration::from_millis(25).min(wake_at - now)).await;
+                    }
+                    if abort_all.load(AtomicOrd::SeqCst) {
+                        return Ok::<(), rquickjs::Error>(());
                     }
                     let fire: Function = ctx.globals().get("__fire_timer")?;
                     fire.call::<_, ()>((id,))?;
@@ -321,10 +336,10 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
             ctx.globals().set("__host_clear_timeout", f)?;
 
             let timers_int = timers_ref.clone();
-            let ctx_int = ctx.clone();
-            let f = Function::new(ctx.clone(), Async(move |id: i64, delay: i64| {
+            let abort_int = abort_all_ref.clone();
+            let f = Function::new(ctx.clone(), Async(move |ctx: Ctx<'_>, id: i64, delay: i64| {
                 let timers = timers_int.clone();
-                let ctx = ctx_int.clone();
+                let abort_all = abort_int.clone();
                 async move {
                     let delay_u = (delay.max(1) as u64).min(60_000);
                     let cancelled = Arc::new(AtomicBool::new(false));
@@ -332,7 +347,7 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
                     loop {
                         let slice_end = tokio::time::Instant::now() + std::time::Duration::from_millis(delay_u);
                         loop {
-                            if cancelled.load(AtomicOrd::SeqCst) {
+                            if cancelled.load(AtomicOrd::SeqCst) || abort_all.load(AtomicOrd::SeqCst) {
                                 break;
                             }
                             let now = tokio::time::Instant::now();
@@ -341,7 +356,7 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
                             }
                             tokio::time::sleep(std::time::Duration::from_millis(25).min(slice_end - now)).await;
                         }
-                        if cancelled.load(AtomicOrd::SeqCst) {
+                        if cancelled.load(AtomicOrd::SeqCst) || abort_all.load(AtomicOrd::SeqCst) {
                             break;
                         }
                         let fire: Function = ctx.globals().get("__fire_timer")?;
@@ -417,7 +432,23 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
         ctx.eval::<(), _>(wrapped.as_str())?;
         let trampoline = if settings_mode { SETTINGS_CALL_JS } else { CALL_JS };
         let promise: Promise = ctx.eval(trampoline)?;
-        let _: () = promise.into_future().await?;
+        // Deadline enforced here (not by cancelling the outer future) so
+        // teardown below always runs: dropping the outer future mid-flight
+        // would drop the runtime with live JS objects.
+        let remaining = deadline_ref.saturating_duration_since(tokio::time::Instant::now());
+        match tokio::time::timeout(remaining, promise.into_future()).await {
+            Ok(result) => result?,
+            Err(_) => {
+                return match ctx.eval::<(), _>("throw new Error('scraper timed out')") {
+                    Err(e) => Err(e),
+                    Ok(()) => Err(rquickjs::Error::IntoJs {
+                        from: "run_scraper_raw",
+                        to: "JS promise",
+                        message: Some("scraper timed out".to_string()),
+                    }),
+                };
+            }
+        }
         Ok::<(), rquickjs::Error>(())
     })
     .await
@@ -426,6 +457,7 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
     // the runtime with live JS objects aborts the process.
 
     // Abort pending timers (interrupted context safety).
+    abort_all.store(true, AtomicOrd::SeqCst);
     {
         let mut state = timers.lock().unwrap();
         for (_, flag) in std::mem::take(&mut state.timeouts) {
@@ -783,5 +815,164 @@ globalThis.getStreams = async function() {
         let results = execute_scraper(call).await.unwrap();
         assert_eq!(results.len(), 1);
         assert_eq!(results[0].quality.as_deref(), Some("a9993e364706816aba3e25717850c26c9cd0d89d|900150983cd24fb0d6963f7d28e17f72|ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad|true"));
+    }
+}
+
+/// Teardown robustness: every case must return (never abort the process,
+/// never hang) whatever the scraper does with host functions, promises,
+/// or timers. Completion of the test binary is itself the assertion for
+/// the abort class; elapsed-time asserts cover the hang class.
+#[cfg(test)]
+mod teardown_tests {
+    use super::{execute_scraper_timeout, PluginRuntimeResult, ScraperCall};
+    use std::time::{Duration, Instant};
+
+    fn call(code: &str) -> ScraperCall {
+        ScraperCall {
+            code: code.to_string(),
+            tmdb_id: "1".to_string(),
+            media_type: "movie".to_string(),
+            season: None,
+            episode: None,
+            scraper_id: "teardown-test".to_string(),
+            scraper_settings_json: "{}".to_string(),
+            tmdb_api_key: None,
+            respect_search_pause: false,
+        }
+    }
+
+    async fn run(code: &str, timeout_ms: u64) -> Vec<PluginRuntimeResult> {
+        execute_scraper_timeout(call(code), timeout_ms).await.unwrap()
+    }
+
+    const FAST: u64 = 5_000;
+
+    /// Host fn kept alive by a top-level const (lexical scope), unreachable
+    /// from globalThis properties once clearing runs.
+    #[tokio::test]
+    async fn host_fn_in_top_level_const_tears_down() {
+        let code = r#"
+const digest = __host_crypto_digest;
+globalThis.getStreams = async function() {
+  const hex = await digest('sha1', [97, 98, 99]);
+  return [{ title: 'T', url: 'https://x/v.mkv', quality: hex }];
+};
+"#;
+        let results = run(code, FAST).await;
+        assert_eq!(results.len(), 1);
+        assert_eq!(
+            results[0].quality.as_deref(),
+            Some("a9993e364706816aba3e25717850c26c9cd0d89d")
+        );
+    }
+
+    /// Host fn stored on Object.prototype: survives clearing of globalThis
+    /// properties, so only the no-captured-Ctx design can tear down.
+    #[tokio::test]
+    async fn host_fn_on_object_prototype_tears_down() {
+        let code = r#"
+Object.prototype.__st = __host_set_timeout;
+globalThis.getStreams = async function() {
+  await Object.prototype.__st(7, 1);
+  return [{ title: 'T', url: 'https://x/v.mkv', quality: 'ok' }];
+};
+"#;
+        let results = run(code, FAST).await;
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].quality.as_deref(), Some("ok"));
+    }
+
+    /// Host fn pinned as a non-configurable, non-writable global: global
+    /// clearing cannot remove it. The interval it starts must still be
+    /// aborted promptly at teardown.
+    #[tokio::test]
+    async fn host_fn_nonconfigurable_global_tears_down() {
+        let code = r#"
+Object.defineProperty(globalThis, 'pinnedHost', {
+  value: __host_set_interval, writable: false, configurable: false, enumerable: false
+});
+globalThis.getStreams = async function() {
+  pinnedHost(9, 5);
+  return [{ title: 'T', url: 'https://x/v.mkv', quality: 'ok' }];
+};
+"#;
+        let started = Instant::now();
+        let results = run(code, FAST).await;
+        assert!(started.elapsed() < Duration::from_secs(5));
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].quality.as_deref(), Some("ok"));
+    }
+
+    #[tokio::test]
+    async fn throwing_scraper_tears_down() {
+        let code = r#"
+globalThis.getStreams = async function() { throw new Error('boom'); };
+"#;
+        let results = run(code, FAST).await;
+        assert!(results.is_empty());
+    }
+
+    #[tokio::test]
+    async fn top_level_throw_tears_down() {
+        let code = r#"
+throw new Error('top-level boom');
+"#;
+        let results = run(code, FAST).await;
+        assert!(results.is_empty());
+    }
+
+    #[tokio::test]
+    async fn rejecting_scraper_tears_down() {
+        let code = r#"
+globalThis.getStreams = function() { return Promise.reject(new Error('nope')); };
+"#;
+        let results = run(code, FAST).await;
+        assert!(results.is_empty());
+    }
+
+    /// Promise that never settles: the internal deadline must fire and
+    /// teardown must still run (outer-future cancellation would abort).
+    #[tokio::test]
+    async fn pending_promise_tears_down_on_timeout() {
+        let code = r#"
+globalThis.getStreams = function() { return new Promise(function() {}); };
+"#;
+        let started = Instant::now();
+        let results = run(code, 500).await;
+        assert!(started.elapsed() < Duration::from_secs(5));
+        assert!(results.is_empty());
+    }
+
+    /// Timer scheduled but not awaited: teardown must abort it instead of
+    /// idle() hanging until it fires.
+    #[tokio::test]
+    async fn pending_timer_tears_down() {
+        let code = r#"
+globalThis.getStreams = async function() {
+  __host_set_timeout(12, 60000);
+  return [{ title: 'T', url: 'https://x/v.mkv', quality: 'ok' }];
+};
+"#;
+        let started = Instant::now();
+        let results = run(code, FAST).await;
+        assert!(started.elapsed() < Duration::from_secs(5));
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].quality.as_deref(), Some("ok"));
+    }
+
+    /// Awaited long timer blows the deadline: timeout path with a live
+    /// timer task that teardown must drain.
+    #[tokio::test]
+    async fn timeout_with_awaited_timer_tears_down() {
+        let code = r#"
+globalThis.getStreams = async function() {
+  await __host_set_timeout(11, 30000);
+  return [{ title: 'T', url: 'https://x/v.mkv', quality: 'late' }];
+};
+"#;
+        let started = Instant::now();
+        let results = run(code, 500).await;
+        assert!(started.elapsed() < Duration::from_secs(5));
+        assert!(results.is_empty());
     }
 }
