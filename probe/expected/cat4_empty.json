@@ -1,0 +1,8 @@
+{
+    "case": "cat4_empty",
+    "kind": "catalog",
+    "result": {
+        "items": [],
+        "rawItemCount": 0
+    }
+}

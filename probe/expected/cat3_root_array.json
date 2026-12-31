@@ -1,0 +1,10 @@
+{
+    "case": "cat3_root_array",
+    "kind": "catalog",
+    "result": {
+        "error": {
+            "type": "java.lang.IllegalArgumentException",
+            "message": "Element class kotlinx.serialization.json.JsonArray is not a JsonObject"
+        }
+    }
+}

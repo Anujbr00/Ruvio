@@ -1,0 +1,10 @@
+{
+    "case": "meta3_missing_name",
+    "kind": "meta",
+    "result": {
+        "error": {
+            "type": "java.lang.IllegalStateException",
+            "message": "Missing required field 'name'"
+        }
+    }
+}

@@ -1,0 +1,10 @@
+{
+    "case": "meta5_nonprimitive_genres",
+    "kind": "meta",
+    "result": {
+        "error": {
+            "type": "java.lang.IllegalArgumentException",
+            "message": "Element class kotlinx.serialization.json.JsonObject is not a JsonPrimitive"
+        }
+    }
+}

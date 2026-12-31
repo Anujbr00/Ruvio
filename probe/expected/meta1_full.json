@@ -1,0 +1,290 @@
+{
+    "case": "meta1_full",
+    "kind": "meta",
+    "result": {
+        "id": "tt1234567",
+        "type": "series",
+        "name": "Dark",
+        "imdbId": "tt1234567",
+        "poster": "https://img/p.jpg",
+        "background": "https://img/l.jpg",
+        "logo": "https://img/logo.png",
+        "description": "Desc",
+        "releaseInfo": "2017-2020",
+        "lastAirDate": "2020-06-27",
+        "status": "Ended",
+        "imdbRating": "8.7",
+        "ageRating": "TV-MA",
+        "runtime": "53m",
+        "externalRatings": [],
+        "genres": [
+            "Drama",
+            "42",
+            "Sci-Fi"
+        ],
+        "director": [
+            "Jane Director",
+            "John Director",
+            "Extra Director",
+            "Link Director"
+        ],
+        "writer": [
+            "Writer One",
+            "Screenplay Writer"
+        ],
+        "cast": [
+            {
+                "name": "alice",
+                "role": "Lead",
+                "photo": "https://img/alice.jpg",
+                "tmdbId": 999
+            },
+            {
+                "name": "Carol",
+                "role": null,
+                "photo": null,
+                "tmdbId": null
+            },
+            {
+                "name": "Dave Crew",
+                "role": null,
+                "photo": null,
+                "tmdbId": null
+            },
+            {
+                "name": "Bob",
+                "role": null,
+                "photo": null,
+                "tmdbId": null
+            },
+            {
+                "name": "Linked Actor",
+                "role": null,
+                "photo": null,
+                "tmdbId": null
+            }
+        ],
+        "productionCompanies": [],
+        "networks": [],
+        "country": "Germany",
+        "awards": "Won 1",
+        "language": "de",
+        "website": "https://x",
+        "hasScheduledVideos": true,
+        "defaultVideoId": "s1e1",
+        "moreLikeThis": [],
+        "moreLikeThisSource": null,
+        "collectionName": null,
+        "collectionItems": [],
+        "trailers": [
+            {
+                "id": "https://cdn/t.mp4",
+                "key": "https://cdn/t.mp4",
+                "name": "Direct One",
+                "site": "Direct",
+                "size": null,
+                "type": "Trailer",
+                "official": false,
+                "publishedAt": null,
+                "seasonNumber": null,
+                "displayName": null,
+                "iso6391": null,
+                "url": "https://cdn/t.mp4",
+                "thumbnail": null,
+                "fromTmdb": false,
+                "description": null
+            },
+            {
+                "id": "http://cdn/direct2.mp4",
+                "key": "http://cdn/direct2.mp4",
+                "name": "Direct Two",
+                "site": "Direct",
+                "size": null,
+                "type": "Trailer",
+                "official": false,
+                "publishedAt": null,
+                "seasonNumber": null,
+                "displayName": null,
+                "iso6391": null,
+                "url": "http://cdn/direct2.mp4",
+                "thumbnail": null,
+                "fromTmdb": false,
+                "description": null
+            },
+            {
+                "id": "dQw4w9WgXcQ",
+                "key": "dQw4w9WgXcQ",
+                "name": "Official Trailer",
+                "site": "YouTube",
+                "size": 1080,
+                "type": "Trailer",
+                "official": true,
+                "publishedAt": "2017-01-01",
+                "seasonNumber": 1,
+                "displayName": null,
+                "iso6391": null,
+                "url": null,
+                "thumbnail": null,
+                "fromTmdb": false,
+                "description": "Stream desc"
+            },
+            {
+                "id": "abcDEF12345",
+                "key": "abcDEF12345",
+                "name": "Stream Trailer",
+                "site": "YouTube",
+                "size": null,
+                "type": "Trailer",
+                "official": false,
+                "publishedAt": null,
+                "seasonNumber": null,
+                "displayName": null,
+                "iso6391": null,
+                "url": null,
+                "thumbnail": "https://img/t.jpg",
+                "fromTmdb": false,
+                "description": null
+            }
+        ],
+        "links": [
+            {
+                "name": "imdb",
+                "category": "imdb",
+                "url": "https://www.imdb.com/title/tt1234567"
+            },
+            {
+                "name": "Link Director",
+                "category": "Director",
+                "url": "https://x/d"
+            },
+            {
+                "name": "Linked Actor",
+                "category": "cast",
+                "url": "https://x/a"
+            },
+            {
+                "name": "Screenplay Writer",
+                "category": "screenplay",
+                "url": "https://x/w"
+            }
+        ],
+        "seasonPosters": {
+            "1": "https://img/s1.jpg",
+            "0": "https://img/s0.jpg",
+            "2": "123"
+        },
+        "videos": [
+            {
+                "id": "s1e1",
+                "title": "Ep One",
+                "released": "2017-12-01",
+                "available": true,
+                "thumbnail": "https://img/e1.jpg",
+                "seasonPoster": null,
+                "season": 1,
+                "episode": 1,
+                "overview": "Ov1",
+                "runtime": 62,
+                "rating": 9.1,
+                "streams": [
+                    {
+                        "name": "cdn1",
+                        "title": null,
+                        "description": null,
+                        "url": "https://cdn/v.mp4",
+                        "infoHash": null,
+                        "fileIdx": null,
+                        "externalUrl": null,
+                        "ytId": null,
+                        "sources": [],
+                        "sourceName": null,
+                        "addonName": "cdn1",
+                        "addonId": "embedded",
+                        "addonLogo": null,
+                        "streamType": null,
+                        "behaviorHints": {
+                            "bingeGroup": "g1",
+                            "notWebReady": false,
+                            "videoHash": null,
+                            "videoSize": 123456,
+                            "filename": "f.mkv",
+                            "proxyHeaders": null,
+                            "clearKeys": null
+                        },
+                        "clientResolve": null,
+                        "debridCacheStatus": null,
+                        "externalSubtitles": [],
+                        "badges": [],
+                        "serverTarget": null,
+                        "usenetLabel": null,
+                        "debridResolved": false,
+                        "nzbUrl": null,
+                        "nzbServers": [],
+                        "fileMustInclude": null,
+                        "publishedAt": null,
+                        "usenetSeason": null,
+                        "usenetEpisode": null
+                    },
+                    {
+                        "name": null,
+                        "title": null,
+                        "description": null,
+                        "url": null,
+                        "infoHash": "ABCDEF",
+                        "fileIdx": null,
+                        "externalUrl": null,
+                        "ytId": null,
+                        "sources": [],
+                        "sourceName": null,
+                        "addonName": "MyAddon",
+                        "addonId": "embedded",
+                        "addonLogo": null,
+                        "streamType": "torrent",
+                        "behaviorHints": {
+                            "bingeGroup": null,
+                            "notWebReady": false,
+                            "videoHash": null,
+                            "videoSize": null,
+                            "filename": null,
+                            "proxyHeaders": null,
+                            "clearKeys": null
+                        },
+                        "clientResolve": null,
+                        "debridCacheStatus": null,
+                        "externalSubtitles": [],
+                        "badges": [],
+                        "serverTarget": null,
+                        "usenetLabel": null,
+                        "debridResolved": false,
+                        "nzbUrl": null,
+                        "nzbServers": [],
+                        "fileMustInclude": null,
+                        "publishedAt": null,
+                        "usenetSeason": null,
+                        "usenetEpisode": null
+                    }
+                ],
+                "imdbId": "tt7654321",
+                "imdbSeason": 1,
+                "imdbEpisode": 2
+            },
+            {
+                "id": "s1e2",
+                "title": "Ep Two",
+                "released": null,
+                "available": false,
+                "thumbnail": null,
+                "seasonPoster": null,
+                "season": 1,
+                "episode": 2,
+                "overview": null,
+                "runtime": 105,
+                "rating": null,
+                "streams": [],
+                "imdbId": null,
+                "imdbSeason": null,
+                "imdbEpisode": null
+            }
+        ]
+    }
+}
