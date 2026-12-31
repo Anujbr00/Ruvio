@@ -1,0 +1,12 @@
+build/src/DeviceLanguage.kt:9:24: error: 'internal final actual object DeviceLanguagePreferences : Any' has no corresponding expected declaration
+internal actual object DeviceLanguagePreferences {
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^
+build/src/DeviceLanguage.kt:9:24: error: deviceLanguagePreferences: expect and corresponding actual are declared in the same module.
+internal actual object DeviceLanguagePreferences {
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^
+build/src/DeviceLanguage.kt:10:16: error: 'public final actual fun preferredLanguageCodes(): List<String>' has no corresponding expected declaration
+    actual fun preferredLanguageCodes(): List<String> = emptyList()
+               ^^^^^^^^^^^^^^^^^^^^^^
+build/src/PlayerLanguagePreferences.kt:595:24: error: deviceLanguagePreferences: expect and corresponding actual are declared in the same module.
+internal expect object DeviceLanguagePreferences {
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^
