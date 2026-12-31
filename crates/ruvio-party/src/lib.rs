@@ -350,9 +350,15 @@ pub fn encode_presence(presence: &PartyPresence) -> Value {
 
 // ---------- Source matching (PartySourceMatch.kt) ----------
 
-impl PartySource {
+/// `PartySource` is owned by ruvio-models; the Kotlin
+/// `PartySource.matchesStream` helper lives on this extension trait.
+pub trait PartySourceExt {
+    fn matches_stream(&self, stream: &StreamItem) -> bool;
+}
+
+impl PartySourceExt for PartySource {
     /// Does this host source describe the same file as a local stream?
-    pub fn matches_stream(&self, stream: &StreamItem) -> bool {
+    fn matches_stream(&self, stream: &StreamItem) -> bool {
         let hash = self.info_hash.as_deref().map(str::trim).filter(|s| !s.is_empty());
         let stream_hash = stream.p2p_info_hash();
         if let (Some(hash), Some(stream_hash)) = (hash, stream_hash.as_deref()) {
