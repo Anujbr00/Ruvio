@@ -143,6 +143,13 @@ warnings elsewhere (warnings are not denied anywhere).
   `profiles_state`) over a per-handle tokio runtime. It must not be called
   from inside that runtime. Expand method-by-method as shells need them;
   JNI/Swift bridging and the desktop UI are UI-phase work.
+- Direction (Ruvio build plan v3, recorded 2026-12-31): the FFI target is
+  UniFFI pinned exactly `uniffi = "=0.33.0"`. Callback-free surface; async
+  functions become suspend functions on the Kotlin side; events via
+  `async fn next_event(timeout_ms) -> Option<CoreEvent>`; no byte buffers,
+  no player session across the boundary; one error enum mapped to a
+  Kotlin sealed class. Not implemented yet — the C ABI above remains the
+  phase-1 surface until the UI phase.
 - `ruvio-app` wires one service graph (storage → HTTP → Supabase → auth →
   profiles, plugins repository, Usenet indexer states, TMDB, addon HTTP).
   Per-user services (debrid, servers, tracking, sync, downloads,
