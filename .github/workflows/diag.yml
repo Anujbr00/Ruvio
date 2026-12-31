@@ -42,8 +42,8 @@ jobs:
             echo "===== check storage sync config app net subtitles ====="
             cargo check -p ruvio-storage -p ruvio-sync -p ruvio-config -p ruvio-app -p ruvio-net -p ruvio-subtitles --all-targets --keep-going 2>&1
           } | sed -e 's/\x1b\[[0-9;]*m//g' | grep -E "^(error|warning: unused)" -A 8 > diag.txt || true
-          echo "===== test storage sync config app net =====" >> diag.txt
-          cargo test -p ruvio-storage -p ruvio-sync -p ruvio-config -p ruvio-app -p ruvio-net 2>&1 | sed -e 's/\x1b\[[0-9;]*m//g' | grep -E "^test result|^running|^error|FAILED|panicked" >> diag.txt || true
+          echo "===== test workspace =====" >> diag.txt
+          cargo test --workspace --no-fail-fast 2>&1 | sed -e 's/\x1b\[[0-9;]*m//g' | grep -E "^test result" >> diag.txt || true
           wc -l diag.txt
           head -80 diag.txt
 
