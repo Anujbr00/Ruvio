@@ -416,6 +416,20 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
         let _ = &mut state.next_id;
     }
 
+    // Break JS<->Rust reference cycles before teardown: the timer host
+    // closures capture a Ctx clone and are reachable from JS globals, so
+    // without clearing them the GC objects outlive the context and
+    // JS_FreeRuntime aborts on a non-empty gc_obj_list. Clearing the
+    // host globals makes the cycles unreachable; run_gc collects them.
+    let _ = async_with!(context => |ctx| {
+        let _ = ctx.eval::<(), _>("for (const k of Object.keys(globalThis)) { if (k.startsWith('__')) { delete globalThis[k]; } }");
+        Ok::<(), rquickjs::Error>(())
+    })
+    .await;
+    runtime.run_gc().await;
+    drop(context);
+    drop(runtime);
+
     let result = captured
         .lock()
         .unwrap()
