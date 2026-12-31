@@ -144,8 +144,10 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
     let captured: Arc<StdMutexSafe<Option<String>>> = Arc::new(StdMutexSafe::new(None));
     let timers: Arc<StdMutexSafe<TimerState>> = Arc::new(StdMutexSafe::new(TimerState::default()));
 
+    teardown_marker("enter");
     let runtime = AsyncRuntime::new().map_err(|e| anyhow!("runtime: {e:?}"))?;
     let context = AsyncContext::full(&runtime).await.map_err(|e| anyhow!("context: {e:?}"))?;
+    teardown_marker("created");
 
     let call_args = json!({
         "tmdbId": call.tmdb_id,
@@ -411,13 +413,16 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
             ctx.globals().set("__cheerio_prev", f)?;
         }
 
+        teardown_marker("before-evals");
         ctx.eval::<(), _>(POLYFILL_JS)?;
         ctx.eval::<(), _>(super::dom::CHEERIO_JS)?;
         let wrapped = wrap_plugin_module(&call.code);
         ctx.eval::<(), _>(wrapped.as_str())?;
         let trampoline = if settings_mode { SETTINGS_CALL_JS } else { CALL_JS };
+        teardown_marker("before-eval-trampoline");
         let promise: Promise = ctx.eval(trampoline)?;
         let _: () = promise.into_future().await?;
+        teardown_marker("promise-done");
         Ok::<(), rquickjs::Error>(())
     })
     .await
@@ -440,6 +445,7 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
     // without clearing them the GC objects outlive the context and
     // JS_FreeRuntime aborts on a non-empty gc_obj_list. Clearing the
     // host globals makes the cycles unreachable; run_gc collects them.
+    teardown_marker("block-done");
     teardown_marker("before-clear");
     let _ = async_with!(context => |ctx| {
         match ctx.eval::<(), _>("for (const k of Object.keys(globalThis)) { if (k.startsWith('__')) { delete globalThis[k]; } }") {
@@ -784,6 +790,7 @@ globalThis.getStreams = async function() {
             tmdb_api_key: None,
             respect_search_pause: false,
         };
+        super::teardown_marker("e2e-start");
         let results = execute_scraper(call).await.unwrap();
         super::teardown_marker("e2e-returned");
         assert_eq!(results.len(), 1);
