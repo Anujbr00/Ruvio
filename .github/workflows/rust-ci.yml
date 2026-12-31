@@ -64,7 +64,7 @@ jobs:
         if: failure() && steps.cargo-build.outcome == 'failure'
         run: |
           mkdir -p ci-logs
-          { echo "cargo build --workspace failed; tail of build.log:"; grep -c '^error' build.log | sed 's/^/error-lines: /'; tail -n 1200 build.log; } > ci-logs/build.log.txt
+          { echo "cargo build --workspace failed; tail of build.log:"; grep -c '^error' build.log | sed 's/^/error-lines: /'; tail -n 1200 build.log; } | sed 's/\x1b\[[0-9;]*m//g' > ci-logs/build.log.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898280+github-actions[bot]@users.noreply.github.com"
           for attempt in 1 2 3; do
@@ -79,7 +79,7 @@ jobs:
         if: failure() && steps.cargo-test.outcome == 'failure'
         run: |
           mkdir -p ci-logs
-          { echo "cargo test --workspace failed; tail of test.log:"; tail -n 1200 test.log; } > ci-logs/test.log.txt
+          { echo "cargo test --workspace failed; tail of test.log:"; tail -n 1200 test.log; } | sed 's/\x1b\[[0-9;]*m//g' > ci-logs/test.log.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898280+github-actions[bot]@users.noreply.github.com"
           for attempt in 1 2 3; do
@@ -136,7 +136,7 @@ jobs:
         if: failure() && steps.cargo-ndk-build.outcome == 'failure'
         run: |
           mkdir -p ci-logs
-          { echo "cargo ndk build ruvio-ffi failed; tail of android-build.log:"; tail -n 1200 android-build.log; } > ci-logs/android.log.txt
+          { echo "cargo ndk build ruvio-ffi failed; tail of android-build.log:"; tail -n 1200 android-build.log; } | sed 's/\x1b\[[0-9;]*m//g' > ci-logs/android.log.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898280+github-actions[bot]@users.noreply.github.com"
           for attempt in 1 2 3; do
