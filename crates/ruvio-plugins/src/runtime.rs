@@ -130,7 +130,7 @@ async fn run_scraper_inner(call: ScraperCall, timeout_ms: u64) -> Result<Vec<Plu
 #[cfg(feature = "js")]
 async fn run_scraper_raw(call: ScraperCall, settings_mode: bool, timeout_ms: u64) -> Result<String> {
     use rquickjs::function::Async;
-    use rquickjs::{async_with, AsyncContext, AsyncRuntime, Ctx, Function, Promise};
+    use rquickjs::{async_with, AsyncContext, AsyncRuntime, Function, Promise};
     use std::collections::BTreeMap;
     use std::sync::Mutex as StdMutexSafe;
 
@@ -148,6 +148,14 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool, timeout_ms: u64
     // Global abort checked by every timer future each slice; covers timers
     // that register after teardown snapshotted the per-id flags.
     let abort_all = Arc::new(AtomicBool::new(false));
+    // Rust-side slot holding an AsyncContext clone for timer futures.
+    // rquickjs Async callbacks cannot take Ctx<'js> as a parameter usable
+    // across await points (elided Ctx<'_> fails the future's 'js bound:
+    // "lifetime may not live long enough"), and capturing a Ctx clone in
+    // the closure would pin the JSContext refcount from JS userdata --
+    // the teardown cycle. The slot is unreachable from JS; teardown
+    // clears it before draining and dropping the runtime.
+    let ctx_slot: Arc<StdMutexSafe<Option<AsyncContext>>> = Arc::new(StdMutexSafe::new(None));
     let deadline = tokio::time::Instant::now() + std::time::Duration::from_millis(timeout_ms);
 
     let runtime = AsyncRuntime::new().map_err(|e| anyhow!("runtime: {e:?}"))?;
@@ -181,8 +189,12 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool, timeout_ms: u64
     let captured_ref = &captured;
     let abort_all_ref = &abort_all;
     let deadline_ref = &deadline;
+    let ctx_slot_ref = &ctx_slot;
+    let context_ref = &context;
 
     let js_result = async_with!(context => |ctx| {
+        // Publish the AsyncContext for timer futures (see slot comment).
+        *ctx_slot_ref.lock().unwrap() = Some(context_ref.clone());
         // __get_scraper_id
         {
             let sid = scraper_id.clone();
@@ -287,15 +299,13 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool, timeout_ms: u64
         // that owns the context), then fires __fire_timer on the captured
         // Ctx. Cancellation is cooperative via shared AtomicBool flags.
         {
-            // Ctx arrives as a callback parameter (per call), never captured:
-            // a captured Ctx clone in this closure would live in the JS
-            // function's userdata, reachable from globals, and pin the
-            // JSContext refcount above zero forever (teardown cycle).
             let timers_set = timers_ref.clone();
             let abort_set = abort_all_ref.clone();
-            let f = Function::new(ctx.clone(), Async(move |ctx: Ctx<'_>, id: i64, delay: i64| {
+            let slot_set = ctx_slot_ref.clone();
+            let f = Function::new(ctx.clone(), Async(move |id: i64, delay: i64| {
                 let timers = timers_set.clone();
                 let abort_all = abort_set.clone();
+                let slot = slot_set.clone();
                 async move {
                     let delay_u = (delay.max(0) as u64).min(60_000);
                     let cancelled = Arc::new(AtomicBool::new(false));
@@ -316,8 +326,17 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool, timeout_ms: u64
                     if abort_all.load(AtomicOrd::SeqCst) {
                         return Ok::<(), rquickjs::Error>(());
                     }
-                    let fire: Function = ctx.globals().get("__fire_timer")?;
-                    fire.call::<_, ()>((id,))?;
+                    // Fire via the AsyncContext slot; None = teardown
+                    // already cleared it, so skip firing.
+                    if let Some(actx) = slot.lock().unwrap().clone() {
+                        let fired = async_with!(actx => |ctx| {
+                            let fire: Function = ctx.globals().get("__fire_timer")?;
+                            fire.call::<_, ()>((id,))?;
+                            Ok::<(), rquickjs::Error>(())
+                        })
+                        .await;
+                        fired?;
+                    }
                     Ok::<(), rquickjs::Error>(())
                 }
             }))?;
@@ -337,9 +356,11 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool, timeout_ms: u64
 
             let timers_int = timers_ref.clone();
             let abort_int = abort_all_ref.clone();
-            let f = Function::new(ctx.clone(), Async(move |ctx: Ctx<'_>, id: i64, delay: i64| {
+            let slot_int = ctx_slot_ref.clone();
+            let f = Function::new(ctx.clone(), Async(move |id: i64, delay: i64| {
                 let timers = timers_int.clone();
                 let abort_all = abort_int.clone();
+                let slot = slot_int.clone();
                 async move {
                     let delay_u = (delay.max(1) as u64).min(60_000);
                     let cancelled = Arc::new(AtomicBool::new(false));
@@ -359,8 +380,17 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool, timeout_ms: u64
                         if cancelled.load(AtomicOrd::SeqCst) || abort_all.load(AtomicOrd::SeqCst) {
                             break;
                         }
-                        let fire: Function = ctx.globals().get("__fire_timer")?;
-                        fire.call::<_, ()>((id,))?;
+                        // Fire via the AsyncContext slot; None = teardown
+                        // already cleared it, so skip firing.
+                        if let Some(actx) = slot.lock().unwrap().clone() {
+                            let fired = async_with!(actx => |ctx| {
+                                let fire: Function = ctx.globals().get("__fire_timer")?;
+                                fire.call::<_, ()>((id,))?;
+                                Ok::<(), rquickjs::Error>(())
+                            })
+                            .await;
+                            fired?;
+                        }
                     }
                     Ok::<(), rquickjs::Error>(())
                 }
@@ -458,6 +488,10 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool, timeout_ms: u64
 
     // Abort pending timers (interrupted context safety).
     abort_all.store(true, AtomicOrd::SeqCst);
+    // Drop the slot's AsyncContext clone now: aborted timer futures will
+    // not fire again, and any fire already in flight holds its own clone
+    // until idle() below drains it.
+    *ctx_slot.lock().unwrap() = None;
     {
         let mut state = timers.lock().unwrap();
         for (_, flag) in std::mem::take(&mut state.timeouts) {
