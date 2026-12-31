@@ -37,7 +37,7 @@ pub fn code(label: &str) -> Option<String> {
             return Some(normalized);
         }
         let prefix = normalized.split('-').next().unwrap_or(&normalized);
-        if !prefix.eq(normalized) && is_known(prefix) {
+        if !prefix.eq(&normalized) && is_known(prefix) {
             return Some(normalized);
         }
     }
@@ -113,7 +113,7 @@ fn release_tags_title(title: &str) -> String {
 }
 
 /// Whether the tag span `prefix`-to-`resolution`-end covers this word index.
-fn release_tags(release: &UsenetRelease, subtitle_tags: bool) -> BTreeSet<String> {
+pub(crate) fn release_tags(release: &UsenetRelease, subtitle_tags: bool) -> BTreeSet<String> {
     let mut reported: BTreeSet<String> = if subtitle_tags {
         release.subtitle_languages.clone()
     } else {
@@ -143,10 +143,11 @@ fn release_tags(release: &UsenetRelease, subtitle_tags: bool) -> BTreeSet<String
             (r"(?i)dub(?:s|bed|bing)?", "dubbed"),
         ];
         if let Some(m) = multi_subs_re.find(&scan_title) {
+            let (span_start, span_end) = (m.start(), m.end());
             // Remove the multi-subs span so its "multi" is not an audio claim.
-            scan_title = format!("{}{}", &scan_title[..m.start()], " ".repeat(m.end() - m.start()).as_str(), );
-            let _ = &scan_title[m.end()..];
-            let cleaned = format!("{}{}", &title[..m.start()], &title[m.end()..]);
+            scan_title = format!("{}{}", &scan_title[..span_start], " ".repeat(span_end - span_start).as_str());
+            let _ = &scan_title[span_end..];
+            let cleaned = format!("{}{}", &title[..span_start], &title[span_end..]);
             scan_title = cleaned;
         }
         for (pat, tag) in claims {

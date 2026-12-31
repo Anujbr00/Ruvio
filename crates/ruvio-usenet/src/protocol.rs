@@ -325,7 +325,7 @@ const SEARCH_PARAMS: [&str; 6] = ["imdbid", "tvdbid", "tmdbid", "q", "year", "se
 // note: Kotlin SEARCH_PARAMS also includes "ep" (7th) — see search_url which also strips ep.
 
 pub fn api_url(indexer: &UsenetIndexer, action: &str) -> Result<url::Url> {
-    let endpoint = urls::ensure_http_url(indexer_endpoint_str(indexer)?)?;
+    let endpoint = urls::ensure_http_url(&indexer_endpoint_str(indexer)?)?;
     let mut url = endpoint;
     url.query_pairs_mut().clear();
     {
@@ -532,7 +532,7 @@ pub fn releases(xml: &str, indexer: &UsenetIndexer, caps: &NewznabCapabilities) 
         bail!("Invalid indexer search response");
     }
     let items = root.elements_named("item");
-    let endpoint = urls::ensure_http_url(indexer_endpoint_str(indexer)?)?;
+    let endpoint = urls::ensure_http_url(&indexer_endpoint_str(indexer)?)?;
     let channel = root.elements_named("channel").into_iter().next();
     let channel_title = channel.as_ref().and_then(|c| c.child_text("title")).and_then(|t| metadata_text(Some(&t)));
     let server = caps.server.clone().unwrap_or_default();
@@ -1154,7 +1154,7 @@ pub fn episode_template(title: &str) -> Option<(String, i64)> {
     let release_tag_re = regex::Regex::new(r"(?i)(?:2160|1080|720|576|480)[pi]|4k|uhd|web-?dl|web-?rip|blu-?ray|bdrip|hdtv|remux|[xh][ .]?26[45]|hevc|proper|repack").unwrap();
     let tags_start = release_tag_re.find(rest).map(|m| m.start()).unwrap_or(rest.len());
     let tags = &rest[tags_start..];
-    Some((format!("{}S{}E?{}", &title[..start], season, tags), *episode))
+    Some((format!("{}S{}E?{}", &title[..*start], season, tags), *episode))
 }
 
 // ---------- Matching ----------

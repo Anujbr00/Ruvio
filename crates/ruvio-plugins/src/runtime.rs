@@ -168,7 +168,7 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
             .unwrap_or_default(),
     });
 
-    async_with!(context with ctx {
+    async_with!(context => |ctx| {
         // __get_scraper_id
         {
             let sid = scraper_id.clone();
@@ -283,7 +283,7 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
                     let delay_u = (delay.max(0) as u64).min(60_000);
                     let handle = tokio::spawn(async move {
                         tokio::time::sleep(std::time::Duration::from_millis(delay_u)).await;
-                        let _ = async_with!(ctx with ctx {
+                        let _ = async_with!(ctx => |ctx| {
                             let fire: Function = ctx.globals().get("__fire_timer")?;
                             let _: () = fire.call((id,))?;
                             Ok::<(), rquickjs::Error>(())
@@ -316,7 +316,7 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
                     let handle = tokio::spawn(async move {
                         loop {
                             tokio::time::sleep(std::time::Duration::from_millis(delay_u)).await;
-                            let _ = async_with!(ctx with ctx {
+                            let _ = async_with!(ctx => |ctx| {
                                 let fire: Function = ctx.globals().get("__fire_timer")?;
                                 let _: () = fire.call((id,))?;
                                 Ok::<(), rquickjs::Error>(())

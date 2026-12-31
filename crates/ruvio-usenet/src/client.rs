@@ -241,8 +241,9 @@ impl NewznabClient {
             }
         };
         let fetched = now_ms();
+        let stored_caps = caps.clone();
         self.states.update(indexer, move |mut s| {
-            s.caps = Some(caps.clone());
+            s.caps = Some(stored_caps);
             s.caps_fetched_at = fetched;
             s
         }).await;
@@ -319,7 +320,7 @@ impl NewznabClient {
             if let Some(pos) = seasons.iter().position(|(k, _, _)| k == &key) {
                 let (_, fetched, releases) = seasons.remove(pos);
                 if now_ms() - fetched < SEASON_TTL_MS {
-                    let mapped = releases
+                    let mapped: Vec<UsenetRelease> = releases
                         .into_iter()
                         .map(|mut r| {
                             r.indexer_id = indexer.id.clone();
@@ -457,9 +458,9 @@ impl NewznabClient {
             Err(e) => {
                 self.stats.indexer_request(&indexer.id, RequestOutcome::Failed, 0).await;
                 self.note(indexer, if e.to_string().contains("Could not reach") {
-                    UsenetIndexerProblem::Unreachable
+                    Some(UsenetIndexerProblem::Unreachable)
                 } else {
-                    UsenetIndexerProblem::Response
+                    Some(UsenetIndexerProblem::Response)
                 })
                 .await;
                 return Err(e);
@@ -480,17 +481,17 @@ impl NewznabClient {
                 }
                 if e.downcast_ref::<NewznabAuthError>().is_some() {
                     self.stats.indexer_request(&indexer.id, RequestOutcome::Failed, 0).await;
-                    self.note(indexer, UsenetIndexerProblem::Auth).await;
+                    self.note(indexer, Some(UsenetIndexerProblem::Auth)).await;
                     return Err(e);
                 }
             }
             if response.status == 401 || response.status == 403 {
                 self.stats.indexer_request(&indexer.id, RequestOutcome::Failed, 0).await;
-                self.note(indexer, UsenetIndexerProblem::Auth).await;
+                self.note(indexer, Some(UsenetIndexerProblem::Auth)).await;
                 return Err(NewznabAuthError.into());
             }
             self.stats.indexer_request(&indexer.id, RequestOutcome::Failed, 0).await;
-            self.note(indexer, UsenetIndexerProblem::Response).await;
+            self.note(indexer, Some(UsenetIndexerProblem::Response)).await;
             return Err(IndexerHttpError { code: response.status }.into());
         }
         match parse(&response.body) {
@@ -526,11 +527,11 @@ impl NewznabClient {
                 }
                 if e.downcast_ref::<NewznabAuthError>().is_some() {
                     self.stats.indexer_request(&indexer.id, RequestOutcome::Failed, 0).await;
-                    self.note(indexer, UsenetIndexerProblem::Auth).await;
+                    self.note(indexer, Some(UsenetIndexerProblem::Auth)).await;
                     return Err(e);
                 }
                 self.stats.indexer_request(&indexer.id, RequestOutcome::Failed, 0).await;
-                self.note(indexer, UsenetIndexerProblem::Response).await;
+                self.note(indexer, Some(UsenetIndexerProblem::Response)).await;
                 Err(e)
             }
         }
