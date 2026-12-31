@@ -288,9 +288,18 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
                     let delay_u = (delay.max(0) as u64).min(60_000);
                     let cancelled = Arc::new(AtomicBool::new(false));
                     timers.lock().unwrap().timeouts.insert(id, cancelled.clone());
-                    tokio::time::sleep(std::time::Duration::from_millis(delay_u)).await;
-                    if cancelled.load(AtomicOrd::SeqCst) {
-                        return Ok::<(), rquickjs::Error>(());
+                    // Sleep in slices so the abort flag (set at teardown)
+                    // takes effect promptly instead of after the full delay.
+                    let deadline = tokio::time::Instant::now() + std::time::Duration::from_millis(delay_u);
+                    loop {
+                        if cancelled.load(AtomicOrd::SeqCst) {
+                            return Ok::<(), rquickjs::Error>(());
+                        }
+                        let now = tokio::time::Instant::now();
+                        if now >= deadline {
+                            break;
+                        }
+                        tokio::time::sleep(std::time::Duration::from_millis(25).min(deadline - now)).await;
                     }
                     let fire: Function = ctx.globals().get("__fire_timer")?;
                     fire.call::<_, ()>((id,))?;
@@ -321,7 +330,17 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
                     let cancelled = Arc::new(AtomicBool::new(false));
                     timers.lock().unwrap().intervals.insert(id, cancelled.clone());
                     loop {
-                        tokio::time::sleep(std::time::Duration::from_millis(delay_u)).await;
+                        let slice_end = tokio::time::Instant::now() + std::time::Duration::from_millis(delay_u);
+                        loop {
+                            if cancelled.load(AtomicOrd::SeqCst) {
+                                break;
+                            }
+                            let now = tokio::time::Instant::now();
+                            if now >= slice_end {
+                                break;
+                            }
+                            tokio::time::sleep(std::time::Duration::from_millis(25).min(slice_end - now)).await;
+                        }
                         if cancelled.load(AtomicOrd::SeqCst) {
                             break;
                         }
@@ -426,6 +445,11 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
         Ok::<(), rquickjs::Error>(())
     })
     .await;
+    // Drain every remaining job/future (stray promise reactions, aborted
+    // timers) so no JS objects outlive the runtime, then drop in order:
+    // context frees its pending slot, run_gc collects unreachable cycles,
+    // and only then is the runtime freed.
+    runtime.idle().await;
     drop(context);
     runtime.run_gc().await;
     drop(runtime);
