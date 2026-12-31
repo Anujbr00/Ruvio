@@ -46,7 +46,7 @@ impl SqliteStore {
             }
         }
         let conn = Connection::open(&path).map_err(|e| StoreError::Sqlite(e.to_string()))?;
-        Self::init(conn)?;
+        Self::init(&conn)?;
         Ok(Self { path: Some(path), conn: Mutex::new(conn) })
     }
 
@@ -54,7 +54,7 @@ impl SqliteStore {
     pub fn open_in_memory() -> StoreResult<Self> {
         let conn = Connection::open_in_memory()
             .map_err(|e| StoreError::Sqlite(e.to_string()))?;
-        Self::init(conn)?;
+        Self::init(&conn)?;
         Ok(Self { path: None, conn: Mutex::new(conn) })
     }
 
@@ -62,7 +62,7 @@ impl SqliteStore {
         self.path.as_ref()
     }
 
-    fn init(conn: Connection) -> StoreResult<Connection> {
+    fn init(conn: &Connection) -> StoreResult<()> {
         conn.execute_batch(SCHEMA_SQL)
             .map_err(|e| StoreError::Sqlite(e.to_string()))?;
         conn.execute_batch(
@@ -76,7 +76,7 @@ impl SqliteStore {
             params![SCHEMA_VERSION],
         )
         .map_err(|e| StoreError::Sqlite(e.to_string()))?;
-        Ok(conn)
+        Ok(())
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Connection> {
