@@ -181,7 +181,7 @@ impl RuvioApp {
             configs,
             http,
             supabase,
-            store,
+            store: store.clone(),
             secure,
             auth_storage,
             auth,
