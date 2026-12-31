@@ -67,390 +67,390 @@ warning: workspace (manifest) generated 7 warnings
       Adding tokio-tungstenite v0.26.2 (available: v0.30.0)
  Downloading crates ...
   Downloaded ab_glyph v0.2.33
-  Downloaded accesskit_consumer v0.24.3
   Downloaded adler2 v2.0.1
+  Downloaded accesskit_unix v0.12.3
+  Downloaded ab_glyph_rasterizer v0.1.10
+  Downloaded accesskit_winit v0.22.4
   Downloaded adler32furious v0.1.2
-  Downloaded arrayvec v0.7.9
-  Downloaded async-lock v3.5.0
-  Downloaded arrayref v0.3.9
+  Downloaded atspi-proxies v0.6.0
   Downloaded atomic-waker v1.1.2
   Downloaded atspi-connection v0.6.0
-  Downloaded ab_glyph_rasterizer v0.1.10
-  Downloaded accesskit v0.16.3
   Downloaded accesskit_atspi_common v0.9.3
-  Downloaded ahash v0.8.17
-  Downloaded anyhow v1.0.105
-  Downloaded arboard v3.7.0
-  Downloaded async-task v4.8.0
+  Downloaded accesskit v0.16.3
+  Downloaded accesskit_consumer v0.24.3
+  Downloaded async-fs v2.3.0
+  Downloaded autocfg v1.5.2
+  Downloaded as-raw-xcb-connection v1.0.1
+  Downloaded async-broadcast v0.7.2
+  Downloaded compression-codecs v0.4.52
+  Downloaded dlib v0.5.3
+  Downloaded precomputed-hash v0.1.1
+  Downloaded async-lock v3.5.0
+  Downloaded arrayvec v0.7.9
+  Downloaded async-io v2.7.0
   Downloaded async-trait v0.1.95
   Downloaded atspi v0.22.0
-  Downloaded atspi-common v0.6.0
-  Downloaded accesskit_winit v0.22.4
-  Downloaded aho-corasick v1.1.5
-  Downloaded as-raw-xcb-connection v1.0.1
-  Downloaded ash v0.38.0+1.3.281
-  Downloaded async-io v2.7.0
-  Downloaded phf_generator v0.11.3
-  Downloaded phf_macros v0.11.3
-  Downloaded pin-project-lite v0.2.19
-  Downloaded bitflags v2.13.4
-  Downloaded calloop v0.14.5
-  Downloaded compression-core v0.4.34
-  Downloaded block-buffer v0.10.4
-  Downloaded bit-set v0.6.0
-  Downloaded atspi-proxies v0.6.0
-  Downloaded find-msvc-tools v0.1.18
-  Downloaded profiling v1.0.18
-  Downloaded byteorder v1.5.1
-  Downloaded concurrent-queue v2.5.0
-  Downloaded piper v0.2.5
-  Downloaded blocking v1.7.0
-  Downloaded calloop v0.13.0
-  Downloaded cursor-icon v1.2.0
-  Downloaded potential_utf v0.1.6
-  Downloaded phf_shared v0.11.3
-  Downloaded ppv-lite86 v0.2.21
-  Downloaded precomputed-hash v0.1.1
-  Downloaded quote v1.0.47
-  Downloaded pkg-config v0.3.34
-  Downloaded proc-macro-crate v3.5.0
-  Downloaded quinn-proto v0.11.19
-  Downloaded rand_core v0.10.1
-  Downloaded reqwest v0.12.28
-  Downloaded cssparser-macros v0.6.1
-  Downloaded digest v0.10.7
-  Downloaded rand_chacha v0.3.1
-  Downloaded regex v1.13.2
-  Downloaded relative-path v1.9.3
-  Downloaded quinn-udp v0.5.16
-  Downloaded serde_urlencoded v0.7.1
-  Downloaded siphasher v1.0.6
-  Downloaded scopeguard v1.2.0
-  Downloaded polling v3.12.0
-  Downloaded rand_pcg v0.10.3
-  Downloaded cfg-if v1.0.5
-  Downloaded equivalent v1.0.3
-  Downloaded quick-xml v0.30.0
-  Downloaded rustc-hash v2.1.5
-  Downloaded stable_deref_trait v1.2.1
-  Downloaded subtle v2.6.1
-  Downloaded sync_wrapper v1.0.3
-  Downloaded rand_chacha v0.9.0
-  Downloaded byteorder-lite v0.1.0
-  Downloaded dtoa-short v0.3.5
-  Downloaded raw-window-handle v0.6.2
-  Downloaded scoped-tls v1.0.1
-  Downloaded downcast-rs v1.2.1
-  Downloaded cpufeatures v0.2.17
-  Downloaded crypto-common v0.1.7
-  Downloaded ecolor v0.29.1
-  Downloaded errno v0.3.15
-  Downloaded new_debug_unreachable v1.0.6
-  Downloaded renderdoc-sys v1.1.0
-  Downloaded untrusted v0.9.0
-  Downloaded idna_adapter v1.2.2
-  Downloaded itoa v1.0.19
-  Downloaded event-listener-strategy v0.5.4
-  Downloaded gpu-descriptor-types v0.2.0
-  Downloaded zbus_names v3.0.0
-  Downloaded zbus_xml v4.0.0
-  Downloaded accesskit_unix v0.12.3
+  Downloaded cssparser v0.34.0
+  Downloaded async-channel v2.5.0
   Downloaded async-executor v1.14.1
-  Downloaded calloop-wayland-source v0.3.0
-  Downloaded calloop-wayland-source v0.4.2
-  Downloaded cfg_aliases v0.1.1
-  Downloaded cfg_aliases v0.2.2
-  Downloaded dlib v0.5.3
-  Downloaded endi v1.1.1
-  Downloaded enumflags2_derive v0.7.12
-  Downloaded fastrand v2.5.0
-  Downloaded rustc-hash v1.1.0
-  Downloaded sha1 v0.10.7
-  Downloaded string_cache_codegen v0.5.4
-  Downloaded wayland-cursor v0.31.14
-  Downloaded async-broadcast v0.7.2
-  Downloaded async-fs v2.3.0
-  Downloaded bit-vec v0.7.0
+  Downloaded async-task v4.8.0
+  Downloaded blocking v1.7.0
   Downloaded cpufeatures v0.3.2
+  Downloaded ahash v0.8.17
+  Downloaded base64 v0.22.1
+  Downloaded crossbeam-utils v0.8.23
+  Downloaded potential_utf v0.1.6
+  Downloaded bit-set v0.6.0
+  Downloaded base64 v0.23.1
+  Downloaded anyhow v1.0.105
+  Downloaded atspi-common v0.6.0
+  Downloaded bitflags v2.13.4
+  Downloaded byteorder-lite v0.1.0
+  Downloaded arboard v3.7.0
+  Downloaded async-compression v0.4.58
+  Downloaded aho-corasick v1.1.5
+  Downloaded bindgen v0.69.5
+  Downloaded bit-vec v0.7.0
+  Downloaded endi v1.1.1
+  Downloaded ash v0.38.0+1.3.281
+  Downloaded block-buffer v0.10.4
+  Downloaded bytes v1.12.2
+  Downloaded calloop-wayland-source v0.3.0
+  Downloaded clang-sys v1.9.1
+  Downloaded codespan-reporting v0.11.1
+  Downloaded cursor-icon v1.2.0
+  Downloaded data-encoding v2.12.0
   Downloaded displaydoc v0.2.7
   Downloaded dpi v0.1.2
-  Downloaded ego-tree v0.10.0
-  Downloaded enumflags2 v0.7.12
-  Downloaded khronos-egl v6.0.0
-  Downloaded utf_types v1.0.0
-  Downloaded wayland-protocols-wlr v0.3.12
-  Downloaded async-channel v2.5.0
-  Downloaded bytemuck_derive v1.12.1
-  Downloaded cexpr v0.6.0
-  Downloaded convert_case v0.6.0
-  Downloaded document-features v0.2.12
-  Downloaded dtoa v1.0.11
-  Downloaded egui-wgpu v0.29.1
-  Downloaded emath v0.29.1
-  Downloaded fdeflate v0.3.7
-  Downloaded http-body-util v0.1.5
-  Downloaded autocfg v1.5.2
-  Downloaded codespan-reporting v0.11.1
-  Downloaded chacha20 v0.10.2
-  Downloaded compression-codecs v0.4.52
-  Downloaded either v1.19.0
+  Downloaded dtoa-short v0.3.5
   Downloaded egui-winit v0.29.1
-  Downloaded jobserver v0.1.36
-  Downloaded data-encoding v2.12.0
-  Downloaded httparse v1.10.1
-  Downloaded crossbeam-utils v0.8.23
+  Downloaded either v1.19.0
+  Downloaded enumflags2 v0.7.12
+  Downloaded equivalent v1.0.3
   Downloaded event-listener v5.4.2
-  Downloaded writeable v0.6.4
-  Downloaded zbus-lockstep v0.4.4
-  Downloaded zerofrom-derive v0.1.8
-  Downloaded zvariant_derive v4.2.0
-  Downloaded zvariant_utils v2.1.0
-  Downloaded bytemuck v1.25.2
+  Downloaded event-listener-strategy v0.5.4
+  Downloaded rand_chacha v0.3.1
+  Downloaded rand_pcg v0.10.3
+  Downloaded arrayref v0.3.9
+  Downloaded bytemuck_derive v1.12.1
+  Downloaded byteorder v1.5.1
+  Downloaded cexpr v0.6.0
+  Downloaded dtoa v1.0.11
+  Downloaded fastrand v2.5.0
+  Downloaded calloop v0.14.5
+  Downloaded chacha20 v0.10.2
   Downloaded crc32fast v1.5.6
-  Downloaded cssparser v0.34.0
-  Downloaded egui_glow v0.29.1
-  Downloaded hex v0.4.3
-  Downloaded hexf-parse v0.2.1
-  Downloaded toml_datetime v1.1.3+spec-1.1.0
-  Downloaded clang-sys v1.9.1
-  Downloaded derive_more v0.99.20
-  Downloaded getrandom v0.4.4
-  Downloaded gpu-descriptor v0.3.2
-  Downloaded icu_normalizer_data v2.4.0
-  Downloaded immutable-chunkmap v2.1.8
-  Downloaded ipnet v2.12.3
-  Downloaded proc-macro2 v1.0.113
-  Downloaded uuid v1.30.1
-  Downloaded zmij v1.0.23
-  Downloaded futures-io v0.3.34
-  Downloaded webbrowser v1.2.9
-  Downloaded x11-dl v2.21.0
-  Downloaded bytes v1.12.2
-  Downloaded base64 v0.22.1
+  Downloaded crypto-common v0.1.7
+  Downloaded phf_generator v0.11.3
+  Downloaded calloop v0.13.0
+  Downloaded cc v1.16.0
+  Downloaded polling v3.12.0
+  Downloaded ppv-lite86 v0.2.21
+  Downloaded calloop-wayland-source v0.4.2
+  Downloaded cfg_aliases v0.1.1
+  Downloaded cssparser-macros v0.6.1
+  Downloaded downcast-rs v1.2.1
   Downloaded eframe v0.29.1
-  Downloaded icu_locale_core v2.4.0
-  Downloaded lazy_static v1.5.1
-  Downloaded lru-slab v0.1.3
-  Downloaded webpki-roots v0.26.11
-  Downloaded zerofrom v0.1.8
-  Downloaded serde_repr v0.1.21
-  Downloaded type-map v0.5.1
-  Downloaded ident_case v1.0.1
-  Downloaded match_token v0.1.0
-  Downloaded strict-num v0.1.1
-  Downloaded futures-core v0.3.34
-  Downloaded smol_str v0.2.2
-  Downloaded epaint v0.29.1
-  Downloaded lazycell v1.3.0
-  Downloaded mac v0.1.1
-  Downloaded fnv v1.0.7
-  Downloaded futures-task v0.3.34
-  Downloaded memoffset v0.9.1
-  Downloaded percent-encoding v2.3.2
-  Downloaded spirv v0.3.0+sdk-1.3.268.0
+  Downloaded emath v0.29.1
+  Downloaded piper v0.2.5
+  Downloaded pkg-config v0.3.34
+  Downloaded errno v0.3.15
   Downloaded tinystr v0.8.5
-  Downloaded try-lock v0.2.5
-  Downloaded unicode-xid v0.2.6
-  Downloaded utf-8 v0.7.6
-  Downloaded form_urlencoded v1.2.3
-  Downloaded futf v0.1.5
-  Downloaded futures-sink v0.3.34
-  Downloaded http-body v1.1.0
+  Downloaded cfg-if v1.0.5
+  Downloaded cpufeatures v0.2.17
+  Downloaded ego-tree v0.10.0
+  Downloaded epaint v0.29.1
+  Downloaded find-msvc-tools v0.1.18
+  Downloaded glutin_glx_sys v0.6.1
+  Downloaded quote v1.0.47
+  Downloaded relative-path v1.9.3
+  Downloaded rand_core v0.10.1
+  Downloaded raw-window-handle v0.6.2
+  Downloaded egui-wgpu v0.29.1
+  Downloaded rustc-hash v2.1.5
+  Downloaded home v0.5.12
+  Downloaded match_token v0.1.0
+  Downloaded yoke-derive v0.8.4
+  Downloaded chrono v0.4.46
+  Downloaded enumflags2_derive v0.7.12
+  Downloaded quinn-udp v0.5.16
+  Downloaded cfg_aliases v0.2.2
+  Downloaded digest v0.10.7
+  Downloaded document-features v0.2.12
+  Downloaded ecolor v0.29.1
+  Downloaded fdeflate v0.3.7
+  Downloaded quinn v0.11.12
+  Downloaded renderdoc-sys v1.1.0
+  Downloaded smithay-clipboard v0.7.3
+  Downloaded stable_deref_trait v1.2.1
+  Downloaded strict-num v0.1.1
+  Downloaded bytemuck v1.25.2
+  Downloaded compression-core v0.4.34
+  Downloaded concurrent-queue v2.5.0
+  Downloaded convert_case v0.6.0
+  Downloaded derive_more v0.99.20
+  Downloaded egui v0.29.1
+  Downloaded egui_glow v0.29.1
+  Downloaded flate2 v1.2.0
+  Downloaded glow v0.14.2
+  Downloaded hyper-rustls v0.27.11
+  Downloaded log v0.4.35
+  Downloaded rand v0.9.5
   Downloaded rand_core v0.9.5
-  Downloaded slab v0.4.12
-  Downloaded string_cache v0.8.9
-  Downloaded synstructure v0.14.0
-  Downloaded thiserror v1.0.69
-  Downloaded tinyvec v1.13.3
-  Downloaded toml_edit v0.25.22+spec-1.1.0
-  Downloaded rquickjs v0.9.0
-  Downloaded scraper v0.22.0
+  Downloaded scopeguard v1.2.0
   Downloaded shlex v1.3.0
   Downloaded shlex v2.0.1
-  Downloaded simd-adler32 v0.3.10
-  Downloaded smithay-clipboard v0.7.3
-  Downloaded indexmap v2.15.0
-  Downloaded mio v1.2.6
-  Downloaded sha2 v0.10.9
-  Downloaded wayland-protocols-experimental v20250721.0.1
-  Downloaded which v4.4.2
-  Downloaded base64 v0.23.1
-  Downloaded foldhash v0.1.5
-  Downloaded futures-macro v0.3.34
-  Downloaded fxhash v0.2.1
-  Downloaded glutin_glx_sys v0.6.1
-  Downloaded hyper-rustls v0.27.11
-  Downloaded icu_collections v2.4.0
-  Downloaded lock_api v0.4.14
-  Downloaded memmap2 v0.9.12
-  Downloaded ordered-stream v0.2.1
-  Downloaded servo_arc v0.4.3
+  Downloaded siphasher v1.0.6
+  Downloaded smol_str v0.2.2
   Downloaded tokio-macros v2.7.2
-  Downloaded zerovec-derive v0.11.7
-  Downloaded futures-channel v0.3.34
-  Downloaded glutin-winit v0.5.0
-  Downloaded gpu-alloc v0.6.2
-  Downloaded gpu-alloc-types v0.3.1
-  Downloaded libloading v0.8.9
-  Downloaded litemap v0.8.3
-  Downloaded parking v2.2.1
-  Downloaded quinn v0.11.12
-  Downloaded rand_core v0.6.4
-  Downloaded rquickjs-macro v0.9.0
+  Downloaded xcursor v0.3.12
+  Downloaded epaint_default_fonts v0.29.1
+  Downloaded gpu-descriptor-types v0.2.0
+  Downloaded hexf-parse v0.2.1
+  Downloaded icu_locale_core v2.4.0
+  Downloaded icu_normalizer v2.4.0
+  Downloaded idna_adapter v1.2.2
+  Downloaded ipnet v2.12.3
+  Downloaded lazy_static v1.5.1
+  Downloaded miniz_oxide v0.8.9
+  Downloaded mio v1.2.6
+  Downloaded percent-encoding v2.3.2
+  Downloaded phf_macros v0.11.3
+  Downloaded phf_shared v0.11.3
+  Downloaded pin-project-lite v0.2.19
+  Downloaded png v0.18.1
+  Downloaded profiling v1.0.18
+  Downloaded rand v0.8.8
+  Downloaded rand v0.10.5
+  Downloaded rustc-hash v1.1.0
   Downloaded rustls-pki-types v1.16.0
-  Downloaded smallvec v1.16.7
+  Downloaded scraper v0.22.0
+  Downloaded selectors v0.26.0
+  Downloaded serde_core v1.0.230
+  Downloaded serde_urlencoded v0.7.1
+  Downloaded servo_arc v0.4.3
+  Downloaded slab v0.4.12
+  Downloaded spirv v0.3.0+sdk-1.3.268.0
   Downloaded static_assertions v1.1.0
+  Downloaded sync_wrapper v1.0.3
   Downloaded tendril v0.4.3
   Downloaded termcolor v1.4.1
-  Downloaded thiserror v2.0.28
-  Downloaded thiserror-impl v1.0.69
   Downloaded thiserror-impl v2.0.28
-  Downloaded tower-layer v0.3.3
-  Downloaded want v0.3.2
-  Downloaded wayland-csd-frame v0.3.0
-  Downloaded zvariant v4.2.0
-  Downloaded async-compression v0.4.58
-  Downloaded futures-lite v2.7.0
-  Downloaded gl_generator v0.14.0
-  Downloaded glob v0.3.4
-  Downloaded iana-time-zone v0.1.65
-  Downloaded litrs v1.1.0
-  Downloaded log v0.4.35
-  Downloaded markup5ever v0.14.1
-  Downloaded parking_lot v0.12.5
-  Downloaded parking_lot_core v0.9.12
-  Downloaded utf8_iter v1.1.0
-  Downloaded web-time v1.1.0
-  Downloaded sctk-adwaita v0.10.1
-  Downloaded serde_core v1.0.230
-  Downloaded serde_derive v1.0.230
-  Downloaded nohash-hasher v0.2.0
-  Downloaded tokio-tungstenite v0.26.2
-  Downloaded generic-array v0.14.7
-  Downloaded selectors v0.26.0
-  Downloaded wayland-protocols-misc v0.3.12
-  Downloaded xkbcommon-dl v0.4.2
-  Downloaded yoke-derive v0.8.4
-  Downloaded zeroize v1.9.2
   Downloaded tiny-skia-path v0.11.4
-  Downloaded socket2 v0.6.7
-  Downloaded getrandom v0.3.4
-  Downloaded idna v1.1.0
-  Downloaded itertools v0.12.1
-  Downloaded cc v1.16.0
-  Downloaded glow v0.13.1
-  Downloaded glutin_egl_sys v0.7.1
-  Downloaded home v0.5.12
-  Downloaded phf_codegen v0.11.3
-  Downloaded rand v0.9.5
-  Downloaded rand v0.10.5
   Downloaded tokio-rustls v0.26.6
-  Downloaded tower-service v0.3.3
-  Downloaded version_check v0.9.5
-  Downloaded wayland-sys v0.31.11
-  Downloaded xcursor v0.3.12
-  Downloaded getrandom v0.2.17
-  Downloaded xdg-home v1.3.0
-  Downloaded zbus-lockstep-macros v0.4.4
-  Downloaded hashbrown v0.15.5
-  Downloaded hashbrown v0.17.2
+  Downloaded tokio-tungstenite v0.26.2
+  Downloaded icu_collections v2.4.0
+  Downloaded itertools v0.12.1
+  Downloaded nohash-hasher v0.2.0
   Downloaded owned_ttf_parser v0.25.3
-  Downloaded phf v0.11.3
   Downloaded prettyplease v0.2.37
-  Downloaded rustls-webpki v0.103.17
+  Downloaded proc-macro2 v1.0.113
+  Downloaded rand_chacha v0.9.0
+  Downloaded rand_core v0.6.4
+  Downloaded rquickjs-macro v0.9.0
+  Downloaded scoped-tls v1.0.1
   Downloaded serde v1.0.230
-  Downloaded tracing-core v0.1.37
-  Downloaded unicode-ident v1.0.27
-  Downloaded gethostname v1.1.0
-  Downloaded glow v0.14.2
-  Downloaded html5ever v0.29.1
-  Downloaded icu_provider v2.4.0
-  Downloaded ryu v1.0.23
-  Downloaded wayland-scanner v0.31.11
-  Downloaded wgpu-types v22.0.0
-  Downloaded yoke v0.8.4
-  Downloaded tracing-attributes v0.1.32
-  Downloaded getopts v0.2.24
-  Downloaded zbus_macros v4.4.0
-  Downloaded glutin v0.32.3
-  Downloaded http v1.6.0
-  Downloaded moxcms v0.8.2
-  Downloaded num-traits v0.2.19
-  Downloaded once_cell v1.21.4
-  Downloaded rand v0.8.8
-  Downloaded toml_parser v1.1.7+spec-1.1.0
+  Downloaded serde_derive v1.0.230
+  Downloaded serde_repr v0.1.21
+  Downloaded sha2 v0.10.9
+  Downloaded string_cache_codegen v0.5.4
+  Downloaded subtle v2.6.1
+  Downloaded synstructure v0.14.0
+  Downloaded thiserror v1.0.69
+  Downloaded thiserror-impl v1.0.69
+  Downloaded tinyvec v1.13.3
   Downloaded tungstenite v0.26.2
-  Downloaded url v2.5.9
-  Downloaded wayland-protocols-plasma v0.3.12
-  Downloaded memchr v2.8.4
-  Downloaded miniz_oxide v0.8.9
-  Downloaded miniz_oxide v0.9.1
-  Downloaded wayland-backend v0.3.17
+  Downloaded wayland-cursor v0.31.14
+  Downloaded which v4.4.2
+  Downloaded getrandom v0.2.17
+  Downloaded gpu-descriptor v0.3.2
+  Downloaded linux-raw-sys v0.12.1
+  Downloaded minimal-lexical v0.2.1
+  Downloaded nix v0.29.0
+  Downloaded num-traits v0.2.19
+  Downloaded regex v1.13.2
+  Downloaded rquickjs v0.9.0
+  Downloaded simd-adler32 v0.3.10
+  Downloaded sirocco v0.4.3
+  Downloaded smallvec v1.16.7
+  Downloaded ttf-parser v0.25.1
   Downloaded wgpu v22.1.0
   Downloaded xml-rs v0.8.29
-  Downloaded bindgen v0.69.5
-  Downloaded flate2 v1.2.0
-  Downloaded minimal-lexical v0.2.1
-  Downloaded smithay-client-toolkit v0.19.2
-  Downloaded tower v0.5.3
-  Downloaded tracing v0.1.45
-  Downloaded unicode-segmentation v1.14.0
+  Downloaded foldhash v0.1.5
+  Downloaded gpu-alloc v0.6.2
+  Downloaded ident_case v1.0.1
+  Downloaded new_debug_unreachable v1.0.6
+  Downloaded ordered-stream v0.2.1
+  Downloaded parking v2.2.1
+  Downloaded quick-xml v0.30.0
+  Downloaded sha1 v0.10.7
+  Downloaded tower-layer v0.3.3
+  Downloaded try-lock v0.2.5
   Downloaded xkeysym v0.2.1
-  Downloaded chrono v0.4.46
+  Downloaded wayland-client v0.31.15
+  Downloaded parking_lot v0.12.5
+  Downloaded zmij v1.0.23
+  Downloaded fnv v1.0.7
+  Downloaded wayland-csd-frame v0.3.0
+  Downloaded proc-macro-crate v3.5.0
+  Downloaded nom v7.1.3
+  Downloaded futf v0.1.5
+  Downloaded glutin-winit v0.5.0
+  Downloaded string_cache v0.8.9
+  Downloaded wgpu-types v22.0.0
+  Downloaded zlib-rs v0.6.10
+  Downloaded gethostname v1.1.0
+  Downloaded getrandom v0.3.4
+  Downloaded socket2 v0.6.7
+  Downloaded tower-service v0.3.3
+  Downloaded zeroize v1.9.2
+  Downloaded hex v0.4.3
+  Downloaded khronos-egl v6.0.0
+  Downloaded jobserver v0.1.36
+  Downloaded toml_parser v1.1.7+spec-1.1.0
+  Downloaded zbus_macros v4.4.0
+  Downloaded gpu-alloc-types v0.3.1
+  Downloaded type-map v0.5.1
+  Downloaded rustls-webpki v0.103.17
+  Downloaded sctk-adwaita v0.10.1
+  Downloaded thiserror v2.0.28
+  Downloaded want v0.3.2
+  Downloaded quick-xml v0.41.0
+  Downloaded webpki-roots v0.26.11
+  Downloaded miniz_oxide v0.9.1
+  Downloaded phf_codegen v0.11.3
+  Downloaded ryu v1.0.23
+  Downloaded tracing-attributes v0.1.32
+  Downloaded wayland-protocols-experimental v20250721.0.1
+  Downloaded wayland-protocols-misc v0.3.12
+  Downloaded wayland-sys v0.31.11
+  Downloaded quinn-proto v0.11.19
+  Downloaded tiny-skia v0.11.4
+  Downloaded wayland-protocols-wlr v0.3.12
+  Downloaded glutin_egl_sys v0.7.1
+  Downloaded zbus-lockstep v0.4.4
+  Downloaded zerofrom v0.1.8
+  Downloaded wayland-scanner v0.31.11
+  Downloaded glob v0.3.4
+  Downloaded glow v0.13.1
+  Downloaded once_cell v1.21.4
+  Downloaded parking_lot_core v0.9.12
+  Downloaded smithay-client-toolkit v0.19.2
+  Downloaded zerotrie v0.2.5
+  Downloaded futures-lite v2.7.0
+  Downloaded futures-sink v0.3.34
+  Downloaded zbus-lockstep-macros v0.4.4
+  Downloaded rquickjs-core v0.9.0
+  Downloaded toml_edit v0.25.22+spec-1.1.0
+  Downloaded untrusted v0.9.0
+  Downloaded zbus_xml v4.0.0
+  Downloaded zerofrom-derive v0.1.8
+  Downloaded form_urlencoded v1.2.3
+  Downloaded futures-core v0.3.34
+  Downloaded futures-io v0.3.34
+  Downloaded serde_json v1.0.158
+  Downloaded toml_datetime v1.1.3+spec-1.1.0
+  Downloaded xkbcommon-dl v0.4.2
+  Downloaded yoke v0.8.4
+  Downloaded gl_generator v0.14.0
+  Downloaded reqwest v0.12.28
+  Downloaded tracing v0.1.45
+  Downloaded wayland-backend v0.3.17
+  Downloaded wayland-protocols-plasma v0.3.12
+  Downloaded writeable v0.6.4
+  Downloaded zvariant_derive v4.2.0
+  Downloaded fxhash v0.2.1
+  Downloaded zvariant_utils v2.1.0
+  Downloaded http-body v1.1.0
+  Downloaded web-time v1.1.0
+  Downloaded zbus_names v3.0.0
+  Downloaded generic-array v0.14.7
+  Downloaded tower v0.5.3
+  Downloaded futures-task v0.3.34
+  Downloaded http-body-util v0.1.5
+  Downloaded utf8_iter v1.1.0
+  Downloaded webbrowser v1.2.9
+  Downloaded x11-dl v2.21.0
+  Downloaded lru-slab v0.1.3
+  Downloaded smithay-client-toolkit v0.20.0
+  Downloaded tokio-util v0.7.20
+  Downloaded wayland-protocols v0.32.13
+  Downloaded zerovec-derive v0.11.7
+  Downloaded httparse v1.10.1
+  Downloaded itoa v1.0.19
+  Downloaded lock_api v0.4.14
+  Downloaded tower-http v0.6.11
+  Downloaded litrs v1.1.0
+  Downloaded mac v0.1.1
+  Downloaded syn v3.0.14
+  Downloaded syn v2.0.119
+  Downloaded utf-8 v0.7.6
+  Downloaded winnow v1.0.5
+  Downloaded futures-macro v0.3.34
+  Downloaded lazycell v1.3.0
+  Downloaded memoffset v0.9.1
+  Downloaded zbus v4.4.0
+  Downloaded glutin v0.32.3
+  Downloaded regex-syntax v0.8.12
+  Downloaded xdg-home v1.3.0
+  Downloaded getopts v0.2.24
+  Downloaded hyper v1.13.1
+  Downloaded phf v0.11.3
+  Downloaded rustix v1.1.7
+  Downloaded rustls v0.23.49
+  Downloaded typenum v1.20.1
+  Downloaded version_check v0.9.5
+  Downloaded x11rb v0.13.2
+  Downloaded getrandom v0.4.4
+  Downloaded utf_types v1.0.0
+  Downloaded futures-channel v0.3.34
+  Downloaded libloading v0.8.9
+  Downloaded litemap v0.8.3
+  Downloaded markup5ever v0.14.1
+  Downloaded memchr v2.8.4
+  Downloaded memmap2 v0.9.12
+  Downloaded unicode-ident v1.0.27
+  Downloaded unicode-xid v0.2.6
+  Downloaded iana-time-zone v0.1.65
+  Downloaded icu_provider v2.4.0
+  Downloaded tracing-core v0.1.37
+  Downloaded uuid v1.30.1
+  Downloaded icu_normalizer_data v2.4.0
+  Downloaded immutable-chunkmap v2.1.8
+  Downloaded rustix v0.38.44
+  Downloaded url v2.5.9
+  Downloaded zvariant v4.2.0
+  Downloaded html5ever v0.29.1
+  Downloaded webpki-roots v1.0.12
+  Downloaded zerovec v0.11.9
+  Downloaded http v1.6.0
+  Downloaded indexmap v2.15.0
+  Downloaded hashbrown v0.17.2
+  Downloaded unicode-segmentation v1.14.0
+  Downloaded zerocopy v0.8.66
+  Downloaded hashbrown v0.15.5
   Downloaded hyper-util v0.1.23
   Downloaded icu_properties v2.4.0
   Downloaded icu_properties_data v2.4.0
-  Downloaded zlib-rs v0.6.10
-  Downloaded rquickjs-core v0.9.0
-  Downloaded sirocco v0.4.3
-  Downloaded wayland-client v0.31.15
-  Downloaded wgpu-core v22.1.0
-  Downloaded futures-util v0.3.34
-  Downloaded png v0.18.1
-  Downloaded smithay-client-toolkit v0.20.0
-  Downloaded zerotrie v0.2.5
-  Downloaded image v0.25.10
-  Downloaded nom v7.1.3
-  Downloaded serde_json v1.0.158
-  Downloaded typenum v1.20.1
-  Downloaded nix v0.29.0
-  Downloaded tower-http v0.6.11
-  Downloaded wayland-protocols v0.32.13
-  Downloaded winnow v1.0.5
-  Downloaded zerovec v0.11.9
-  Downloaded hyper v1.13.1
-  Downloaded zerocopy v0.8.66
-  Downloaded egui v0.29.1
-  Downloaded tokio-util v0.7.20
-  Downloaded zbus v4.4.0
-  Downloaded tiny-skia v0.11.4
-  Downloaded webpki-roots v1.0.12
-  Downloaded regex-syntax v0.8.12
-  Downloaded x11rb v0.13.2
-  Downloaded quick-xml v0.41.0
-  Downloaded ttf-parser v0.25.1
-  Downloaded unicode-width v0.2.3
-  Downloaded naga v22.1.0
-  Downloaded unicode-width v0.1.14
-  Downloaded icu_normalizer v2.4.0
-  Downloaded x11rb-protocol v0.13.2
-  Downloaded khronos_api v3.1.0
-  Downloaded syn v2.0.119
-  Downloaded winit v0.30.13
-  Downloaded epaint_default_fonts v0.29.1
-  Downloaded syn v3.0.14
-  Downloaded wgpu-hal v22.0.0
-  Downloaded libc v0.2.192
-  Downloaded rustix v0.38.44
-  Downloaded rustls v0.23.49
-  Downloaded rustix v1.1.7
+  Downloaded idna v1.1.0
+  Downloaded moxcms v0.8.2
   Downloaded regex-automata v0.4.19
+  Downloaded futures-util v0.3.34
+  Downloaded wgpu-core v22.1.0
+  Downloaded unicode-width v0.2.3
+  Downloaded unicode-width v0.1.14
+  Downloaded wgpu-hal v22.0.0
+  Downloaded winit v0.30.13
+  Downloaded image v0.25.10
   Downloaded rquickjs-sys v0.9.0
+  Downloaded x11rb-protocol v0.13.2
+  Downloaded naga v22.1.0
+  Downloaded khronos_api v3.1.0
   Downloaded pxfm v0.2.5
   Downloaded tokio v1.55.1
-  Downloaded ring v0.17.14
+  Downloaded libc v0.2.192
   Downloaded linux-raw-sys v0.4.15
-  Downloaded linux-raw-sys v0.12.1
+  Downloaded ring v0.17.14
    Compiling proc-macro2 v1.0.113
    Compiling unicode-ident v1.0.27
    Compiling quote v1.0.47
@@ -461,11 +461,11 @@ warning: workspace (manifest) generated 7 warnings
    Compiling log v0.4.35
    Compiling pin-project-lite v0.2.19
    Compiling smallvec v1.16.7
+   Compiling syn v3.0.14
    Compiling shlex v2.0.1
    Compiling find-msvc-tools v0.1.18
-   Compiling once_cell v1.21.4
-   Compiling syn v3.0.14
    Compiling cc v1.16.0
+   Compiling once_cell v1.21.4
    Compiling serde_core v1.0.230
    Compiling serde v1.0.230
    Compiling futures-core v0.3.34
@@ -476,22 +476,20 @@ warning: workspace (manifest) generated 7 warnings
    Compiling getrandom v0.2.17
    Compiling stable_deref_trait v1.2.1
    Compiling tracing-core v0.1.37
-   Compiling futures-sink v0.3.34
    Compiling version_check v0.9.5
+   Compiling futures-sink v0.3.34
+   Compiling atomic-waker v1.1.2
    Compiling futures-task v0.3.34
    Compiling itoa v1.0.19
-   Compiling atomic-waker v1.1.2
    Compiling libloading v0.8.9
    Compiling bytes v1.12.2
-   Compiling percent-encoding v2.3.2
    Compiling rustix v1.1.7
    Compiling synstructure v0.14.0
+   Compiling percent-encoding v2.3.2
    Compiling getrandom v0.4.4
    Compiling linux-raw-sys v0.12.1
    Compiling mio v1.2.6
    Compiling socket2 v0.6.7
-   Compiling utf_types v1.0.0
-   Compiling writeable v0.6.4
    Compiling serde_derive v1.0.230
    Compiling tracing-attributes v0.1.32
    Compiling zerofrom-derive v0.1.8
@@ -504,79 +502,81 @@ warning: workspace (manifest) generated 7 warnings
    Compiling yoke v0.8.4
    Compiling displaydoc v0.2.7
    Compiling zerovec v0.11.9
-   Compiling tokio-macros v2.7.2
    Compiling tinystr v0.8.5
+   Compiling tokio-macros v2.7.2
+   Compiling writeable v0.6.4
+   Compiling utf_types v1.0.0
    Compiling litemap v0.8.3
-   Compiling tokio v1.55.1
+   Compiling utf8_iter v1.1.0
    Compiling icu_locale_core v2.4.0
+   Compiling tokio v1.55.1
    Compiling potential_utf v0.1.6
    Compiling zerotrie v0.2.5
-   Compiling utf8_iter v1.1.0
+   Compiling icu_properties_data v2.4.0
    Compiling icu_normalizer_data v2.4.0
    Compiling simd-adler32 v0.3.10
-   Compiling icu_properties_data v2.4.0
    Compiling icu_provider v2.4.0
    Compiling icu_collections v2.4.0
-   Compiling zerocopy v0.8.66
    Compiling adler2 v2.0.1
    Compiling crc32fast v1.5.6
+   Compiling zerocopy v0.8.66
    Compiling generic-array v0.14.7
    Compiling num-traits v0.2.19
    Compiling ring v0.17.14
    Compiling zeroize v1.9.2
    Compiling rustls-pki-types v1.16.0
-   Compiling icu_properties v2.4.0
    Compiling icu_normalizer v2.4.0
+   Compiling icu_properties v2.4.0
    Compiling miniz_oxide v0.9.1
    Compiling http v1.6.0
    Compiling typenum v1.20.1
    Compiling flate2 v1.2.0
    Compiling idna_adapter v1.2.2
    Compiling form_urlencoded v1.2.3
+   Compiling thiserror v2.0.28
    Compiling untrusted v0.9.0
    Compiling httparse v1.10.1
-   Compiling thiserror v2.0.28
    Compiling idna v1.1.0
    Compiling thiserror-impl v2.0.28
-   Compiling rustls v0.23.49
    Compiling zmij v1.0.23
+   Compiling rustls v0.23.49
    Compiling pkg-config v0.3.34
    Compiling url v2.5.9
-   Compiling rustls-webpki v0.103.17
    Compiling crypto-common v0.1.7
+   Compiling rustls-webpki v0.103.17
    Compiling block-buffer v0.10.4
    Compiling http-body v1.1.0
    Compiling async-trait v0.1.95
-   Compiling subtle v2.6.1
    Compiling serde_json v1.0.158
+   Compiling subtle v2.6.1
    Compiling digest v0.10.7
    Compiling sync_wrapper v1.0.3
-   Compiling cpufeatures v0.2.17
-   Compiling try-lock v0.2.5
-   Compiling iana-time-zone v0.1.65
    Compiling tower-service v0.3.3
+   Compiling iana-time-zone v0.1.65
+   Compiling try-lock v0.2.5
+   Compiling cpufeatures v0.2.17
    Compiling chrono v0.4.46
    Compiling want v0.3.2
    Compiling webpki-roots v1.0.12
-   Compiling compression-core v0.4.34
    Compiling hashbrown v0.17.2
-   Compiling parking v2.2.1
+   Compiling winnow v1.0.5
    Compiling anyhow v1.0.105
    Compiling equivalent v1.0.3
-   Compiling winnow v1.0.5
-   Compiling indexmap v2.15.0
+   Compiling compression-core v0.4.34
+   Compiling parking v2.2.1
    Compiling compression-codecs v0.4.52
+   Compiling indexmap v2.15.0
+   Compiling toml_parser v1.1.7+spec-1.1.0
    Compiling hyper v1.13.1
    Compiling futures-channel v0.3.34
-   Compiling toml_datetime v1.1.3+spec-1.1.0
-   Compiling tower-layer v0.3.3
-   Compiling toml_parser v1.1.7+spec-1.1.0
    Compiling base64 v0.23.1
    Compiling ipnet v2.12.3
    Compiling tokio-rustls v0.26.6
-   Compiling hyper-util v0.1.23
-   Compiling toml_edit v0.25.22+spec-1.1.0
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling tower-layer v0.3.3
    Compiling tower v0.5.3
+   Compiling toml_edit v0.25.22+spec-1.1.0
+   Compiling hyper-util v0.1.23
    Compiling async-compression v0.4.58
    Compiling http-body-util v0.1.5
    Compiling wayland-sys v0.31.11
@@ -603,8 +603,8 @@ warning: workspace (manifest) generated 7 warnings
    Compiling quick-xml v0.41.0
    Compiling wayland-client v0.31.15
    Compiling wayland-scanner v0.31.11
-   Compiling crossbeam-utils v0.8.23
    Compiling siphasher v1.0.6
+   Compiling crossbeam-utils v0.8.23
    Compiling phf_shared v0.11.3
    Compiling zvariant_utils v2.1.0
 warning: type `ServerPlaybackTargetRef` is more private than the item `StreamItem::server_target`
@@ -622,64 +622,64 @@ note: but type `ServerPlaybackTargetRef` is only usable at visibility `pub(crate
 
    Compiling rand_core v0.6.4
    Compiling rand v0.8.8
-warning: `ruvio-models` (lib) generated 1 warning
    Compiling async-lock v3.5.0
+warning: `ruvio-models` (lib) generated 1 warning
    Compiling enumflags2_derive v0.7.12
-   Compiling fastrand v2.5.0
    Compiling parking_lot_core v0.9.12
+   Compiling fastrand v2.5.0
    Compiling enumflags2 v0.7.12
    Compiling concurrent-queue v2.5.0
    Compiling phf_generator v0.11.3
    Compiling zvariant_derive v4.2.0
    Compiling bytemuck_derive v1.12.1
-   Compiling static_assertions v1.1.0
-   Compiling scopeguard v1.2.0
    Compiling endi v1.1.1
+   Compiling scopeguard v1.2.0
+   Compiling static_assertions v1.1.0
    Compiling lock_api v0.4.14
    Compiling futures-lite v2.7.0
    Compiling zvariant v4.2.0
-   Compiling memoffset v0.9.1
    Compiling bytemuck v1.25.2
+   Compiling memoffset v0.9.1
    Compiling glob v0.3.4
    Compiling parking_lot v0.12.5
    Compiling wayland-protocols v0.32.13
    Compiling clang-sys v1.9.1
+   Compiling async-task v4.8.0
+   Compiling prettyplease v0.2.37
    Compiling rustix v0.38.44
    Compiling utf-8 v0.7.6
-   Compiling prettyplease v0.2.37
    Compiling getrandom v0.3.4
    Compiling thiserror v1.0.69
-   Compiling async-task v4.8.0
    Compiling async-channel v2.5.0
    Compiling piper v0.2.5
    Compiling ruvio-config v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-config)
-   Compiling nix v0.29.0
    Compiling zbus_names v3.0.0
+   Compiling nix v0.29.0
    Compiling quick-xml v0.30.0
    Compiling thiserror-impl v1.0.69
    Compiling async-io v2.7.0
-   Compiling khronos_api v3.1.0
    Compiling linux-raw-sys v0.4.15
    Compiling regex-syntax v0.8.12
+   Compiling khronos_api v3.1.0
    Compiling minimal-lexical v0.2.1
    Compiling either v1.19.0
    Compiling nom v7.1.3
-   Compiling regex-automata v0.4.19
    Compiling zbus_xml v4.0.0
+   Compiling regex-automata v0.4.19
    Compiling rand_chacha v0.3.1
    Compiling ruvio-net v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-net)
    Compiling blocking v1.7.0
-   Compiling ttf-parser v0.25.1
-   Compiling bindgen v0.69.5
    Compiling arrayvec v0.7.9
+   Compiling bindgen v0.69.5
    Compiling home v0.5.12
+   Compiling ttf-parser v0.25.1
    Compiling which v4.4.2
-   Compiling regex v1.13.2
    Compiling rand_core v0.9.5
    Compiling async-fs v2.3.0
+   Compiling regex v1.13.2
    Compiling owned_ttf_parser v0.25.3
-   Compiling zbus-lockstep v0.4.4
    Compiling cexpr v0.6.0
+   Compiling zbus-lockstep v0.4.4
    Compiling itertools v0.12.1
    Compiling async-executor v1.14.1
    Compiling phf_codegen v0.11.3
@@ -690,21 +690,21 @@ warning: `ruvio-models` (lib) generated 1 warning
    Compiling ahash v0.8.17
    Compiling ordered-stream v0.2.1
    Compiling xdg-home v1.3.0
-   Compiling ab_glyph_rasterizer v0.1.10
-   Compiling lazy_static v1.5.1
    Compiling shlex v1.3.0
-   Compiling cursor-icon v1.2.0
+   Compiling lazy_static v1.5.1
    Compiling hex v0.4.3
-   Compiling xcursor v0.3.12
    Compiling rustc-hash v1.1.0
+   Compiling xcursor v0.3.12
    Compiling xkeysym v0.2.1
+   Compiling ab_glyph_rasterizer v0.1.10
    Compiling xml-rs v0.8.29
+   Compiling cursor-icon v1.2.0
    Compiling lazycell v1.3.0
    Compiling gl_generator v0.14.0
    Compiling zbus v4.4.0
-   Compiling wayland-cursor v0.31.14
    Compiling wayland-csd-frame v0.3.0
    Compiling ab_glyph v0.2.33
+   Compiling wayland-cursor v0.31.14
    Compiling zbus-lockstep-macros v0.4.4
    Compiling rand_chacha v0.9.0
    Compiling wayland-protocols-wlr v0.3.12
@@ -713,13 +713,13 @@ warning: `ruvio-models` (lib) generated 1 warning
    Compiling aho-corasick v1.1.5
    Compiling new_debug_unreachable v1.0.6
    Compiling rquickjs-sys v0.9.0
-   Compiling calloop v0.13.0
    Compiling atspi-common v0.6.0
+   Compiling calloop v0.13.0
    Compiling rand v0.9.5
    Compiling phf_macros v0.11.3
    Compiling arrayref v0.3.9
-   Compiling data-encoding v2.12.0
    Compiling accesskit v0.16.3
+   Compiling data-encoding v2.12.0
    Compiling smithay-client-toolkit v0.19.2
    Compiling strict-num v0.1.1
    Compiling tiny-skia-path v0.11.4
@@ -729,10 +729,10 @@ warning: `ruvio-models` (lib) generated 1 warning
    Compiling string_cache_codegen v0.5.4
    Compiling webpki-roots v0.26.11
    Compiling gethostname v1.1.0
+   Compiling precomputed-hash v0.1.1
    Compiling mac v0.1.1
    Compiling x11rb-protocol v0.13.2
    Compiling as-raw-xcb-connection v1.0.1
-   Compiling precomputed-hash v0.1.1
    Compiling futf v0.1.5
    Compiling tokio-tungstenite v0.26.2
    Compiling markup5ever v0.14.1
@@ -742,40 +742,40 @@ warning: `ruvio-models` (lib) generated 1 warning
    Compiling emath v0.29.1
    Compiling winit v0.30.13
    Compiling sha2 v0.10.9
-   Compiling raw-window-handle v0.6.2
    Compiling dtoa v1.0.11
+   Compiling raw-window-handle v0.6.2
    Compiling dtoa-short v0.3.5
+   Compiling atspi-connection v0.6.0
    Compiling ecolor v0.29.1
    Compiling accesskit_consumer v0.24.3
-   Compiling atspi-connection v0.6.0
    Compiling sctk-adwaita v0.10.1
    Compiling ruvio-supabase v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-supabase)
    Compiling tendril v0.4.3
    Compiling string_cache v0.8.9
-   Compiling glutin_glx_sys v0.6.1
    Compiling glutin_egl_sys v0.7.1
+   Compiling glutin_glx_sys v0.6.1
    Compiling xkbcommon-dl v0.4.2
-   Compiling x11rb v0.13.2
    Compiling selectors v0.26.0
    Compiling wayland-protocols-plasma v0.3.12
    Compiling calloop v0.14.5
    Compiling cssparser-macros v0.6.1
-   Compiling unicode-segmentation v1.14.0
-   Compiling relative-path v1.9.3
-   Compiling nohash-hasher v0.2.0
    Compiling dpi v0.1.2
-   Compiling smithay-client-toolkit v0.20.0
+   Compiling nohash-hasher v0.2.0
+   Compiling x11rb v0.13.2
    Compiling smol_str v0.2.2
-   Compiling byteorder v1.5.1
+   Compiling unicode-segmentation v1.14.0
+   Compiling smithay-client-toolkit v0.20.0
    Compiling epaint_default_fonts v0.29.1
-   Compiling epaint v0.29.1
+   Compiling relative-path v1.9.3
+   Compiling byteorder v1.5.1
    Compiling fxhash v0.2.1
    Compiling rquickjs-core v0.9.0
+   Compiling epaint v0.29.1
    Compiling convert_case v0.6.0
-   Compiling cssparser v0.34.0
    Compiling calloop-wayland-source v0.4.2
-   Compiling atspi v0.22.0
+   Compiling cssparser v0.34.0
    Compiling accesskit_atspi_common v0.9.3
+   Compiling atspi v0.22.0
    Compiling ruvio-player v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-player)
    Compiling ruvio-addons v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-addons)
 warning: unused import: `bail`
@@ -790,12 +790,12 @@ warning: unused import: `bail`
    Compiling wayland-protocols-experimental v20250721.0.1
    Compiling glutin v0.32.3
 warning: `ruvio-addons` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-addons` to apply 1 suggestion)
-   Compiling match_token v0.1.0
    Compiling derive_more v0.99.20
+   Compiling match_token v0.1.0
    Compiling servo_arc v0.4.3
    Compiling ident_case v1.0.1
-   Compiling unicode-width v0.2.3
    Compiling fnv v1.0.7
+   Compiling unicode-width v0.2.3
    Compiling rquickjs-macro v0.9.0
    Compiling getopts v0.2.24
    Compiling html5ever v0.29.1
@@ -816,8 +816,8 @@ warning: `ruvio-addons` (lib) generated 1 warning (run `cargo fix --lib -p ruvio
    Compiling arboard v3.7.0
    Compiling webbrowser v1.2.9
    Compiling web-time v1.1.0
-   Compiling litrs v1.1.0
    Compiling byteorder-lite v0.1.0
+   Compiling litrs v1.1.0
    Compiling glow v0.14.2
    Compiling image v0.25.10
    Compiling document-features v0.2.12
@@ -915,6 +915,7 @@ warning: field `text` is never read
     |     ^^^^
 
    Compiling ruvio-profiles v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-profiles)
+warning: `ruvio-plugins` (lib) generated 4 warnings (run `cargo fix --lib -p ruvio-plugins` to apply 3 suggestions)
    Compiling ruvio-auth v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-auth)
 warning: unused imports: `DeviceLinkExchangeResponse` and `DeviceLinkStartResponse`
   --> crates/ruvio-auth/src/lib.rs:34:19
@@ -930,8 +931,9 @@ warning: unused import: `std::future::Future`
 578 |         pub use std::future::Future;
     |                 ^^^^^^^^^^^^^^^^^^^
 
-warning: `ruvio-plugins` (lib) generated 4 warnings (run `cargo fix --lib -p ruvio-plugins` to apply 3 suggestions)
    Compiling ruvio-metadata v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-metadata)
+warning: `ruvio-usenet` (lib) generated 5 warnings (run `cargo fix --lib -p ruvio-usenet` to apply 1 suggestion)
+   Compiling eframe v0.29.1
 warning: type alias `BoxFuture` is never used
    --> crates/ruvio-auth/src/lib.rs:579:18
     |
@@ -940,10 +942,7 @@ warning: type alias `BoxFuture` is never used
     |
     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
 
-   Compiling eframe v0.29.1
    Compiling ruvio-p2p v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-p2p)
-warning: `ruvio-usenet` (lib) generated 5 warnings (run `cargo fix --lib -p ruvio-usenet` to apply 1 suggestion)
-   Compiling ruvio-ui v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-ui)
 warning: unused import: `anyhow`
   --> crates/ruvio-p2p/src/lib.rs:12:14
    |
@@ -958,9 +957,12 @@ warning: unused import: `std::collections::BTreeMap`
 15 | use std::collections::BTreeMap;
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-warning: `ruvio-p2p` (lib) generated 2 warnings (run `cargo fix --lib -p ruvio-p2p` to apply 2 suggestions)
    Compiling ruvio-app v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-app)
+warning: `ruvio-p2p` (lib) generated 2 warnings (run `cargo fix --lib -p ruvio-p2p` to apply 2 suggestions)
+   Compiling ruvio-ui v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-ui)
+warning: `ruvio-auth` (lib) generated 3 warnings (run `cargo fix --lib -p ruvio-auth` to apply 2 suggestions)
    Compiling ruvio-downloads v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-downloads)
+   Compiling ruvio-ffi v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-ffi)
 warning: unused imports: `Deserialize` and `Serialize`
   --> crates/ruvio-downloads/src/lib.rs:18:13
    |
@@ -969,8 +971,6 @@ warning: unused imports: `Deserialize` and `Serialize`
    |
    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-warning: `ruvio-auth` (lib) generated 3 warnings (run `cargo fix --lib -p ruvio-auth` to apply 2 suggestions)
-   Compiling ruvio-audiosync v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-audiosync)
 warning: variable does not need to be mutable
    --> crates/ruvio-downloads/src/lib.rs:195:17
     |
@@ -981,18 +981,7 @@ warning: variable does not need to be mutable
     |
     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
 
-error[E0425]: cannot find type `SubtitleCue` in this scope
-  --> crates/ruvio-audiosync/src/lib.rs:32:32
-   |
-32 | pub fn autosync_offset(cues: &[SubtitleCue], audio_activity: &SpeechTimeline, duration_ms: i64) -> AutoSyncResult {
-   |                                ^^^^^^^^^^^ not found in this scope
-
-error[E0425]: cannot find type `SubtitleCue` in this scope
-  --> crates/ruvio-audiosync/src/lib.rs:49:31
-   |
-49 | pub fn shift_cues(cues: &mut [SubtitleCue], offset_ms: i64) {
-   |                               ^^^^^^^^^^^ not found in this scope
-
+   Compiling ruvio-audiosync v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-audiosync)
 warning: unused import: `anyhow`
   --> crates/ruvio-audiosync/src/vad.rs:10:14
    |
@@ -1001,24 +990,22 @@ warning: unused import: `anyhow`
    |
    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-   Compiling ruvio-ffi v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-ffi)
-error[E0594]: cannot assign to `seg.end_ms`, as `seg` is not declared as mutable
-   --> crates/ruvio-audiosync/src/vad.rs:201:9
-    |
-201 |         seg.end_ms = prev_end + 32;
-    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot assign
-    |
-help: consider changing this to be mutable
-    |
-200 |     if let Some(mut seg) = current {
-    |                 +++
-
-Some errors have detailed explanations: E0425, E0594.
-For more information about an error, try `rustc --explain E0425`.
-warning: `ruvio-audiosync` (lib) generated 1 warning
-error: could not compile `ruvio-audiosync` (lib) due to 3 previous errors; 1 warning emitted
-warning: build failed, waiting for other jobs to finish...
 warning: `ruvio-downloads` (lib) generated 2 warnings (run `cargo fix --lib -p ruvio-downloads` to apply 2 suggestions)
+   Compiling ruvio-sync v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-sync)
+warning: `ruvio-audiosync` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-audiosync` to apply 1 suggestion)
+   Compiling ruvio-party v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-party)
+error[E0116]: cannot define inherent `impl` for a type outside of the crate where the type is defined
+   --> crates/ruvio-party/src/lib.rs:353:1
+    |
+353 | impl PartySource {
+    | ^^^^^^^^^^^^^^^^ impl for type defined outside of crate
+    |
+    = help: consider defining a trait and implementing it for the type or using a newtype wrapper like `struct MyType(ExternalType);` and implement it
+    = note: for more details about the orphan rules, see <https://doc.rust-lang.org/reference/items/implementations.html?highlight=orphan#orphan-rules>
+
+For more information about this error, try `rustc --explain E0116`.
+error: could not compile `ruvio-party` (lib) due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
 warning: unused dependency `thiserror`
   --> crates/ruvio-config/Cargo.toml:13:1
    |
