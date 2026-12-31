@@ -1,0 +1,61 @@
+cargo build --workspace failed; tail of build.log:
+error-lines: 0
+[1m[33mwarning[0m[1m: unused workspace dependency `encoding_rs`[0m
+  [1m[94m--> [0mCargo.toml:60:1
+   [1m[94m|[0m
+[1m[94m60[0m [1m[94m|[0m encoding_rs = "0.8"
+   [1m[94m|[0m [1m[33m^^^^^^^^^^^[0m
+   [1m[94m|[0m
+   [1m[94m= [0m[1mnote[0m: `cargo::unused_workspace_dependencies` is set to `warn` by default
+[1m[96mhelp[0m: consider removing the workspace dependency `encoding_rs`
+[1m[33mwarning[0m[1m: unused workspace dependency `hex`[0m
+  [1m[94m--> [0mCargo.toml:55:1
+   [1m[94m|[0m
+[1m[94m55[0m [1m[94m|[0m hex = "0.4"
+   [1m[94m|[0m [1m[33m^^^[0m
+   [1m[94m|[0m
+[1m[96mhelp[0m: consider removing the workspace dependency `hex`
+[1m[33mwarning[0m[1m: unused workspace dependency `hmac`[0m
+  [1m[94m--> [0mCargo.toml:54:1
+   [1m[94m|[0m
+[1m[94m54[0m [1m[94m|[0m hmac = "0.12"
+   [1m[94m|[0m [1m[33m^^^^[0m
+   [1m[94m|[0m
+[1m[96mhelp[0m: consider removing the workspace dependency `hmac`
+[1m[33mwarning[0m[1m: unused workspace dependency `percent-encoding`[0m
+  [1m[94m--> [0mCargo.toml:56:1
+   [1m[94m|[0m
+[1m[94m56[0m [1m[94m|[0m percent-encoding = "2"
+   [1m[94m|[0m [1m[33m^^^^^^^^^^^^^^^^[0m
+   [1m[94m|[0m
+[1m[96mhelp[0m: consider removing the workspace dependency `percent-encoding`
+[1m[33mwarning[0m[1m: unused workspace dependency `semver`[0m
+  [1m[94m--> [0mCargo.toml:59:1
+   [1m[94m|[0m
+[1m[94m59[0m [1m[94m|[0m semver = "1"
+   [1m[94m|[0m [1m[33m^^^^^^[0m
+   [1m[94m|[0m
+[1m[96mhelp[0m: consider removing the workspace dependency `semver`
+[1m[33mwarning[0m[1m: unused field `repository` in `workspace.package`[0m
+  [1m[94m--> [0mCargo.toml:38:1
+   [1m[94m|[0m
+[1m[94m38[0m [1m[94m|[0m repository = "https://github.com/Anujbr00/Ruvio"
+   [1m[94m|[0m [1m[33m^^^^^^^^^^[0m
+   [1m[94m|[0m
+   [1m[94m= [0m[1mnote[0m: `cargo::unused_workspace_package_fields` is set to `warn` by default
+[1m[96mhelp[0m: consider removing the field `workspace.package.repository`
+[1m[33mwarning[0m[1m: unused field `rust-version` in `workspace.package`[0m
+  [1m[94m--> [0mCargo.toml:39:1
+   [1m[94m|[0m
+[1m[94m39[0m [1m[94m|[0m rust-version = "1.75"
+   [1m[94m|[0m [1m[33m^^^^^^^^^^^^[0m
+   [1m[94m|[0m
+[1m[96mhelp[0m: consider removing the field `workspace.package.rust-version`
+[1m[33mwarning[0m: workspace (manifest) generated 7 warnings
+[1m[92m    Updating[0m crates.io index
+[1m[91merror[0m: failed to select a version for the requirement `ort = "^2"`
+candidate versions found which didn't match: 2.0.0-rc.15, 2.0.0-rc.14, 2.0.0-rc.13, ...
+location searched: crates.io index
+required by package `ruvio-audiosync v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-audiosync)`
+help: if you are looking for the prerelease package it needs to be specified explicitly
+    ort = { version = "2.0.0-rc.15" }
