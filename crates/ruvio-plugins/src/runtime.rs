@@ -176,7 +176,7 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
     let timers_ref = &timers;
     let captured_ref = &captured;
 
-    async_with!(context => |ctx| {
+    let js_result = async_with!(context => |ctx| {
         // __get_scraper_id
         {
             let sid = scraper_id.clone();
@@ -425,7 +425,15 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
         let wrapped = wrap_plugin_module(&call.code);
         match ctx.eval::<(), _>(wrapped.as_str()) {
             Ok(()) => teardown_marker("eval-wrapped-ok"),
-            Err(e) => { teardown_marker(&format!("eval-wrapped-err: {e:?}")); return Err(e); }
+            Err(e) => {
+                let caught = ctx.catch();
+                let msg = caught.clone().into_object()
+                    .and_then(rquickjs::Exception::from_object)
+                    .map(|ex| ex.message().to_string())
+                    .unwrap_or_else(|| format!("{caught:?}"));
+                teardown_marker(&format!("eval-wrapped-err: {e:?} msg={msg}"));
+                return Err(e);
+            }
         }
         let trampoline = if settings_mode { SETTINGS_CALL_JS } else { CALL_JS };
         teardown_marker("before-eval-trampoline");
@@ -438,7 +446,9 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
         Ok::<(), rquickjs::Error>(())
     })
     .await
-    .map_err(|e| anyhow!("js: {e:?}"))?;
+    .map_err(|e| anyhow!("js: {e:?}"));
+    // Teardown below must run even when the JS block failed: dropping
+    // the runtime with live JS objects aborts the process.
 
     // Abort pending timers (interrupted context safety).
     {
@@ -486,6 +496,7 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
         .unwrap()
         .take()
         .unwrap_or_else(|| "[]".to_string());
+    js_result?;
     Ok(result)
 }
 
