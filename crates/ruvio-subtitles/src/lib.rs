@@ -12,6 +12,10 @@ use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 use ruvio_models::*;
+use std::sync::Arc;
+use std::time::Duration;
+
+use ruvio_net::{HttpClient, HttpError, RequestOptions, ReqwestHttpClient};
 
 pub mod format;
 
@@ -168,30 +172,30 @@ pub fn parse_addon_subtitles(value: &serde_json::Value, request: &SubtitleAddonR
 
 /// Fetch all addon subtitle lists concurrently (10s per-request timeout,
 /// mirroring loadAddonSubtitles).
-pub async fn load_addon_subtitles(requests: &[SubtitleAddonRequest]) -> Vec<AddonSubtitle> {
-    let client = reqwest::Client::builder().timeout(std::time::Duration::from_secs(10)).build().unwrap_or_default();
-    let mut handles = Vec::new();
-    for request in requests {
-        let client = client.clone();
+pub async fn load_addon_subtitles(
+    requests: &[SubtitleAddonRequest],
+    http: &dyn HttpClient,
+) -> Vec<AddonSubtitle> {
+    // Kotlin: withTimeoutOrNull(10_000L) per request
+    // (AddonSubtitleLoader.kt:118); the text path it rides on applies no
+    // body cap (AddonPlatform.android.kt:204-235), hence usize::MAX.
+    let opts = RequestOptions::new(Duration::from_secs(10)).with_max_bytes(usize::MAX);
+    let pending = requests.iter().map(|request| {
         let request = request.clone();
-        handles.push(tokio::spawn(async move {
+        let opts = opts.clone();
+        async move {
             let parsed: Option<Vec<AddonSubtitle>> = async {
-                let resp = client.get(&request.url).send().await.ok()?;
-                if !resp.status().is_success() {
-                    return None;
-                }
-                let value: serde_json::Value = resp.json().await.ok()?;
+                let bytes = http.get_bytes(&request.url, &opts).await.ok()?;
+                let value: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
                 Some(parse_addon_subtitles(&value, &request))
             }
             .await;
             parsed.unwrap_or_default()
-        }));
-    }
-    let mut out = Vec::new();
-    for handle in handles {
-        if let Ok(mut subs) = handle.await {
-            out.append(&mut subs);
         }
+    });
+    let mut out = Vec::new();
+    for subs in futures_util::future::join_all(pending).await {
+        out.extend(subs);
     }
     out
 }
@@ -773,7 +777,7 @@ pub fn video_hash_sample(first_chunk: &[u8], last_chunk: &[u8], file_size: u64) 
 // ---------- Subtitle downloading ----------
 
 pub struct SubtitleDownloader {
-    client: reqwest::Client,
+    http: Arc<dyn HttpClient>,
 }
 
 impl Default for SubtitleDownloader {
@@ -782,30 +786,42 @@ impl Default for SubtitleDownloader {
     }
 }
 
+/// Download options mirroring Kotlin: no downloader-specific timeout
+/// exists there, so the 60s transport default applies
+/// (AddonPlatform.android.kt:117-119); subtitle files ride the uncapped
+/// text path, hence `usize::MAX`.
+fn download_options() -> RequestOptions {
+    RequestOptions::new(Duration::from_secs(60)).with_max_bytes(usize::MAX)
+}
+
+fn map_download_error(err: HttpError) -> anyhow::Error {
+    match err {
+        HttpError::Status(status) => anyhow::anyhow!("subtitle download HTTP {status}"),
+        other => anyhow::anyhow!(other),
+    }
+}
+
 impl SubtitleDownloader {
     pub fn new() -> Self {
-        Self {
-            client: reqwest::Client::builder()
-                .timeout(std::time::Duration::from_secs(30))
-                .build()
-                .unwrap_or_default(),
-        }
+        Self::with_http(Arc::new(ReqwestHttpClient::new()))
+    }
+
+    pub fn with_http(http: Arc<dyn HttpClient>) -> Self {
+        Self { http }
     }
 
     pub async fn download(&self, url: &str) -> Result<Vec<u8>> {
-        let resp = self.client.get(url).send().await?;
-        if !resp.status().is_success() {
-            anyhow::bail!("subtitle download HTTP {}", resp.status());
-        }
-        Ok(resp.bytes().await?.to_vec())
+        self.http
+            .get_bytes(url, &download_options())
+            .await
+            .map_err(map_download_error)
     }
 
     pub async fn download_to_file(&self, url: &str, path: &std::path::Path) -> Result<std::path::PathBuf> {
-        let bytes = self.download(url).await?;
-        if let Some(parent) = path.parent() {
-            tokio::fs::create_dir_all(parent).await?;
-        }
-        tokio::fs::write(path, &bytes).await?;
+        self.http
+            .download_to_file(url, path, &download_options())
+            .await
+            .map_err(map_download_error)?;
         Ok(path.to_path_buf())
     }
 }
