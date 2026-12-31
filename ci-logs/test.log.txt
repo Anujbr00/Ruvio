@@ -1,0 +1,277 @@
+[1m[33mwarning[0m[1m: unused workspace dependency `encoding_rs`[0m
+  [1m[94m--> [0mCargo.toml:62:1
+   [1m[94m|[0m
+[1m[94m62[0m [1m[94m|[0m encoding_rs = "0.8"
+   [1m[94m|[0m [1m[33m^^^^^^^^^^^[0m
+   [1m[94m|[0m
+   [1m[94m= [0m[1mnote[0m: `cargo::unused_workspace_dependencies` is set to `warn` by default
+[1m[96mhelp[0m: consider removing the workspace dependency `encoding_rs`
+[1m[33mwarning[0m[1m: unused workspace dependency `hex`[0m
+  [1m[94m--> [0mCargo.toml:57:1
+   [1m[94m|[0m
+[1m[94m57[0m [1m[94m|[0m hex = "0.4"
+   [1m[94m|[0m [1m[33m^^^[0m
+   [1m[94m|[0m
+[1m[96mhelp[0m: consider removing the workspace dependency `hex`
+[1m[33mwarning[0m[1m: unused workspace dependency `hmac`[0m
+  [1m[94m--> [0mCargo.toml:56:1
+   [1m[94m|[0m
+[1m[94m56[0m [1m[94m|[0m hmac = "0.12"
+   [1m[94m|[0m [1m[33m^^^^[0m
+   [1m[94m|[0m
+[1m[96mhelp[0m: consider removing the workspace dependency `hmac`
+[1m[33mwarning[0m[1m: unused workspace dependency `percent-encoding`[0m
+  [1m[94m--> [0mCargo.toml:58:1
+   [1m[94m|[0m
+[1m[94m58[0m [1m[94m|[0m percent-encoding = "2"
+   [1m[94m|[0m [1m[33m^^^^^^^^^^^^^^^^[0m
+   [1m[94m|[0m
+[1m[96mhelp[0m: consider removing the workspace dependency `percent-encoding`
+[1m[33mwarning[0m[1m: unused workspace dependency `semver`[0m
+  [1m[94m--> [0mCargo.toml:61:1
+   [1m[94m|[0m
+[1m[94m61[0m [1m[94m|[0m semver = "1"
+   [1m[94m|[0m [1m[33m^^^^^^[0m
+   [1m[94m|[0m
+[1m[96mhelp[0m: consider removing the workspace dependency `semver`
+[1m[33mwarning[0m[1m: unused field `repository` in `workspace.package`[0m
+  [1m[94m--> [0mCargo.toml:38:1
+   [1m[94m|[0m
+[1m[94m38[0m [1m[94m|[0m repository = "https://github.com/Anujbr00/Ruvio"
+   [1m[94m|[0m [1m[33m^^^^^^^^^^[0m
+   [1m[94m|[0m
+   [1m[94m= [0m[1mnote[0m: `cargo::unused_workspace_package_fields` is set to `warn` by default
+[1m[96mhelp[0m: consider removing the field `workspace.package.repository`
+[1m[33mwarning[0m[1m: unused field `rust-version` in `workspace.package`[0m
+  [1m[94m--> [0mCargo.toml:39:1
+   [1m[94m|[0m
+[1m[94m39[0m [1m[94m|[0m rust-version = "1.75"
+   [1m[94m|[0m [1m[33m^^^^^^^^^^^^[0m
+   [1m[94m|[0m
+[1m[96mhelp[0m: consider removing the field `workspace.package.rust-version`
+[1m[33mwarning[0m: workspace (manifest) generated 7 warnings
+[1m[92m    Updating[0m crates.io index
+[1m[92m     Locking[0m 656 packages to highest compatible versions
+[1m[92m      Adding[0m base64 v0.22.1 [1m[33m(available: v0.23.1)[0m
+[1m[92m      Adding[0m eframe v0.29.1 [1m[33m(available: v0.38.1)[0m
+[1m[92m      Adding[0m egui v0.29.1 [1m[33m(available: v0.38.1)[0m
+[1m[92m      Adding[0m ffmpeg-next v7.1.0 [1m[33m(available: v9.1.0)[0m
+[1m[92m      Adding[0m generic-array v0.14.7 [1m[33m(available: v0.14.9)[0m
+[1m[92m      Adding[0m librqbit v8.1.1 [1m[33m(available: v9.1.0)[0m
+[1m[92m      Adding[0m md5 v0.7.0 [1m[33m(available: v0.8.1)[0m
+[1m[92m      Adding[0m reqwest v0.12.28 [1m[33m(available: v0.13.6)[0m
+[1m[92m      Adding[0m rquickjs v0.9.0 [1m[33m(available: v0.15.0)[0m
+[1m[92m      Adding[0m scraper v0.22.0 [1m[33m(available: v0.29.0)[0m
+[1m[92m      Adding[0m sha1 v0.10.7 [1m[33m(available: v0.11.0)[0m
+[1m[92m      Adding[0m sha2 v0.10.9 [1m[33m(available: v0.11.3)[0m
+[1m[92m      Adding[0m tokio-tungstenite v0.26.2 [1m[33m(available: v0.30.0)[0m
+[1m[92m   Compiling[0m ruvio-models v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-models)
+[1m[92m   Compiling[0m ruvio-config v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-config)
+[1m[92m   Compiling[0m ruvio-storage v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-storage)
+[1m[92m   Compiling[0m ruvio-net v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-net)
+[1m[92m   Compiling[0m ruvio-supabase v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-supabase)
+[1m[92m   Compiling[0m ruvio-auth v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-auth)
+[1m[33mwarning[0m[1m: unused imports: `DeviceLinkExchangeResponse` and `DeviceLinkStartResponse`[0m
+  [1m[94m--> [0mcrates/ruvio-auth/src/lib.rs:34:19
+   [1m[94m|[0m
+[1m[94m34[0m [1m[94m|[0m use device_link::{DeviceLinkStartResponse, DeviceLinkExchangeResponse};
+   [1m[94m|[0m                   [1m[33m^^^^^^^^^^^^^^^^^^^^^^^[0m  [1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+   [1m[94m|[0m
+   [1m[94m= [0m[1mnote[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+[1m[33mwarning[0m[1m: unused import: `std::future::Future`[0m
+   [1m[94m--> [0mcrates/ruvio-auth/src/lib.rs:578:17
+    [1m[94m|[0m
+[1m[94m578[0m [1m[94m|[0m         pub use std::future::Future;
+    [1m[94m|[0m                 [1m[33m^^^^^^^^^^^^^^^^^^^[0m
+
+[1m[33mwarning[0m[1m: type alias `BoxFuture` is never used[0m
+   [1m[94m--> [0mcrates/ruvio-auth/src/lib.rs:579:18
+    [1m[94m|[0m
+[1m[94m579[0m [1m[94m|[0m         pub type BoxFuture<'a, T> = std::pin::Pin<Box<dyn std::future::Future<Output = T> + Send + 'a>>;
+    [1m[94m|[0m                  [1m[33m^^^^^^^^^[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mnote[0m: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+[1m[33mwarning[0m: `ruvio-auth` (lib) generated 3 warnings (run `cargo fix --lib -p ruvio-auth` to apply 2 suggestions)
+[1m[33mwarning[0m: `ruvio-auth` (lib test) generated 3 warnings (3 duplicates)
+[1m[33mwarning[0m[1m: type `ServerPlaybackTargetRef` is more private than the item `StreamItem::server_target`[0m
+  [1m[94m--> [0mcrates/ruvio-models/src/stream.rs:62:5
+   [1m[94m|[0m
+[1m[94m62[0m [1m[94m|[0m     pub server_target: Option<ServerPlaybackTargetRef>,
+   [1m[94m|[0m     [1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[33mfield `StreamItem::server_target` is reachable at visibility `pub`[0m
+   [1m[94m|[0m
+[1m[92mnote[0m: but type `ServerPlaybackTargetRef` is only usable at visibility `pub(crate)`
+  [1m[94m--> [0mcrates/ruvio-models/src/stream.rs:88:1
+   [1m[94m|[0m
+[1m[94m88[0m [1m[94m|[0m pub(crate) struct ServerPlaybackTargetRef {
+   [1m[94m|[0m [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+   [1m[94m= [0m[1mnote[0m: `#[warn(private_interfaces)]` on by default
+
+[1m[92m   Compiling[0m ruvio-addons v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-addons)
+[1m[92m   Compiling[0m ruvio-player v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-player)
+[1m[33mwarning[0m[1m: unused import: `bail`[0m
+ [1m[94m--> [0mcrates/ruvio-addons/src/manifest.rs:5:22
+  [1m[94m|[0m
+[1m[94m5[0m [1m[94m|[0m use anyhow::{anyhow, bail, Result};
+  [1m[94m|[0m                      [1m[33m^^^^[0m
+  [1m[94m|[0m
+  [1m[94m= [0m[1mnote[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+[1m[33mwarning[0m: `ruvio-models` (lib) generated 1 warning
+[1m[92m   Compiling[0m ruvio-subtitles v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-subtitles)
+[1m[92m   Compiling[0m ruvio-metadata v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-metadata)
+[1m[33mwarning[0m: `ruvio-addons` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-addons` to apply 1 suggestion)
+[1m[92m   Compiling[0m ruvio-plugins v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-plugins)
+[1m[33mwarning[0m[1m: unused imports: `HashMap` and `VecDeque`[0m
+  [1m[94m--> [0mcrates/ruvio-plugins/src/dom.rs:15:24
+   [1m[94m|[0m
+[1m[94m15[0m [1m[94m|[0m use std::collections::{HashMap, VecDeque};
+   [1m[94m|[0m                        [1m[33m^^^^^^^[0m  [1m[33m^^^^^^^^[0m
+   [1m[94m|[0m
+   [1m[94m= [0m[1mnote[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+[1m[92m   Compiling[0m ruvio-usenet v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-usenet)
+[1m[91merror[0m[1m: lifetime may not live long enough[0m
+   [1m[94m--> [0mcrates/ruvio-plugins/src/runtime.rs:299:17
+    [1m[94m|[0m
+[1m[94m296[0m [1m[94m|[0m               let f = Function::new(ctx.clone(), Async(move |ctx: Ctx<'_>, id: i64, delay: i64| {
+    [1m[94m|[0m                                                                       [1m[94m--[0m                      [1m[94m-[0m [1m[94mreturn type of closure `Result<(), rquickjs::Error>` contains a lifetime `'2`[0m
+    [1m[94m|[0m                                                                       [1m[94m|[0m
+    [1m[94m|[0m                                                                       [1m[94mlet's call the lifetime of this reference `'1`[0m
+[1m[94m...[0m
+[1m[94m299[0m [1m[94m|[0m [1m[91m/[0m                 async move {
+[1m[94m300[0m [1m[94m|[0m [1m[91m|[0m                     let delay_u = (delay.max(0) as u64).min(60_000);
+[1m[94m301[0m [1m[94m|[0m [1m[91m|[0m                     let cancelled = Arc::new(AtomicBool::new(false));
+[1m[94m302[0m [1m[94m|[0m [1m[91m|[0m                     timers.lock().unwrap().timeouts.insert(id, cancelled.clone());
+[1m[94m...[0m   [1m[91m|[0m
+[1m[94m321[0m [1m[94m|[0m [1m[91m|[0m                     Ok::<(), rquickjs::Error>(())
+[1m[94m322[0m [1m[94m|[0m [1m[91m|[0m                 }
+    [1m[94m|[0m [1m[91m|_________________^[0m [1m[91mreturning this value requires that `'1` must outlive `'2`[0m
+
+[1m[91merror[0m[1m: lifetime may not live long enough[0m
+   [1m[94m--> [0mcrates/ruvio-plugins/src/runtime.rs:343:17
+    [1m[94m|[0m
+[1m[94m340[0m [1m[94m|[0m               let f = Function::new(ctx.clone(), Async(move |ctx: Ctx<'_>, id: i64, delay: i64| {
+    [1m[94m|[0m                                                                       [1m[94m--[0m                      [1m[94m-[0m [1m[94mreturn type of closure `Result<(), rquickjs::Error>` contains a lifetime `'2`[0m
+    [1m[94m|[0m                                                                       [1m[94m|[0m
+    [1m[94m|[0m                                                                       [1m[94mlet's call the lifetime of this reference `'1`[0m
+[1m[94m...[0m
+[1m[94m343[0m [1m[94m|[0m [1m[91m/[0m                 async move {
+[1m[94m344[0m [1m[94m|[0m [1m[91m|[0m                     let delay_u = (delay.max(1) as u64).min(60_000);
+[1m[94m345[0m [1m[94m|[0m [1m[91m|[0m                     let cancelled = Arc::new(AtomicBool::new(false));
+[1m[94m346[0m [1m[94m|[0m [1m[91m|[0m                     timers.lock().unwrap().intervals.insert(id, cancelled.clone());
+[1m[94m...[0m   [1m[91m|[0m
+[1m[94m365[0m [1m[94m|[0m [1m[91m|[0m                     Ok::<(), rquickjs::Error>(())
+[1m[94m366[0m [1m[94m|[0m [1m[91m|[0m                 }
+    [1m[94m|[0m [1m[91m|_________________^[0m [1m[91mreturning this value requires that `'1` must outlive `'2`[0m
+
+[1m[33mwarning[0m[1m: type `ServerPlaybackTargetRef` is more private than the item `stream::StreamItem::server_target`[0m
+  [1m[94m--> [0mcrates/ruvio-models/src/stream.rs:62:5
+   [1m[94m|[0m
+[1m[94m62[0m [1m[94m|[0m     pub server_target: Option<ServerPlaybackTargetRef>,
+   [1m[94m|[0m     [1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[33mfield `stream::StreamItem::server_target` is reachable at visibility `pub`[0m
+   [1m[94m|[0m
+[1m[92mnote[0m: but type `ServerPlaybackTargetRef` is only usable at visibility `pub(crate)`
+  [1m[94m--> [0mcrates/ruvio-models/src/stream.rs:88:1
+   [1m[94m|[0m
+[1m[94m88[0m [1m[94m|[0m pub(crate) struct ServerPlaybackTargetRef {
+   [1m[94m|[0m [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+   [1m[94m= [0m[1mnote[0m: `#[warn(private_interfaces)]` on by default
+
+[1m[33mwarning[0m: `ruvio-plugins` (lib) generated 1 warning
+[1m[91merror[0m: could not compile `ruvio-plugins` (lib) due to 2 previous errors; 1 warning emitted
+[1m[33mwarning[0m: build failed, waiting for other jobs to finish...
+[1m[33mwarning[0m[1m: variable does not need to be mutable[0m
+   [1m[94m--> [0mcrates/ruvio-usenet/src/protocol.rs:399:13
+    [1m[94m|[0m
+[1m[94m399[0m [1m[94m|[0m     let mut set_param = |url: &mut url::Url, k: &str, v: &str| {
+    [1m[94m|[0m         [1m[94m----[0m[1m[33m^^^^^^^^^[0m
+    [1m[94m|[0m         [1m[94m|[0m
+    [1m[94m|[0m         [1m[94mhelp: remove this `mut`[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mnote[0m: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+[1m[33mwarning[0m: `ruvio-models` (lib test) generated 1 warning
+[1m[33mwarning[0m[1m: constant `SEARCH_PARAMS` is never used[0m
+   [1m[94m--> [0mcrates/ruvio-usenet/src/protocol.rs:324:7
+    [1m[94m|[0m
+[1m[94m324[0m [1m[94m|[0m const SEARCH_PARAMS: [&str; 6] = ["imdbid", "tvdbid", "tmdbid", "q", "year", "season"];
+    [1m[94m|[0m       [1m[33m^^^^^^^^^^^^^[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mnote[0m: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+[1m[33mwarning[0m[1m: struct `SessionTrace` is never constructed[0m
+   [1m[94m--> [0mcrates/ruvio-usenet/src/sidecar.rs:188:8
+    [1m[94m|[0m
+[1m[94m188[0m [1m[94m|[0m struct SessionTrace {
+    [1m[94m|[0m        [1m[33m^^^^^^^^^^^^[0m
+
+[1m[33mwarning[0m[1m: associated function `append_text` is never used[0m
+  [1m[94m--> [0mcrates/ruvio-usenet/src/xml.rs:46:8
+   [1m[94m|[0m
+[1m[94m23[0m [1m[94m|[0m impl UsenetXmlElement {
+   [1m[94m|[0m [1m[94m---------------------[0m [1m[94massociated function in this implementation[0m
+[1m[94m...[0m
+[1m[94m46[0m [1m[94m|[0m     fn append_text(el: &UsenetXmlElement, out: &mut String) {
+   [1m[94m|[0m        [1m[33m^^^^^^^^^^^[0m
+
+[1m[33mwarning[0m[1m: field `text` is never read[0m
+   [1m[94m--> [0mcrates/ruvio-usenet/src/xml.rs:102:5
+    [1m[94m|[0m
+[1m[94m101[0m [1m[94m|[0m struct Reader<'a> {
+    [1m[94m|[0m        [1m[94m------[0m [1m[94mfield in this struct[0m
+[1m[94m102[0m [1m[94m|[0m     text: &'a [u8],
+    [1m[94m|[0m     [1m[33m^^^^[0m
+
+[1m[33mwarning[0m: `ruvio-usenet` (lib) generated 5 warnings (run `cargo fix --lib -p ruvio-usenet` to apply 1 suggestion)
+[1m[33mwarning[0m[1m: unused dependency `thiserror`[0m
+  [1m[94m--> [0mcrates/ruvio-config/Cargo.toml:13:1
+   [1m[94m|[0m
+[1m[94m13[0m [1m[94m|[0m thiserror.workspace = true
+   [1m[94m|[0m [1m[33m^^^^^^^^^[0m
+   [1m[94m|[0m
+   [1m[94m= [0m[1mnote[0m: `cargo::unused_dependencies` is set to `warn` by default
+[1m[96mhelp[0m: consider removing the dependency on `thiserror`
+[1m[33mwarning[0m: `ruvio-config` (manifest) generated 1 warning
+[1m[33mwarning[0m[1m: unused dependency `chrono`[0m
+  [1m[94m--> [0mcrates/ruvio-models/Cargo.toml:10:1
+   [1m[94m|[0m
+[1m[94m10[0m [1m[94m|[0m chrono.workspace = true
+   [1m[94m|[0m [1m[33m^^^^^^[0m
+   [1m[94m|[0m
+   [1m[94m= [0m[1mnote[0m: `cargo::unused_dependencies` is set to `warn` by default
+[1m[96mhelp[0m: consider removing the dependency on `chrono`
+[1m[33mwarning[0m[1m: unused dependency `uuid`[0m
+  [1m[94m--> [0mcrates/ruvio-models/Cargo.toml:11:1
+   [1m[94m|[0m
+[1m[94m11[0m [1m[94m|[0m uuid.workspace = true
+   [1m[94m|[0m [1m[33m^^^^[0m
+   [1m[94m|[0m
+[1m[96mhelp[0m: consider removing the dependency on `uuid`
+[1m[33mwarning[0m: `ruvio-models` (manifest) generated 2 warnings
+[1m[33mwarning[0m[1m: unused dependency `regex`[0m
+  [1m[94m--> [0mcrates/ruvio-player/Cargo.toml:13:1
+   [1m[94m|[0m
+[1m[94m13[0m [1m[94m|[0m regex.workspace = true
+   [1m[94m|[0m [1m[33m^^^^^[0m
+   [1m[94m|[0m
+   [1m[94m= [0m[1mnote[0m: `cargo::unused_dependencies` is set to `warn` by default
+[1m[96mhelp[0m: consider removing the dependency on `regex`
+[1m[33mwarning[0m[1m: unused dependency `ruvio-net`[0m
+  [1m[94m--> [0mcrates/ruvio-player/Cargo.toml:15:1
+   [1m[94m|[0m
+[1m[94m15[0m [1m[94m|[0m ruvio-net = { path = "../ruvio-net" }
+   [1m[94m|[0m [1m[33m^^^^^^^^^[0m
+   [1m[94m|[0m
+[1m[96mhelp[0m: consider removing the dependency on `ruvio-net`
+[1m[33mwarning[0m: `ruvio-player` (manifest) generated 2 warnings
+[1m[33mwarning[0m[1m: unused dependency `ruvio-models`[0m
+  [1m[94m--> [0mcrates/ruvio-plugins/Cargo.toml:27:1
+   [1m[94m|[0m
+[1m[94m27[0m [1m[94m|[0m ruvio-models = { path = "../ruvio-models" }
+   [1m[94m|[0m [1m[33m^^^^^^^^^^^^[0m
+   [1m[94m|[0m
+   [1m[94m= [0m[1mnote[0m: `cargo::unused_dependencies` is set to `warn` by default
+[1m[96mhelp[0m: consider removing the dependency on `ruvio-models`
+[1m[33mwarning[0m: `ruvio-plugins` (manifest) generated 1 warning
