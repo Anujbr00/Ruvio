@@ -104,7 +104,17 @@ impl AppFeaturePolicy {
         self.distribution == Distribution::Full
     }
     pub fn from_env() -> Self {
-        let v = std::env::var("RUVIO_DISTRIBUTION").unwrap_or_else(|_| "full".to_string());
+        Self::from_env_map(&std::env::vars().collect())
+    }
+
+    /// Build from an injected environment map (Phase 2 §1.4 seam:
+    /// `from_env` is the only process-env reader, everything else is
+    /// testable/injectable through this).
+    pub fn from_env_map(vars: &std::collections::BTreeMap<String, String>) -> Self {
+        let v = vars
+            .get("RUVIO_DISTRIBUTION")
+            .cloned()
+            .unwrap_or_else(|| "full".to_string());
         Self {
             distribution: if v.eq_ignore_ascii_case("store") {
                 Distribution::Store
@@ -137,38 +147,51 @@ pub struct RuntimeConfigs {
 
 impl RuntimeConfigs {
     pub fn from_env() -> Self {
-        fn env(key: &str) -> String {
-            std::env::var(key).unwrap_or_default()
+        Self::from_env_map(&std::env::vars().collect())
+    }
+
+    /// Build from an injected environment map (Phase 2 §1.4: the one
+    /// injection point — composition roots pass process env plus
+    /// explicit overrides; tests pass synthetic maps). Compile-time
+    /// `option_env!` fallbacks still apply when a key is absent/empty,
+    /// exactly as in `from_env`.
+    pub fn from_env_map(vars: &std::collections::BTreeMap<String, String>) -> Self {
+        fn env(vars: &std::collections::BTreeMap<String, String>, key: &str) -> String {
+            vars.get(key).cloned().unwrap_or_default()
         }
         // Compile-time fallbacks (set via build script env / CI secrets).
-        fn env_or_compile(key: &str, compile: Option<&str>) -> String {
-            let v = env(key);
+        fn env_or_compile(
+            vars: &std::collections::BTreeMap<String, String>,
+            key: &str,
+            compile: Option<&str>,
+        ) -> String {
+            let v = env(vars, key);
             if !v.is_empty() { v } else { compile.unwrap_or("").to_string() }
         }
         Self {
-            supabase_url: env_or_compile("RUVIO_SUPABASE_URL", option_env!("RUVIO_SUPABASE_URL")),
-            supabase_anon_key: env_or_compile("RUVIO_SUPABASE_ANON_KEY", option_env!("RUVIO_SUPABASE_ANON_KEY")),
-            supabase_fallback_url: env_or_compile("RUVIO_SUPABASE_FALLBACK_URL", option_env!("RUVIO_SUPABASE_FALLBACK_URL")),
-            sentry_dsn: env_or_compile("RUVIO_SENTRY_DSN", option_env!("RUVIO_SENTRY_DSN")),
-            sentry_environment: env("RUVIO_SENTRY_ENVIRONMENT"),
-            tmdb_api_key: env_or_compile("RUVIO_TMDB_API_KEY", option_env!("RUVIO_TMDB_API_KEY")),
-            trakt_client_id: env("RUVIO_TRAKT_CLIENT_ID"),
-            trakt_client_secret: env("RUVIO_TRAKT_CLIENT_SECRET"),
+            supabase_url: env_or_compile(vars, "RUVIO_SUPABASE_URL", option_env!("RUVIO_SUPABASE_URL")),
+            supabase_anon_key: env_or_compile(vars, "RUVIO_SUPABASE_ANON_KEY", option_env!("RUVIO_SUPABASE_ANON_KEY")),
+            supabase_fallback_url: env_or_compile(vars, "RUVIO_SUPABASE_FALLBACK_URL", option_env!("RUVIO_SUPABASE_FALLBACK_URL")),
+            sentry_dsn: env_or_compile(vars, "RUVIO_SENTRY_DSN", option_env!("RUVIO_SENTRY_DSN")),
+            sentry_environment: env(vars, "RUVIO_SENTRY_ENVIRONMENT"),
+            tmdb_api_key: env_or_compile(vars, "RUVIO_TMDB_API_KEY", option_env!("RUVIO_TMDB_API_KEY")),
+            trakt_client_id: env(vars, "RUVIO_TRAKT_CLIENT_ID"),
+            trakt_client_secret: env(vars, "RUVIO_TRAKT_CLIENT_SECRET"),
             trakt_redirect_uri: {
-                let v = env("RUVIO_TRAKT_REDIRECT_URI");
+                let v = env(vars, "RUVIO_TRAKT_REDIRECT_URI");
                 if v.is_empty() { "nuvio://auth/trakt".to_string() } else { v }
             },
-            simkl_client_id: env("RUVIO_SIMKL_CLIENT_ID"),
+            simkl_client_id: env(vars, "RUVIO_SIMKL_CLIENT_ID"),
             simkl_redirect_uri: {
-                let v = env("RUVIO_SIMKL_REDIRECT_URI");
+                let v = env(vars, "RUVIO_SIMKL_REDIRECT_URI");
                 if v.is_empty() { "nuvio://auth/simkl".to_string() } else { v }
             },
             simkl_app_name: {
-                let v = env("RUVIO_SIMKL_APP_NAME");
+                let v = env(vars, "RUVIO_SIMKL_APP_NAME");
                 if v.is_empty() { "nuvio".to_string() } else { v }
             },
-            mdblist_client_id: env("RUVIO_MDBLIST_CLIENT_ID"),
-            introdb_api_key: env("RUVIO_INTRODB_API_KEY"),
+            mdblist_client_id: env(vars, "RUVIO_MDBLIST_CLIENT_ID"),
+            introdb_api_key: env(vars, "RUVIO_INTRODB_API_KEY"),
         }
     }
 
@@ -395,5 +418,51 @@ mod tests {
         );
         assert!(ep.should_retry_with_fallback_status("https://api.example.com/rest/v1/x", 503));
         assert!(!ep.should_retry_with_fallback_status("https://api.example.com/rest/v1/x", 404));
+    }
+
+    #[test]
+    fn runtime_configs_from_env_map_reads_injected_values() {
+        use std::collections::BTreeMap;
+        let vars: BTreeMap<String, String> = [
+            ("RUVIO_SUPABASE_URL", "https://cfg.example"),
+            ("RUVIO_SUPABASE_ANON_KEY", "anon-123"),
+            ("RUVIO_TMDB_API_KEY", "tmdb-xyz"),
+            ("RUVIO_TRAKT_CLIENT_ID", "trakt-id"),
+        ]
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect();
+        let configs = RuntimeConfigs::from_env_map(&vars);
+        assert_eq!(configs.supabase_url, "https://cfg.example");
+        assert_eq!(configs.supabase_anon_key, "anon-123");
+        assert_eq!(configs.tmdb_api_key, "tmdb-xyz");
+        assert_eq!(configs.trakt_client_id, "trakt-id");
+        // Defaults still apply for absent keys.
+        assert_eq!(configs.trakt_redirect_uri, "nuvio://auth/trakt");
+        assert_eq!(configs.simkl_redirect_uri, "nuvio://auth/simkl");
+        assert_eq!(configs.simkl_app_name, "nuvio");
+        assert_eq!(configs.sentry_dsn, "");
+    }
+
+    #[test]
+    fn runtime_configs_from_env_map_empty_is_defaults() {
+        let configs = RuntimeConfigs::from_env_map(&Default::default());
+        // Compile-time option_env fallbacks are empty outside CI secrets.
+        assert_eq!(configs.supabase_url, "");
+        assert_eq!(configs.trakt_redirect_uri, "nuvio://auth/trakt");
+    }
+
+    #[test]
+    fn feature_policy_from_env_map_distribution() {
+        use std::collections::BTreeMap;
+        let store: BTreeMap<String, String> =
+            [("RUVIO_DISTRIBUTION".to_string(), "store".to_string())].into_iter().collect();
+        let policy = AppFeaturePolicy::from_env_map(&store);
+        assert_eq!(policy.distribution, Distribution::Store);
+        assert!(!policy.p2p_enabled());
+
+        let full = AppFeaturePolicy::from_env_map(&Default::default());
+        assert_eq!(full.distribution, Distribution::Full);
+        assert!(full.p2p_enabled());
     }
 }

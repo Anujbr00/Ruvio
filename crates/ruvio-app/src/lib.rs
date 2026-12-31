@@ -78,6 +78,11 @@ pub struct AppConfig {
     /// Plugin platform tag (`android`, `ios`, `desktop`, …) for scraper gating.
     #[serde(default = "default_platform")]
     pub platform: String,
+    /// Environment overrides for `RuntimeConfigs` (Phase 2 §1.4
+    /// injection point): applied over the process environment in
+    /// `open`, e.g. from FFI JSON config or tests. `None` = pure env.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub config_overrides: Option<std::collections::BTreeMap<String, String>>,
 }
 
 fn default_platform() -> String {
@@ -111,7 +116,14 @@ impl RuvioApp {
             data_backend = "json",
             "ruvio app opening"
         );
-        let configs = ruvio_config::RuntimeConfigs::from_env();
+        let configs = {
+            let mut env_map: std::collections::BTreeMap<String, String> =
+                std::env::vars().collect();
+            if let Some(overrides) = &config.config_overrides {
+                env_map.extend(overrides.iter().map(|(k, v)| (k.clone(), v.clone())));
+            }
+            ruvio_config::RuntimeConfigs::from_env_map(&env_map)
+        };
         let server = config.server.clone().unwrap_or_else(|| configs.official_configuration());
         let version = config.app_version.clone().unwrap_or_else(|| DEFAULT_APP_VERSION.to_string());
         let user_agent = app_user_agent(&version);
@@ -250,6 +262,17 @@ mod tests {
         init_logging("info");
         init_logging("debug");
         init_logging_from_env();
+    }
+
+    #[tokio::test]
+    async fn config_overrides_are_injected_at_open() {
+        let config: AppConfig = serde_json::from_str(
+            r#"{"config_overrides": {"RUVIO_SUPABASE_URL": "https://cfg.example", "RUVIO_TMDB_API_KEY": "tmdb-xyz"}}"#,
+        )
+        .unwrap();
+        let app = RuvioApp::open(config).await.unwrap();
+        assert_eq!(app.configs.supabase_url, "https://cfg.example");
+        assert_eq!(app.configs.tmdb_api_key, "tmdb-xyz");
     }
 
     #[tokio::test]
