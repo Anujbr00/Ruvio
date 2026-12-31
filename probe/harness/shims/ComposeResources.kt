@@ -10,11 +10,13 @@ package nuvio.composeapp.generated.resources
 // verbatim by the harness.
 class StringResource(val id: Int)
 
-object StringRes {
-    val generic_addon: StringResource = StringResource(1)
-    val addons_manifest_missing_field: StringResource = StringResource(2)
-}
+object StringRes
 
 object Res {
     val string: StringRes = StringRes
 }
+
+// Like the real generated code: top-level extension properties on
+// Res.string (this is what makes the parser/models imports resolve).
+val StringRes.generic_addon: StringResource get() = StringResource(1)
+val StringRes.addons_manifest_missing_field: StringResource get() = StringResource(2)
