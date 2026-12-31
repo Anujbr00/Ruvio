@@ -148,14 +148,6 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool, timeout_ms: u64
     // Global abort checked by every timer future each slice; covers timers
     // that register after teardown snapshotted the per-id flags.
     let abort_all = Arc::new(AtomicBool::new(false));
-    // Rust-side slot holding an AsyncContext clone for timer futures.
-    // rquickjs Async callbacks cannot take Ctx<'js> as a parameter usable
-    // across await points (elided Ctx<'_> fails the future's 'js bound:
-    // "lifetime may not live long enough"), and capturing a Ctx clone in
-    // the closure would pin the JSContext refcount from JS userdata --
-    // the teardown cycle. The slot is unreachable from JS; teardown
-    // clears it before draining and dropping the runtime.
-    let ctx_slot: Arc<StdMutexSafe<Option<AsyncContext>>> = Arc::new(StdMutexSafe::new(None));
     let deadline = tokio::time::Instant::now() + std::time::Duration::from_millis(timeout_ms);
 
     let runtime = AsyncRuntime::new().map_err(|e| anyhow!("runtime: {e:?}"))?;
@@ -189,12 +181,12 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool, timeout_ms: u64
     let captured_ref = &captured;
     let abort_all_ref = &abort_all;
     let deadline_ref = &deadline;
-    let ctx_slot_ref = &ctx_slot;
-    let context_ref = &context;
 
     let js_result = async_with!(context => |ctx| {
-        // Publish the AsyncContext for timer futures (see slot comment).
-        *ctx_slot_ref.lock().unwrap() = Some(context_ref.clone());
+        // Due-timer notifications for the drive loop below: timer host
+        // futures sleep and send here; the loop fires __fire_timer.
+        let (timer_tx, mut timer_rx) = tokio::sync::mpsc::unbounded_channel::<i64>();
+        let timer_tx_ref = &timer_tx;
         // __get_scraper_id
         {
             let sid = scraper_id.clone();
@@ -295,17 +287,21 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool, timeout_ms: u64
             }))?;
             ctx.globals().set("__host_crypto_digest", f)?;
         }
-        // Timers: the host sleeps inside the async JS function (same task
-        // that owns the context), then fires __fire_timer on the captured
-        // Ctx. Cancellation is cooperative via shared AtomicBool flags.
+        // Timers: host futures only sleep (abort-aware slices) and notify
+        // the drive loop over timer_tx; the loop fires __fire_timer under
+        // the lock it already holds. A schedular task acquiring the
+        // runtime lock itself deadlocks -- both async_with! blocks and
+        // idle() hold that lock for their whole duration -- and a
+        // captured Ctx clone would pin the JSContext refcount from JS
+        // userdata. Cancellation is cooperative via AtomicBool flags.
         {
             let timers_set = timers_ref.clone();
             let abort_set = abort_all_ref.clone();
-            let slot_set = ctx_slot_ref.clone();
+            let tx_set = timer_tx_ref.clone();
             let f = Function::new(ctx.clone(), Async(move |id: i64, delay: i64| {
                 let timers = timers_set.clone();
                 let abort_all = abort_set.clone();
-                let slot = slot_set.clone();
+                let tx = tx_set.clone();
                 async move {
                     let delay_u = (delay.max(0) as u64).min(60_000);
                     let cancelled = Arc::new(AtomicBool::new(false));
@@ -323,22 +319,8 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool, timeout_ms: u64
                         }
                         tokio::time::sleep(std::time::Duration::from_millis(25).min(wake_at - now)).await;
                     }
-                    if abort_all.load(AtomicOrd::SeqCst) {
-                        return Ok::<(), rquickjs::Error>(());
-                    }
-                    // Fire via the AsyncContext slot; None = teardown
-                    // already cleared it, so skip firing. Clone into a
-                    // binding first: a scrutinee temporary guard would
-                    // live across the .await below and deadlock teardown.
-                    let actx = slot.lock().unwrap().clone();
-                    if let Some(actx) = actx {
-                        let fired = async_with!(actx => |ctx| {
-                            let fire: Function = ctx.globals().get("__fire_timer")?;
-                            fire.call::<_, ()>((id,))?;
-                            Ok::<(), rquickjs::Error>(())
-                        })
-                        .await;
-                        fired?;
+                    if !abort_all.load(AtomicOrd::SeqCst) {
+                        let _ = tx.send(id);
                     }
                     Ok::<(), rquickjs::Error>(())
                 }
@@ -359,11 +341,11 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool, timeout_ms: u64
 
             let timers_int = timers_ref.clone();
             let abort_int = abort_all_ref.clone();
-            let slot_int = ctx_slot_ref.clone();
+            let tx_int = timer_tx_ref.clone();
             let f = Function::new(ctx.clone(), Async(move |id: i64, delay: i64| {
                 let timers = timers_int.clone();
                 let abort_all = abort_int.clone();
-                let slot = slot_int.clone();
+                let tx = tx_int.clone();
                 async move {
                     let delay_u = (delay.max(1) as u64).min(60_000);
                     let cancelled = Arc::new(AtomicBool::new(false));
@@ -383,19 +365,8 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool, timeout_ms: u64
                         if cancelled.load(AtomicOrd::SeqCst) || abort_all.load(AtomicOrd::SeqCst) {
                             break;
                         }
-                        // Fire via the AsyncContext slot; None = teardown
-                        // already cleared it, so skip firing (clone first:
-                        // see set_timeout -- scrutinee guards deadlock).
-                        let actx = slot.lock().unwrap().clone();
-                        if let Some(actx) = actx {
-                            let fired = async_with!(actx => |ctx| {
-                                let fire: Function = ctx.globals().get("__fire_timer")?;
-                                fire.call::<_, ()>((id,))?;
-                                Ok::<(), rquickjs::Error>(())
-                            })
-                            .await;
-                            fired?;
-                        }
+                        // Notify the drive loop; it fires __fire_timer.
+                        let _ = tx.send(id);
                     }
                     Ok::<(), rquickjs::Error>(())
                 }
@@ -467,13 +438,19 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool, timeout_ms: u64
         ctx.eval::<(), _>(wrapped.as_str())?;
         let trampoline = if settings_mode { SETTINGS_CALL_JS } else { CALL_JS };
         let promise: Promise = ctx.eval(trampoline)?;
-        // Deadline enforced here (not by cancelling the outer future) so
-        // teardown below always runs: dropping the outer future mid-flight
-        // would drop the runtime with live JS objects.
-        let remaining = deadline_ref.saturating_duration_since(tokio::time::Instant::now());
-        match tokio::time::timeout(remaining, promise.into_future()).await {
-            Ok(result) => result?,
-            Err(_) => {
+        // Drive loop: poll the scraper promise, fire due timers (notified
+        // over timer_rx by the host futures), and enforce the deadline --
+        // all here, under the lock this block already holds, so teardown
+        // below always runs (cancelling an outer future would drop the
+        // runtime with live JS objects).
+        let mut promise_fut = Box::pin(promise.into_future());
+        'drive: loop {
+            while let Ok(id) = timer_rx.try_recv() {
+                let fire: Function = ctx.globals().get("__fire_timer")?;
+                fire.call::<_, ()>((id,))?;
+            }
+            let remaining = deadline_ref.saturating_duration_since(tokio::time::Instant::now());
+            if remaining.is_zero() {
                 return match ctx.eval::<(), _>("throw new Error('scraper timed out')") {
                     Err(e) => Err(e),
                     Ok(()) => Err(rquickjs::Error::IntoJs {
@@ -482,6 +459,29 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool, timeout_ms: u64
                         message: Some("scraper timed out".to_string()),
                     }),
                 };
+            }
+            tokio::select! {
+                biased;
+                result = &mut promise_fut => {
+                    result?;
+                    break 'drive;
+                }
+                msg = timer_rx.recv() => {
+                    if let Some(id) = msg {
+                        let fire: Function = ctx.globals().get("__fire_timer")?;
+                        fire.call::<_, ()>((id,))?;
+                    }
+                }
+                _ = tokio::time::sleep(remaining) => {
+                    return match ctx.eval::<(), _>("throw new Error('scraper timed out')") {
+                        Err(e) => Err(e),
+                        Ok(()) => Err(rquickjs::Error::IntoJs {
+                            from: "run_scraper_raw",
+                            to: "JS promise",
+                            message: Some("scraper timed out".to_string()),
+                        }),
+                    };
+                }
             }
         }
         Ok::<(), rquickjs::Error>(())
@@ -493,10 +493,6 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool, timeout_ms: u64
 
     // Abort pending timers (interrupted context safety).
     abort_all.store(true, AtomicOrd::SeqCst);
-    // Drop the slot's AsyncContext clone now: aborted timer futures will
-    // not fire again, and any fire already in flight holds its own clone
-    // until idle() below drains it.
-    *ctx_slot.lock().unwrap() = None;
     {
         let mut state = timers.lock().unwrap();
         for (_, flag) in std::mem::take(&mut state.timeouts) {
