@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// Group id used for streams produced by the built-in Usenet indexer search.
-pub const BUILT_IN_USENET_GROUP_ID: &str = "builtin-usenet";
+pub const BUILT_IN_USENET_GROUP_ID: &str = "builtin:usenet"; // mirrors UsenetStreams.kt:10
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StreamSubtitle {
