@@ -474,6 +474,17 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool, timeout_ms: u64
                 biased;
                 result = &mut promise_fut => {
                     result?;
+                    // Hard deadline bound: an interrupted-but-discarded
+                    // looping job (e.g. a stray .then) can let the scraper
+                    // promise resolve just past the deadline; that still
+                    // counts as a timeout.
+                    if tokio::time::Instant::now() >= *deadline_ref {
+                        return Err(rquickjs::Error::IntoJs {
+                            from: "run_scraper_raw",
+                            to: "JS promise",
+                            message: Some("scraper timed out".to_string()),
+                        });
+                    }
                     break 'drive;
                 }
                 msg = timer_rx.recv() => {
