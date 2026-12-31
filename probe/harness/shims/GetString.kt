@@ -12,6 +12,10 @@ import nuvio.composeapp.generated.resources.StringResource
 suspend fun getString(resource: StringResource, vararg args: Any): String = when (resource.id) {
     3 -> "Trailer"
     4 -> "Embedded"
-    else -> "probe-shim-string#" + resource.id +
-        args.joinToString(prefix = "(", postfix = ")") { it.toString() }
+    // Parity extension (ids 1000+ from LangResources.kt/LangTexts.kt):
+    // real English strings.xml texts. Probe parsers never request these
+    // ids, so probe expected output is unchanged.
+    else -> LANG_TEXTS[resource.id]?.let { formatProbeArgs(it, args) }
+        ?: "probe-shim-string#" + resource.id +
+            args.joinToString(prefix = "(", postfix = ")") { it.toString() }
 }

@@ -1,0 +1,28 @@
+{
+  "expected": null,
+  "input": {
+    "cases": [
+      {
+        "filename": "Movie.2024.mkv",
+        "videoHash": "abc123",
+        "videoSize": 42
+      },
+      {},
+      {
+        "filename": "  ",
+        "videoHash": "",
+        "videoSize": 0
+      },
+      {
+        "videoHash": "prehashed",
+        "videoSize": 100
+      },
+      {
+        "filename": "OnlyName.mkv"
+      },
+      {
+        "videoSize": -5
+      }
+    ]
+  }
+}

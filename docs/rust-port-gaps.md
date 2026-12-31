@@ -143,6 +143,17 @@ warnings elsewhere (warnings are not denied anywhere).
   `profiles_state`) over a per-handle tokio runtime. It must not be called
   from inside that runtime. Expand method-by-method as shells need them;
   JNI/Swift bridging and the desktop UI are UI-phase work.
+- Parity fixtures (build plan v3): `parity/fixtures/<module>/<case>.json`
+  (input + expected in one file, canonical sorted-key JSON) captured from
+  the verbatim Kotlin sources in CI (`.github/workflows/parity.yml`,
+  same machinery as `probe/`). Rust tests read the same files
+  (`crates/ruvio-subtitles/tests/parity.rs`,
+  `crates/ruvio-addons/tests/parity.rs`). Unported pure helpers in
+  `PlayerLanguagePreferences.kt` (`resolvePreferred{Audio,Subtitle}LanguageTargets`,
+  `inferForcedSubtitleTrack`, `countryToLanguageCode`,
+  `resolveContentLanguage`) have no Rust counterpart yet and therefore
+  no fixtures; `sourceFilenameFromUrl` cases are excluded (closure =
+  Compose player runtime file). See `parity/README.md`.
 - Direction (Ruvio build plan v3, recorded 2026-12-31): the FFI target is
   UniFFI pinned exactly `uniffi = "=0.33.0"`. Callback-free surface; async
   functions become suspend functions on the Kotlin side; events via

@@ -1,0 +1,11 @@
+{
+  "expected": null,
+  "input": {
+    "catalogId": "top",
+    "genre": null,
+    "manifestUrl": "https://addon.example.com/manifest.json",
+    "search": null,
+    "skip": null,
+    "type": "movie"
+  }
+}

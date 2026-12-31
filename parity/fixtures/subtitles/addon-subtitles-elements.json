@@ -1,0 +1,26 @@
+{
+  "expected": null,
+  "input": {
+    "addons": [
+      {
+        "id": "bad",
+        "name": "Bad",
+        "resources": [
+          {
+            "name": "subtitles",
+            "types": [
+              "movie"
+            ]
+          }
+        ],
+        "transportUrl": "https://bad.example.com/manifest.json"
+      }
+    ],
+    "extras": null,
+    "responses": {
+      "https://bad.example.com/subtitles/movie/tt42.json": "{\"subtitles\": [{\"lang\": \"en\"}, \"just a string\", {\"url\": 123, \"lang\": \"ENGLISH\", \"id\": \"custom-id\", \"label\": \"English forced\"}, {\"url\": \"https://x/y.srt\", \"languageCode\": \"pob\", \"label\": \"Brazilian\"}]}"
+    },
+    "type": "movie",
+    "videoId": "tt42"
+  }
+}

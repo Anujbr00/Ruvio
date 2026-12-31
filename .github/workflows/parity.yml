@@ -1,0 +1,138 @@
+name: parity-capture
+
+# Parity fixtures (Ruvio build plan v3): on every push and pull request,
+# run the verbatim Kotlin implementations (value types / pure parsers in
+# player+addons+catalog) under a standalone kotlinc (with the shims in
+# probe/harness/shims/ and parity/harness/shims/) over the committed
+# parity/fixtures/<module>/<case>.json inputs and FAIL if the generated
+# tree (same files, "expected" filled, canonical sorted-key JSON)
+# differs from the committed fixtures, or if the current Kotlin
+# sources' SHA-256 hashes differ from parity/SOURCES.sha256.
+# Rust reads the same fixture files (crates/*/tests/parity.rs).
+# Regeneration happens only via manual dispatch with regenerate=true,
+# which bot-commits fresh expected output. See parity/README.md.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      regenerate:
+        description: "Commit freshly generated fixture expected output to parity/fixtures/"
+        type: boolean
+        default: false
+
+concurrency:
+  group: parity-${{ github.ref }}
+  cancel-in-progress: false
+
+# Only the manual-regenerate publish step writes; verify mode is read-only
+# in effect (no step pushes unless regenerate=true).
+permissions:
+  contents: write
+
+jobs:
+  capture:
+    name: capture Kotlin parity output
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download kotlinc 2.4.10
+        run: |
+          curl -fsSL -o /tmp/kotlin.zip https://github.com/JetBrains/kotlin/releases/download/v2.4.10/kotlin-compiler-2.4.10.zip
+          unzip -q /tmp/kotlin.zip -d /tmp
+          /tmp/kotlinc/bin/kotlinc -version
+
+      - name: Download library jars (pinned to app versions)
+        run: |
+          mkdir -p /tmp/jars
+          base=https://repo1.maven.org/maven2
+          curl -fsSL -o /tmp/jars/ser-json.jar      "$base/org/jetbrains/kotlinx/kotlinx-serialization-json-jvm/1.10.0/kotlinx-serialization-json-jvm-1.10.0.jar"
+          curl -fsSL -o /tmp/jars/ser-core.jar      "$base/org/jetbrains/kotlinx/kotlinx-serialization-core-jvm/1.10.0/kotlinx-serialization-core-jvm-1.10.0.jar"
+          curl -fsSL -o /tmp/jars/coroutines.jar    "$base/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.10.2/kotlinx-coroutines-core-jvm-1.10.2.jar"
+          ls -la /tmp/jars
+
+      - name: Stage verbatim sources + shims + harness (record hashes)
+        run: |
+          set -e
+          mkdir -p build/src build/gen
+          S=composeApp/src/commonMain/kotlin/com/nuvio/app/features
+          A=composeApp/src/androidMain/kotlin/com/nuvio/app/features
+          cp "$S/player/PlayerLanguagePreferences.kt" "$S/player/PlayerSubtitleCueParser.kt" "$S/player/AddonSubtitleLoader.kt" build/src/
+          cp "$A/player/OpenSubtitlesHasher.kt" build/src/
+          cp "$S/addons/AddonModels.kt" "$S/addons/AddonTransportUrls.kt" "$S/addons/AddonHttpClient.kt" build/src/
+          cp "$S/catalog/CatalogData.kt" build/src/
+          cp "$S/streams/StreamModels.kt" "$S/streams/StreamClearKeys.kt" build/src/
+          cp "$S/home/HomeCatalogParser.kt" "$S/home/HomeModels.kt" build/src/
+          cp probe/harness/shims/*.kt parity/harness/shims/*.kt parity/harness/ParityMain.kt build/src/
+          for f in player/PlayerLanguagePreferences.kt player/PlayerSubtitleCueParser.kt player/AddonSubtitleLoader.kt addons/AddonModels.kt addons/AddonTransportUrls.kt addons/AddonHttpClient.kt catalog/CatalogData.kt streams/StreamModels.kt streams/StreamClearKeys.kt home/HomeCatalogParser.kt home/HomeModels.kt; do
+            sha256sum "$S/$f"
+          done > build/SOURCES.sha256
+          sha256sum "$A/player/OpenSubtitlesHasher.kt" >> build/SOURCES.sha256
+          cat build/SOURCES.sha256
+
+      - name: Verify source hashes match committed record
+        if: ${{ !inputs.regenerate }}
+        run: |
+          if [ ! -f parity/SOURCES.sha256 ]; then
+            echo "::error::parity/SOURCES.sha256 not committed yet (bootstrap pending). Dispatch this workflow manually with regenerate=true to capture fixtures + source hashes."
+            exit 1
+          fi
+          sha256sum -c parity/SOURCES.sha256
+
+      - name: Compile parity harness (verbatim sources + shims + harness)
+        run: |
+          set -o pipefail
+          SER_PLUGIN=$(find /tmp/kotlinc/lib -name 'kotlinx-serialization-compiler-plugin*.jar' | head -n 1)
+          echo "serialization plugin: $SER_PLUGIN"
+          /tmp/kotlinc/bin/kotlinc \
+            -cp /tmp/jars/ser-json.jar:/tmp/jars/ser-core.jar:/tmp/jars/coroutines.jar \
+            -Xplugin="$SER_PLUGIN" \
+            -opt-in=kotlin.io.encoding.ExperimentalEncodingApi \
+            build/src/*.kt -include-runtime -d build/parity.jar 2>&1 | tee build/build.log
+
+      - name: Run parity harness over fixtures
+        if: success()
+        run: |
+          set -o pipefail
+          java -cp build/parity.jar:/tmp/jars/ser-json.jar:/tmp/jars/ser-core.jar:/tmp/jars/coroutines.jar \
+            parityharness.ParityMainKt parity/fixtures build/gen 2>&1 | tee build/run.log
+          ls -laR build/gen
+
+      - name: Fail on any diff vs committed fixtures
+        if: ${{ success() && !inputs.regenerate }}
+        run: |
+          if ! diff -r parity/fixtures build/gen; then
+            echo "::error::generated parity fixtures differ from committed parity/fixtures (content, or missing/extra files). Re-generate via manual workflow dispatch with regenerate=true."
+            exit 1
+          fi
+          echo "parity fixtures match Kotlin output"
+
+      - name: Publish regenerated fixtures (manual dispatch only)
+        if: ${{ inputs.regenerate && success() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/SOURCES.sha256 parity/SOURCES.sha256
+          cp -r build/gen/. parity/fixtures/
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          git add parity/fixtures parity/SOURCES.sha256
+          if ! git diff --cached --quiet; then
+            git commit -q -m "parity: regenerate Kotlin fixture expected output (manual dispatch ${{ github.run_id }})"
+            git push -q origin "HEAD:refs/heads/${{ github.ref_name }}"
+          fi
+
+      - name: Upload parity output artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: parity-expected
+          path: |
+            build/gen
+            build/SOURCES.sha256
+            build/build.log
+            build/run.log
+          if-no-files-found: ignore

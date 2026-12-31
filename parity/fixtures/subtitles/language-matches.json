@@ -1,0 +1,47 @@
+{
+  "expected": null,
+  "input": {
+    "pairs": [
+      [
+        "en",
+        "eng"
+      ],
+      [
+        "en-US",
+        "en"
+      ],
+      [
+        "pt-BR",
+        "pt"
+      ],
+      [
+        "pt",
+        "pt-BR"
+      ],
+      [
+        "xx",
+        "en"
+      ],
+      [
+        null,
+        "en"
+      ],
+      [
+        "EN",
+        "en"
+      ],
+      [
+        "es-419",
+        "es"
+      ],
+      [
+        "Korean",
+        "ko"
+      ],
+      [
+        "",
+        "en"
+      ]
+    ]
+  }
+}

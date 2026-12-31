@@ -1,0 +1,11 @@
+{
+  "expected": null,
+  "input": {
+    "catalogId": "now-playing",
+    "genre": "Sci Fi & Fantasy",
+    "manifestUrl": "https://addon.example.com/manifest.json",
+    "search": "the matrix",
+    "skip": 100,
+    "type": "series"
+  }
+}

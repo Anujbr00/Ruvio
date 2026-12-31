@@ -1,0 +1,35 @@
+{
+  "expected": null,
+  "input": {
+    "cases": [
+      "Lao Vietnamese",
+      "Vietnamese Lao",
+      "Hindi Dutch",
+      "Dutch Hindi",
+      "eng",
+      "English [Forced]",
+      "pob",
+      "Brazilian Portuguese",
+      "zh_TW",
+      "Spanish (Latin America)",
+      "Malayalam",
+      "Malayalam SDH",
+      "English  \t SDH",
+      "",
+      "  ",
+      "xx",
+      "EN",
+      "pt_br",
+      "es-419",
+      "unknown",
+      "und",
+      "device",
+      null,
+      "Portuguese (Brazil)",
+      "pt-PT",
+      "Korean SDH",
+      "multi word unknown phrase"
+    ]
+  },
+  "note": "Inputs from PlayerLanguagePreferencesTest + edge cases."
+}

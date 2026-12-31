@@ -1,0 +1,45 @@
+{
+  "expected": null,
+  "input": {
+    "cases": [
+      {
+        "extras": {
+          "filename": "Episode Five.mkv",
+          "videoHash": "deadbeef",
+          "videoSize": 123
+        },
+        "manifestUrl": "https://addon.example.com/manifest.json",
+        "type": "tv",
+        "videoId": "tt37532893:1:5"
+      },
+      {
+        "extras": {
+          "filename": "  "
+        },
+        "manifestUrl": "https://addon.example.com/manifest.json",
+        "type": "series",
+        "videoId": "tt37532893:1:5"
+      },
+      {
+        "extras": null,
+        "manifestUrl": "https://addon.example.com/manifest.json",
+        "type": "movie",
+        "videoId": "tt1234567"
+      },
+      {
+        "extras": {
+          "videoHash": "abc"
+        },
+        "manifestUrl": "https://addon.example.com/manifest.json?key=val",
+        "type": "movie",
+        "videoId": "tt1234567"
+      },
+      {
+        "extras": {},
+        "manifestUrl": "https://addon.example.com/manifest.json/",
+        "type": "TV",
+        "videoId": "tt9"
+      }
+    ]
+  }
+}

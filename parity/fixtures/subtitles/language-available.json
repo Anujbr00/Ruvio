@@ -1,0 +1,5 @@
+{
+  "expected": null,
+  "input": {},
+  "note": "Expected = AvailableLanguageOptions codes+labels (harness also asserts labelRes identity per option)."
+}
