@@ -1,15 +1,13 @@
 name: Rust workspace CI
 
 # Phase 0 compile gate (build plan v3): cargo check --workspace
-# --all-targets --keep-going, fixing ALL errors each round until the
-# tree is green, then frozen/tagged. No cargo test in this phase
-# (Phase 0.5). The Android job cross-builds ruvio-ffi for arm64-v8a.
+# --all-targets --keep-going until green, then frozen/tagged. No
+# cargo test in this phase (Phase 0.5). The Android job cross-builds
+# ruvio-ffi for arm64-v8a only.
 #
-# Log access note: on failure, the check step commits the error index
-# plus log tail to ci-logs/check.log.txt on this branch (message
-# contains [skip ci] so it does not retrigger). ci-logs contains
-# compiler output only, never secrets; remove ci-logs and the publish
-# steps before any merge (plan v3, Phase 0 rule 7).
+# Note: failure logs are read from the Actions UI / gh CLI. (An
+# earlier ci-logs commit-back mechanism was removed at the Phase 0
+# freeze per plan v3 rule 7.)
 
 on:
   push:
@@ -30,8 +28,6 @@ jobs:
     name: cargo check --workspace --all-targets --keep-going
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -52,34 +48,12 @@ jobs:
             libxkbcommon-dev libwayland-dev libegl1-mesa-dev
 
       - name: cargo check --workspace --all-targets --keep-going
-        id: cargo-check
-        run: |
-          set -o pipefail
-          cargo check --workspace --all-targets --keep-going 2>&1 | tee check.log
-
-      - name: Publish check log on failure
-        if: failure() && steps.cargo-check.outcome == 'failure'
-        run: |
-          sed 's/\x1b\[[0-9;]*m//g' check.log > "$RUNNER_TEMP/check-clean.log" || true
-          { echo "cargo check --workspace --all-targets --keep-going failed"; grep -c '^error' "$RUNNER_TEMP/check-clean.log" | sed 's/^/error-lines: /'; echo '--- error index ---'; grep '^error' "$RUNNER_TEMP/check-clean.log" || true; echo '--- tail ---'; tail -n 3000 "$RUNNER_TEMP/check-clean.log"; } > "$RUNNER_TEMP/check.log.txt"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898280+github-actions[bot]@users.noreply.github.com"
-          for attempt in 1 2 3; do
-            git fetch -q origin "${{ github.ref_name }}"
-            git checkout -qB ci-publish "origin/${{ github.ref_name }}"
-            mkdir -p ci-logs
-            cp "$RUNNER_TEMP/check.log.txt" ci-logs/check.log.txt
-            git add ci-logs/check.log.txt
-            git commit -q -m "ci: cargo check log [skip ci]" || break
-            git push -q origin HEAD:"${{ github.ref_name }}" && break
-          done
+        run: cargo check --workspace --all-targets --keep-going
 
   android-ffi:
     name: cargo-ndk build ruvio-ffi (arm64-v8a)
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -111,27 +85,7 @@ jobs:
           tool: cargo-ndk
 
       - name: Build ruvio-ffi for arm64-v8a
-        id: cargo-ndk-build
-        run: |
-          set -o pipefail
-          cargo ndk -t arm64-v8a -o ./jniLibs build -p ruvio-ffi --release 2>&1 | tee android-build.log
-
-      - name: Publish android build log on failure
-        if: failure() && steps.cargo-ndk-build.outcome == 'failure'
-        run: |
-          mkdir -p ci-logs
-          { echo "cargo ndk build ruvio-ffi failed; tail of android-build.log:"; tail -n 1200 android-build.log; } | sed 's/\x1b\[[0-9;]*m//g' > "$RUNNER_TEMP/android.log.txt"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898280+github-actions[bot]@users.noreply.github.com"
-          for attempt in 1 2 3; do
-            git fetch -q origin "${{ github.ref_name }}"
-            git checkout -qB ci-publish "origin/${{ github.ref_name }}"
-            mkdir -p ci-logs
-            cp "$RUNNER_TEMP/android.log.txt" ci-logs/android.log.txt
-            git add ci-logs/android.log.txt
-            git commit -q -m "ci: android build log [skip ci]" || break
-            git push -q origin HEAD:"${{ github.ref_name }}" && break
-          done
+        run: cargo ndk -t arm64-v8a -o ./jniLibs build -p ruvio-ffi --release
 
       - name: Report library size
         run: ls -lhR jniLibs && du -h jniLibs/arm64-v8a/*.so
