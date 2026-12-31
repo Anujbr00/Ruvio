@@ -11,7 +11,6 @@ serde_json.workspace = true
 anyhow.workspace = true
 tokio.workspace = true
 regex.workspace = true
-sha2.workspace = true
 ruvio-models = { path = "../ruvio-models" }
 ruvio-addons = { path = "../ruvio-addons" }
 ruvio-player = { path = "../ruvio-player" }

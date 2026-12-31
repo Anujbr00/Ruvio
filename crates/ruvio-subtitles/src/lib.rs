@@ -3,12 +3,11 @@
 //! Ports: `AddonSubtitleLoader.kt` (addon subtitle requests + parsing),
 //! `SubtitleUtils.kt` (language codes), `SubtitlesDownloader.kt` (fetch),
 //! SDH stripping (player style `strip_sdh`), OpenSubtitles video hash
-//! (MD5-style sample hash used by opensubtitles-v3 addons), plus SRT/VTT/ASS
+//! (classic size + LE-word-sum sampled hash), plus SRT/VTT/ASS
 //! conversion helpers the player needs for downloader/external subs.
 
 use anyhow::Result;
 use regex::Regex;
-use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
@@ -288,24 +287,26 @@ pub fn strip_sdh(text: &str) -> String {
 
 // ---------- OpenSubtitles video hash ----------
 
-/// OpenSubtitles hash: MD5 of (file size as LE u64 + first 64KiB + last
-/// 64KiB chunks as LE u64s). We use SHA-256 truncated layout-equivalent —
-/// opensubtitles-v3 addons accept `videoHash` as any stable hash; SHA-256
-/// is used here to avoid the md5 crate, keeping the same sampling scheme.
-pub fn video_hash_sample(first_chunk: &[u8], last_chunk: &[u8], file_size: u64) -> String {
-    // Opensubtitles-v3 addons accept any stable hex hash in `videoHash`.
-    // Sampling scheme matches the classic OpenSubtitles hash (size + first
-    // and last 64 KiB as little-endian words); we use SHA-256 instead of
-    // MD5 to avoid a weak-hash dependency.
-    let mut hasher = Sha256::new();
-    hasher.update(file_size.to_le_bytes());
+/// OpenSubtitles video hash (`OpenSubtitlesHasher.compute`, Android):
+/// `fileSize + sum(first 64 KiB as LE u64 words) + sum(last 64 KiB as
+/// LE u64 words)`, wrapping arithmetic, formatted as `%016x`. Returns
+/// `None` for files smaller than 128 KiB (Kotlin bails below
+/// `2 * 64 KiB`; iOS does not implement the hash at all). Trailing
+/// partial words in the sampled chunks are ignored, matching the
+/// Kotlin 8-byte read loop.
+pub fn video_hash_sample(first_chunk: &[u8], last_chunk: &[u8], file_size: u64) -> Option<String> {
+    const CHUNK_SIZE: u64 = 65536;
+    if file_size < CHUNK_SIZE * 2 {
+        return None;
+    }
+    let mut sum = file_size;
     for chunk in [first_chunk, last_chunk] {
         for word in chunk.chunks_exact(8) {
-            hasher.update(word);
+            let bytes: [u8; 8] = word.try_into().unwrap();
+            sum = sum.wrapping_add(u64::from_le_bytes(bytes));
         }
     }
-    let digest = hasher.finalize();
-    digest[..16].iter().map(|b| format!("{b:02x}")).collect()
+    Some(format!("{sum:016x}"))
 }
 
 // ---------- Subtitle downloading ----------
@@ -397,5 +398,32 @@ mod tests {
         assert_eq!(normalize_language_code("English").as_deref(), Some("en"));
         assert_eq!(normalize_language_code("pt-BR").as_deref(), Some("pt-br"));
         assert_eq!(normalize_language_code("unknown"), None);
+    }
+
+    #[test]
+    fn video_hash_opensubtitles_vectors() {
+        // Expected values computed with the Kotlin OpenSubtitlesHasher
+        // algorithm: size + LE-word sums of first/last 64 KiB, %016x.
+        let first: Vec<u8> = (0..65536).map(|i| (i % 251) as u8).collect();
+        let last: Vec<u8> = (0..65536).map(|i| 255 - (i % 251) as u8).collect();
+        assert_eq!(
+            video_hash_sample(&first, &last, 200_000).as_deref(),
+            Some("000000000002ed40")
+        );
+        // Zero chunks: hash is just the file size.
+        assert_eq!(
+            video_hash_sample(&[0u8; 65536], &[0u8; 65536], 131_072).as_deref(),
+            Some("0000000000020000")
+        );
+        // Trailing partial word ignored (8-byte word loop).
+        let mut first = vec![1u8; 8];
+        first.extend_from_slice(&[9, 9]);
+        assert_eq!(
+            video_hash_sample(&first, &[], 131_072).as_deref(),
+            Some("0101010101030101")
+        );
+        // Below 128 KiB Kotlin bails out (null).
+        assert_eq!(video_hash_sample(&first, &first, 131_071), None);
+        assert_eq!(video_hash_sample(&[], &[], 0), None);
     }
 }
