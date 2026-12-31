@@ -382,11 +382,11 @@ pub fn default_engine(cache_dir: std::path::PathBuf) -> Result<Box<dyn P2pEngine
 pub const P2P_SETTINGS_KEY: &str = "p2p_settings";
 
 pub async fn load_p2p_settings(store: &dyn ruvio_storage::KeyValueStore) -> P2pSettings {
-    store.get_json::<P2pSettings>(P2P_SETTINGS_KEY).await.ok().flatten().unwrap_or_default()
+    store.get_json_value(P2P_SETTINGS_KEY).await.ok().flatten().and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default()
 }
 
 pub async fn save_p2p_settings(store: &dyn ruvio_storage::KeyValueStore, settings: &P2pSettings) -> Result<()> {
-    store.put_json(P2P_SETTINGS_KEY, settings).await.map_err(anyhow::Error::from)
+    store.put_json_value(P2P_SETTINGS_KEY, &serde_json::to_value(settings).map_err(anyhow::Error::from)?).await.map_err(anyhow::Error::from)
 }
 
 #[cfg(test)]

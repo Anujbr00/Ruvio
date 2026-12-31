@@ -227,10 +227,11 @@ pub const DEBRID_SETTINGS_KEY: &str = "debrid_settings";
 
 pub async fn load_debrid_settings(store: &dyn ruvio_storage::KeyValueStore) -> DebridSettings {
     store
-        .get_json::<DebridSettings>(DEBRID_SETTINGS_KEY)
+        .get_json_value(DEBRID_SETTINGS_KEY)
         .await
         .ok()
         .flatten()
+        .and_then(|v| serde_json::from_value(v).ok())
         .unwrap_or_default()
 }
 
@@ -238,7 +239,7 @@ pub async fn save_debrid_settings(
     store: &dyn ruvio_storage::KeyValueStore,
     settings: &DebridSettings,
 ) -> Result<()> {
-    store.put_json(DEBRID_SETTINGS_KEY, settings).await.map_err(anyhow::Error::from)
+    store.put_json_value(DEBRID_SETTINGS_KEY, &serde_json::to_value(settings).map_err(anyhow::Error::from)?).await.map_err(anyhow::Error::from)
 }
 
 /// Prepared playback: direct URL + headers to hand to the player

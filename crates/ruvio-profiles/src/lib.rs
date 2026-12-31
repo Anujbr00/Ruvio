@@ -201,7 +201,7 @@ impl ProfileRepository {
     }
 
     pub async fn is_pin_cached_unlocked(&self, profile_index: i64) -> bool {
-        let entry: Option<PinCacheEntry> = self.store.get_json(KEY_PIN_CACHE).await.ok().flatten();
+        let entry: Option<PinCacheEntry> = self.store.get_json_value(KEY_PIN_CACHE).await.ok().flatten().and_then(|v| serde_json::from_value(v).ok());
         match entry {
             Some(e) => e.profile_index == profile_index && e.unlocked_until_epoch_ms > chrono::Utc::now().timestamp_millis(),
             None => false,
@@ -214,7 +214,9 @@ impl ProfileRepository {
             profile_index,
             unlocked_until_epoch_ms: chrono::Utc::now().timestamp_millis() + 15 * 60 * 1000,
         };
-        let _ = self.store.put_json(KEY_PIN_CACHE, &entry).await;
+        if let Ok(value) = serde_json::to_value(&entry) {
+            let _ = self.store.put_json_value(KEY_PIN_CACHE, &value).await;
+        }
     }
 
     async fn clear_pin_cache(&self) {

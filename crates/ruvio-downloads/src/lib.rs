@@ -83,16 +83,17 @@ impl DownloadManager {
     pub async fn list(&self) -> Result<Vec<DownloadItem>> {
         let items: Vec<DownloadItem> = self
             .store
-            .get_json::<Vec<DownloadItem>>(DOWNLOADS_KEY)
+            .get_json_value(DOWNLOADS_KEY)
             .await
             .ok()
             .flatten()
+            .and_then(|v| serde_json::from_value(v).ok())
             .unwrap_or_default();
         Ok(items)
     }
 
     async fn save_all(&self, items: &[DownloadItem]) -> Result<()> {
-        self.store.put_json(DOWNLOADS_KEY, &items.to_vec()).await.map_err(anyhow::Error::from)
+        self.store.put_json_value(DOWNLOADS_KEY, &serde_json::to_value(items).map_err(anyhow::Error::from)?).await.map_err(anyhow::Error::from)
     }
 
     async fn update_item(&self, id: &str, f: impl FnOnce(&mut DownloadItem)) -> Result<Option<DownloadItem>> {
