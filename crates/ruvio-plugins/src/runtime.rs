@@ -453,8 +453,27 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
     teardown_marker("before-idle");
     runtime.idle().await;
     teardown_marker("after-idle");
+    // Break JS<->Rust reference cycles before dropping the context: the
+    // host Function objects stored in globals capture Ctx clones
+    // (JS_DupContext), so while they are reachable from globals the
+    // context refcount never reaches zero -- the clones only drop when
+    // the globals are freed. Clearing every global drops them, letting
+    // drop_pending free the context and run_gc collect the rest;
+    // otherwise JS_FreeRuntime aborts on a non-empty gc_obj_list.
+    let _ = async_with!(context => |ctx| {
+        let _ = ctx.eval::<(), _>(
+            "try { var G = globalThis; var ks = Object.keys(G); \
+             for (var i = 0; i < ks.length; i++) { \
+               try { G[ks[i]] = undefined; } catch (e) {} \
+             } } catch (e) {}",
+        );
+        Ok::<(), rquickjs::Error>(())
+    })
+    .await;
+    teardown_marker("after-clear");
     drop(context);
     teardown_marker("after-drop-context");
+    runtime.run_gc().await;
     runtime.run_gc().await;
     teardown_marker("after-run-gc");
     drop(runtime);
