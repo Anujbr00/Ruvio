@@ -217,6 +217,54 @@ fn extras_from_hints_parity() {
 }
 
 #[test]
+fn extras_from_hints_url_parity() {
+    let doc = load_fixture("extras-from-hints-url");
+    let Some(exp) = expected(&doc, "extras-from-hints-url") else { return };
+    let input = &doc["input"];
+    let cases = input["cases"].as_array().expect("input.cases");
+    let results = exp["results"].as_array().expect("expected.results");
+    assert_eq!(cases.len(), results.len());
+    for (case, want) in cases.iter().zip(results) {
+        let hints = &case["hints"];
+        let mut stream = StreamItem::default();
+        stream.behavior_hints = StreamBehaviorHints {
+            filename: hints.get("filename").and_then(opt_str),
+            video_size: hints.get("videoSize").and_then(|x| x.as_i64()),
+            video_hash: hints.get("videoHash").and_then(opt_str),
+            ..Default::default()
+        };
+        let url = case.get("sourceUrl").and_then(|v| v.as_str());
+        let got = ruvio_player::SubtitleRequestExtras::from_stream_with_url(&stream, url);
+        match (got, want) {
+            (None, w) if w.is_null() => {}
+            (Some(extras), w) => {
+                assert_eq!(extras.filename.as_deref(), w["filename"].as_str(), "filename {case}");
+                assert_eq!(extras.video_size, w["videoSize"].as_i64(), "videoSize {case}");
+                assert_eq!(extras.video_hash.as_deref(), w["videoHash"].as_str(), "videoHash {case}");
+            }
+            (got, want) => panic!("from_stream_with_url({case}) = {got:?}, want {want}"),
+        }
+    }
+}
+
+#[test]
+fn extras_source_filename_parity() {
+    let doc = load_fixture("extras-source-filename");
+    let Some(exp) = expected(&doc, "extras-source-filename") else { return };
+    let input = &doc["input"];
+    let urls = input["urls"].as_array().expect("input.urls");
+    let results = exp["results"].as_array().expect("expected.results");
+    assert_eq!(urls.len(), results.len());
+    for (url, want) in urls.iter().zip(results) {
+        assert_eq!(
+            ruvio_player::source_filename_from_url(url.as_str()).as_deref(),
+            want.as_str(),
+            "sourceFilenameFromUrl({url})"
+        );
+    }
+}
+
+#[test]
 fn extras_request_url_parity() {
     let doc = load_fixture("extras-request-url");
     let Some(exp) = expected(&doc, "extras-request-url") else { return };

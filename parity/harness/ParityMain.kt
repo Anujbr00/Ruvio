@@ -10,12 +10,12 @@ import com.nuvio.app.features.catalog.buildCatalogUrl
 import com.nuvio.app.features.player.AvailableLanguageOptions
 import com.nuvio.app.features.player.OpenSubtitlesHasher
 import com.nuvio.app.features.player.ParityFakeConnection
-import com.nuvio.app.features.player.PlayerLanguagePreferencesKt
 import com.nuvio.app.features.player.PlayerPlaybackNetworking
 import com.nuvio.app.features.player.PlayerSubtitleCueParser
 import com.nuvio.app.features.player.SubtitleRequestExtras
 import com.nuvio.app.features.player.addonSubtitleRequests
 import com.nuvio.app.features.player.buildSubtitleRequestUrl
+import com.nuvio.app.features.player.sourceFilenameFromUrl
 import com.nuvio.app.features.player.getLanguageLabelForCode
 import com.nuvio.app.features.player.languageLabelResForCode
 import com.nuvio.app.features.player.languageMatchesPreference
@@ -73,6 +73,8 @@ private fun computeExpected(module: String, case: String, input: JsonObject): Js
     module == "subtitles" && case.startsWith("cues-") -> cues(input)
     module == "subtitles" && case == "extras-path-segment" -> extrasPathSegment(input)
     module == "subtitles" && case == "extras-from-hints" -> extrasFromHints(input)
+    module == "subtitles" && case == "extras-from-hints-url" -> extrasFromHintsUrl(input)
+    module == "subtitles" && case == "extras-source-filename" -> extrasSourceFilename(input)
     module == "subtitles" && case == "extras-request-url" -> extrasRequestUrl(input)
     module == "subtitles" && case.startsWith("addon-subtitles-") -> addonSubtitles(input)
     module == "subtitles" && case.startsWith("video-hash-") -> videoHash(input)
@@ -176,6 +178,32 @@ private fun extrasFromHints(input: JsonObject): JsonElement {
     return JsonObject(mapOf("results" to JsonArray(results)))
 }
 
+private fun extrasFromHintsUrl(input: JsonObject): JsonElement {
+    val results = input["cases"]!!.jsonArray.map { case ->
+        val obj = case.jsonObject
+        val hints = hintsFrom(obj["hints"] ?: JsonObject(emptyMap()))
+        val extras = SubtitleRequestExtras.from(hints, obj["sourceUrl"].strOrNull())
+        when (extras) {
+            null -> JsonNull
+            else -> JsonObject(
+                mapOf(
+                    "filename" to extras.filename.toJson(),
+                    "videoSize" to extras.videoSize.toJson(),
+                    "videoHash" to extras.videoHash.toJson(),
+                )
+            )
+        }
+    }
+    return JsonObject(mapOf("results" to JsonArray(results)))
+}
+
+private fun extrasSourceFilename(input: JsonObject): JsonElement {
+    val results = input["urls"]!!.jsonArray.map { el ->
+        sourceFilenameFromUrl(el.strOrNull())?.let { JsonPrimitive(it) } ?: JsonNull
+    }
+    return JsonObject(mapOf("results" to JsonArray(results)))
+}
+
 private fun extrasRequestUrl(input: JsonObject): JsonElement {
     val results = input["cases"]!!.jsonArray.map { case ->
         val obj = case.jsonObject
@@ -273,8 +301,8 @@ private fun addonFrom(obj: JsonObject): ManagedAddon {
         val resObj = res.jsonObject
         AddonResource(
             name = resObj["name"]!!.jsonPrimitive.content,
-            types = resObj.strArrayOrNull("types").orEmpty(),
-            idPrefixes = resObj.strArrayOrNull("idPrefixes").orEmpty(),
+            types = resObj.strRequiredArrayOrEmpty("types"),
+            idPrefixes = resObj.strRequiredArrayOrEmpty("idPrefixes"),
         )
     }
     val manifest = AddonManifest(
@@ -373,6 +401,9 @@ private fun JsonElement?.strOrNull(): String? =
 
 private fun JsonElement?.longOrNull(): Long? =
     (this as? JsonPrimitive)?.content?.toLongOrNull()
+
+private fun JsonObject.strRequiredArrayOrEmpty(name: String): List<String> =
+    this[name]?.jsonArray.orEmpty().map { it.jsonPrimitive.content }
 
 private fun JsonObject.strArrayOrNull(name: String): List<String?>? {
     val arr = this[name]?.jsonArray ?: return null

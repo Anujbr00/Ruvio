@@ -52,11 +52,14 @@ Inputs are taken from the Kotlin `commonTest` suites where they exist
   `resolveContentLanguage` (PlayerLanguagePreferences.kt) have **no
   Rust port yet** — pure helpers, port + fixture later.
 - `sourceFilenameFromUrl` lives in the 750-line Compose runtime file
-  `PlayerScreenRuntimeSourceActions.kt`; copying it would drag the
-  player state machine into the harness closure. Its 3-line logic is
-  covered by Rust unit tests in `ruvio-player` (read from source);
-  `SubtitleRequestExtras.from(hints, sourceUrl)` cases from
-  `SubtitleRequestExtrasTest` are therefore not fixtured.
+  `PlayerScreenRuntimeSourceActions.kt`; the file itself cannot enter
+  the harness closure, so the function's 3-line body is copied verbatim
+  into `parity/harness/shims/SourceFilename.kt` and the real file's
+  SHA-256 is recorded in `parity/SOURCES.sha256` (drift fails verify).
+  Fixtures `extras-from-hints-url` / `extras-source-filename` cover the
+  `SubtitleRequestExtrasTest` URL cases through it. Same treatment for
+  `ServerModels.kt` (ServerItemRef shim) and `SubtitleAudioModels.kt`
+  (model shims): hash-recorded, not compiled.
 - `loadAddonSubtitles` HTTP-status handling: the fake transport serves
   bodies only. Rust `load_addon_subtitles` additionally requires a
   success status; that divergence is outside these fixtures.

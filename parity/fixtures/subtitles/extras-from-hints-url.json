@@ -1,0 +1,41 @@
+{
+  "expected": null,
+  "input": {
+    "cases": [
+      {
+        "hints": {
+          "videoSize": 42
+        },
+        "sourceUrl": "https://cdn.example.com/files/Movie.2024.mkv"
+      },
+      {
+        "hints": {
+          "filename": "RealName.mkv",
+          "videoSize": 10
+        },
+        "sourceUrl": "https://cdn.example.com/files/hash123.mp4"
+      },
+      {
+        "hints": {},
+        "sourceUrl": "https://cdn.example.com/"
+      },
+      {
+        "hints": {},
+        "sourceUrl": "https://cdn.example.com/Episode.S01E05.720p.mkv"
+      },
+      {
+        "hints": {
+          "videoHash": "h1"
+        },
+        "sourceUrl": null
+      },
+      {
+        "hints": {
+          "filename": "  "
+        },
+        "sourceUrl": "https://cdn.example.com/x.mkv"
+      }
+    ]
+  },
+  "note": "Cases from SubtitleRequestExtrasTest fromWithUrl*; sourceFilenameFromUrl shim body is verbatim (hash-guarded)."
+}
