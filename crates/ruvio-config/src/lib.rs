@@ -10,6 +10,10 @@
 //!   `GenerateRuntimeConfigsTask` reading `local.properties`.
 
 use serde::{Deserialize, Serialize};
+
+pub mod clock;
+
+pub use clock::{Clock, ManualClock, SystemClock};
 use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -305,13 +309,24 @@ pub async fn discover_servers(
     discovery_url: &str,
     user_agent: &str,
 ) -> anyhow::Result<Vec<DiscoveredServer>> {
-    let started = std::time::Instant::now();
+    discover_servers_with_clock(client, discovery_url, user_agent, &SystemClock).await
+}
+
+/// [`discover_servers`] with injected clock: latency is measured on
+/// `clock.monotonic_ms()` (Phase 2 §1.5 first wired consumer).
+pub async fn discover_servers_with_clock(
+    client: &reqwest::Client,
+    discovery_url: &str,
+    user_agent: &str,
+    clock: &dyn Clock,
+) -> anyhow::Result<Vec<DiscoveredServer>> {
+    let started = clock.monotonic_ms();
     let resp = client
         .get(discovery_url)
         .header(reqwest::header::USER_AGENT, user_agent)
         .send()
         .await?;
-    let latency = started.elapsed().as_millis() as u64;
+    let latency = clock.monotonic_ms().saturating_sub(started);
     if !resp.status().is_success() {
         anyhow::bail!("discovery failed: HTTP {}", resp.status());
     }
