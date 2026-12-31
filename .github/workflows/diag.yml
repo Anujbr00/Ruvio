@@ -47,10 +47,8 @@ jobs:
             echo "===== check ruvio-app ruvio-subtitles ruvio-net --all-targets ====="
             cargo check -p ruvio-app -p ruvio-subtitles -p ruvio-net --all-targets --keep-going 2>&1
           } | sed -e 's/\x1b\[[0-9;]*m//g' | grep -E "^(error|warning: unused)" -A 8 > diag.txt || true
-          echo "===== test ruvio-storage =====" >> diag.txt
-          cargo test -p ruvio-storage 2>&1 | sed -e 's/\x1b\[[0-9;]*m//g' | grep -E "^test result|^running|^error" >> diag.txt || true
-          echo "===== test ruvio-sync =====" >> diag.txt
-          cargo test -p ruvio-sync 2>&1 | sed -e 's/\x1b\[[0-9;]*m//g' | grep -E "^test result|^running|^error" >> diag.txt || true
+          echo "===== test workspace =====" >> diag.txt
+          cargo test --workspace --no-fail-fast 2>&1 | sed -e 's/\x1b\[[0-9;]*m//g' | grep -E "^test result" >> diag.txt || true
           wc -l diag.txt
           head -80 diag.txt
 
