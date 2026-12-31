@@ -10,7 +10,7 @@
 
 use serde_json::Value;
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use ruvio_addons::build_resource_url;
 use ruvio_models::{
@@ -400,7 +400,7 @@ fn addon_subtitles_parity() {
             assert_eq!(sub.url, want["url"].as_str().expect("url"), "{name}");
             assert_eq!(sub.language, want["language"].as_str().expect("language"), "{name}");
             assert_eq!(sub.display, want["display"].as_str().expect("display"), "{name}");
-            assert_eq!(sub.addon_name.as_deref(), want["addonName"].as_str(), "{name}");
+            assert_eq!(Some(sub.addon_name.as_str()), want["addonName"].as_str(), "{name}");
             assert_eq!(sub.label.as_deref(), want["label"].as_str(), "{name}");
             assert_eq!(sub.title.as_deref(), want["title"].as_str(), "{name}");
         }

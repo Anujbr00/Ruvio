@@ -86,33 +86,26 @@ jobs:
           fi
           sha256sum -c parity/SOURCES.sha256
 
-      - name: Compile parity harness (common module, then platform actual module)
+      - name: Compile parity harness (single invocation, common + platform sources)
         run: |
           set -o pipefail
           SER_PLUGIN=$(find /tmp/kotlinc/lib -name 'kotlinx-serialization-compiler-plugin*.jar' | head -n 1)
           echo "serialization plugin: $SER_PLUGIN"
+          COMMON_SOURCES=$(ls build/srcA/*.kt | paste -sd,)
           /tmp/kotlinc/bin/kotlinc \
             -cp /tmp/jars/ser-json.jar:/tmp/jars/ser-core.jar:/tmp/jars/coroutines.jar \
             -Xplugin="$SER_PLUGIN" \
             -opt-in=kotlin.io.encoding.ExperimentalEncodingApi \
             -Xmulti-platform \
             -Xexpect-actual-classes \
-            -module-name paritycommon \
-            build/srcA/*.kt -include-runtime -d build/common.jar 2>&1 | tee build/build.log
-          /tmp/kotlinc/bin/kotlinc \
-            -cp build/common.jar:/tmp/jars/ser-json.jar:/tmp/jars/ser-core.jar:/tmp/jars/coroutines.jar \
-            -Xplugin="$SER_PLUGIN" \
-            -Xmulti-platform \
-            -Xexpect-actual-classes \
-            -module-name parityplatform \
-            -Xfriend-modules=paritycommon \
-            build/srcB/*.kt -d build/platform.jar 2>&1 | tee -a build/build.log
+            -Xcommon-sources="$COMMON_SOURCES" \
+            build/srcA/*.kt build/srcB/*.kt -include-runtime -d build/parity.jar 2>&1 | tee build/build.log
 
       - name: Run parity harness over fixtures
         if: success()
         run: |
           set -o pipefail
-          java -cp build/common.jar:build/platform.jar:/tmp/jars/ser-json.jar:/tmp/jars/ser-core.jar:/tmp/jars/coroutines.jar \
+          java -cp build/parity.jar:/tmp/jars/ser-json.jar:/tmp/jars/ser-core.jar:/tmp/jars/coroutines.jar \
             parityharness.ParityMainKt parity/fixtures build/gen 2>&1 | tee build/run.log
           ls -laR build/gen
 
