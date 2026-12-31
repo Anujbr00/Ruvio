@@ -1,0 +1,16 @@
+[package]
+name = "ruvio-profiles"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Profiles for Ruvio: profile CRUD + PIN locks via Nubio Supabase sync RPCs, avatar catalogues. Ports features/profiles + core/auth device registration glue."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+tokio.workspace = true
+chrono.workspace = true
+ruvio-models = { path = "../ruvio-models" }
+ruvio-storage = { path = "../ruvio-storage" }
+ruvio-supabase = { path = "../ruvio-supabase" }

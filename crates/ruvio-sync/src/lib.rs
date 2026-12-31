@@ -1,0 +1,292 @@
+//! Nubio Supabase sync (unchanged backend RPCs).
+//!
+//! Ports:
+//! - `core/sync/*` (SyncManager, ProfileSettingsSync, ProviderCredentialSync,
+//!   MediaServerSync, SyncClientIdentity)
+//! - `features/library/sync/SupabaseLibrarySyncAdapter.kt`
+//! - `features/watching/sync/Supabase{Library,Watched,Progress}SyncAdapter.kt`
+//! - `features/addons/AddonSync.kt`
+//! - `features/collection/CollectionSyncService.kt`
+//! - `features/calendar/CalendarSync.kt`
+//! - `features/home/HomeCatalogSettingsSyncService.kt`
+//!
+//! RPC catalog (all verified against the Kotlin sources):
+//! library: `sync_pull_library`, `sync_get_library_delta_cursor`,
+//!   `sync_pull_library_delta`, `sync_push_library_items`,
+//!   `sync_delete_library_items`
+//! watched: `sync_get_watched_items_delta_cursor`, `sync_pull_watched_items_delta`,
+//!   `sync_pull_watched_items`, `sync_push_watched_items`, `sync_delete_watched_items`
+//! progress: `sync_get_watch_progress_delta_cursor`, `sync_pull_watch_progress_delta`,
+//!   `sync_pull_watch_progress`, `sync_push_watch_progress`, `sync_delete_watch_progress`
+//! addons: `sync_push_addons` (+ `from("addons").select` pull)
+//! collections: `sync_pull_collections`, `sync_push_collections`
+//! calendar: `sync_pull_calendar_series`, `sync_push_calendar_series`
+//! media servers: `sync_pull_media_servers`, push via same RPC family
+//! provider credentials: `sync_pull_provider_credentials`, push RPC
+//! home catalog settings: `sync_pull_home_catalog_settings`, `sync_push_home_catalog_settings`
+
+pub mod decode;
+pub mod engine;
+
+use anyhow::Result;
+use serde_json::{json, Value};
+
+use ruvio_models::*;
+use ruvio_supabase::SupabaseClient;
+
+pub use engine::{SyncOrchestrator, SyncReport};
+
+#[derive(Clone)]
+pub struct SupabaseSyncClient {
+    supabase: SupabaseClient,
+    /// SyncClientIdentity (persisted UUID) sent as `p_origin_client_id` on
+    /// pushes so other devices can echo-suppress our own deltas.
+    origin_client_id: String,
+}
+
+/// One delta-sync page (rows + next cursor), matching the Kotlin adapters'
+/// `SyncDeltaPage` shapes.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DeltaPage<T> {
+    pub items: Vec<T>,
+    pub next_cursor: Option<i64>,
+    pub has_more: bool,
+}
+
+impl SupabaseSyncClient {
+    pub fn new(supabase: SupabaseClient) -> Self {
+        Self { supabase, origin_client_id: String::new() }
+    }
+
+    pub fn with_origin_client_id(supabase: SupabaseClient, origin_client_id: String) -> Self {
+        Self { supabase, origin_client_id }
+    }
+
+    fn with_origin(&self, mut params: Value) -> Value {
+        if !self.origin_client_id.is_empty() {
+            if let Value::Object(ref mut map) = params {
+                map.entry("p_origin_client_id".to_string())
+                    .or_insert(Value::String(self.origin_client_id.clone()));
+            }
+        }
+        params
+    }
+
+    pub fn supabase(&self) -> &SupabaseClient {
+        &self.supabase
+    }
+
+    // ---------- Library ----------
+
+    pub async fn pull_library(&self, profile_id: i64, limit: i64, offset: i64) -> Result<Vec<LibraryItem>> {
+        let value = self
+            .supabase
+            .rpc("sync_pull_library", json!({ "p_profile_id": profile_id, "p_limit": limit, "p_offset": offset }))
+            .await?;
+        Ok(decode::decode_library_rows(&value))
+    }
+
+    pub async fn library_delta_cursor(&self, profile_id: i64) -> Result<i64> {
+        let value = self.supabase.rpc("sync_get_library_delta_cursor", json!({ "p_profile_id": profile_id })).await?;
+        Ok(decode::decode_cursor(&value))
+    }
+
+    pub async fn pull_library_delta(&self, profile_id: i64, since_event_id: i64, limit: i64) -> Result<Value> {
+        self.supabase
+            .rpc(
+                "sync_pull_library_delta",
+                json!({ "p_profile_id": profile_id, "p_since_event_id": since_event_id, "p_limit": limit }),
+            )
+            .await
+    }
+
+    pub async fn push_library_items(&self, profile_id: i64, items: &[LibraryItem]) -> Result<()> {
+        let payload: Vec<Value> = items.iter().map(|i| serde_json::to_value(i).unwrap_or(Value::Null)).collect();
+        self.supabase
+            .rpc("sync_push_library_items", self.with_origin(json!({ "p_profile_id": profile_id, "p_items": payload })))
+            .await?;
+        Ok(())
+    }
+
+    pub async fn delete_library_items(&self, profile_id: i64, keys: &[String]) -> Result<()> {
+        self.supabase
+            .rpc("sync_delete_library_items", self.with_origin(json!({ "p_profile_id": profile_id, "p_keys": keys })))
+            .await?;
+        Ok(())
+    }
+
+    // ---------- Watched ----------
+
+    pub async fn watched_delta_cursor(&self, profile_id: i64) -> Result<i64> {
+        let value = self.supabase.rpc("sync_get_watched_items_delta_cursor", json!({ "p_profile_id": profile_id })).await?;
+        Ok(decode::decode_cursor(&value))
+    }
+
+    pub async fn pull_watched_delta(&self, profile_id: i64, since_event_id: i64, limit: i64) -> Result<Value> {
+        self.supabase
+            .rpc(
+                "sync_pull_watched_items_delta",
+                json!({ "p_profile_id": profile_id, "p_since_event_id": since_event_id, "p_limit": limit }),
+            )
+            .await
+    }
+
+    pub async fn pull_watched(&self, profile_id: i64, page: i64, page_size: i64) -> Result<Vec<WatchedItem>> {
+        let value = self
+            .supabase
+            .rpc("sync_pull_watched_items", json!({ "p_profile_id": profile_id, "p_page": page, "p_page_size": page_size }))
+            .await?;
+        Ok(decode::decode_watched_rows(&value))
+    }
+
+    pub async fn push_watched(&self, profile_id: i64, items: &[WatchedItem]) -> Result<()> {
+        let payload: Vec<Value> = items.iter().map(|i| serde_json::to_value(i).unwrap_or(Value::Null)).collect();
+        self.supabase
+            .rpc("sync_push_watched_items", self.with_origin(json!({ "p_profile_id": profile_id, "p_items": payload })))
+            .await?;
+        Ok(())
+    }
+
+    pub async fn delete_watched(&self, profile_id: i64, keys: &[String]) -> Result<()> {
+        self.supabase
+            .rpc("sync_delete_watched_items", self.with_origin(json!({ "p_profile_id": profile_id, "p_keys": keys })))
+            .await?;
+        Ok(())
+    }
+
+    // ---------- Watch progress ----------
+
+    pub async fn progress_delta_cursor(&self, profile_id: i64) -> Result<i64> {
+        let value = self.supabase.rpc("sync_get_watch_progress_delta_cursor", json!({ "p_profile_id": profile_id })).await?;
+        Ok(decode::decode_cursor(&value))
+    }
+
+    pub async fn pull_progress_delta(&self, profile_id: i64, since_event_id: i64, limit: i64) -> Result<Value> {
+        self.supabase
+            .rpc(
+                "sync_pull_watch_progress_delta",
+                json!({ "p_profile_id": profile_id, "p_since_event_id": since_event_id, "p_limit": limit }),
+            )
+            .await
+    }
+
+    pub async fn pull_progress(&self, profile_id: i64, since_last_watched: Option<i64>, limit: i64) -> Result<Vec<WatchProgressEntry>> {
+        let mut params = json!({ "p_profile_id": profile_id, "p_limit": limit });
+        if let Some(since) = since_last_watched {
+            params["p_since_last_watched"] = json!(since);
+        }
+        let value = self.supabase.rpc("sync_pull_watch_progress", params).await?;
+        Ok(decode::decode_progress_rows(&value))
+    }
+
+    pub async fn push_progress(&self, profile_id: i64, entries: &[WatchProgressEntry]) -> Result<()> {
+        let payload: Vec<Value> = entries.iter().map(|e| serde_json::to_value(e).unwrap_or(Value::Null)).collect();
+        self.supabase
+            .rpc("sync_push_watch_progress", self.with_origin(json!({ "p_profile_id": profile_id, "p_entries": payload })))
+            .await?;
+        Ok(())
+    }
+
+    pub async fn delete_progress(&self, profile_id: i64, keys: &[String]) -> Result<()> {
+        self.supabase
+            .rpc("sync_delete_watch_progress", self.with_origin(json!({ "p_profile_id": profile_id, "p_keys": keys })))
+            .await?;
+        Ok(())
+    }
+
+    // ---------- Addons ----------
+
+    /// Pull addons from the `addons` table (AddonSync.pull).
+    pub async fn pull_addons(&self, profile_id: i64) -> Result<Vec<ManagedAddon>> {
+        let value = self
+            .supabase
+            .select("addons", &format!("select=*&profile_id=eq.{profile_id}&order=sort_order.asc"))
+            .await?;
+        Ok(decode::decode_managed_addons(&value))
+    }
+
+    pub async fn push_addons(&self, profile_id: i64, addons: &[ManagedAddon]) -> Result<()> {
+        let payload: Vec<Value> = addons.iter().map(|a| serde_json::to_value(a).unwrap_or(Value::Null)).collect();
+        self.supabase
+            .rpc("sync_push_addons", self.with_origin(json!({ "p_profile_id": profile_id, "p_addons": payload })))
+            .await?;
+        Ok(())
+    }
+
+    // ---------- Collections ----------
+
+    pub async fn pull_collections(&self, profile_id: i64) -> Result<Value> {
+        self.supabase.rpc("sync_pull_collections", json!({ "p_profile_id": profile_id })).await
+    }
+
+    pub async fn push_collections(&self, profile_id: i64, collections_json: Value) -> Result<()> {
+        self.supabase
+            .rpc("sync_push_collections", self.with_origin(json!({ "p_profile_id": profile_id, "p_collections_json": collections_json })))
+            .await?;
+        Ok(())
+    }
+
+    // ---------- Calendar ----------
+
+    pub async fn pull_calendar_series(&self, profile_id: i64, since: Option<&str>) -> Result<Value> {
+        let mut params = json!({ "p_profile_id": profile_id });
+        if let Some(since) = since {
+            params["p_since"] = json!(since);
+        }
+        self.supabase.rpc("sync_pull_calendar_series", params).await
+    }
+
+    pub async fn push_calendar_series(&self, profile_id: i64, series_json: Value) -> Result<()> {
+        self.supabase
+            .rpc("sync_push_calendar_series", self.with_origin(json!({ "p_profile_id": profile_id, "p_series": series_json })))
+            .await?;
+        Ok(())
+    }
+
+    // ---------- Media servers ----------
+
+    pub async fn pull_media_servers(&self, profile_id: i64) -> Result<Value> {
+        self.supabase.rpc("sync_pull_media_servers", json!({ "p_profile_id": profile_id })).await
+    }
+
+    pub async fn push_media_servers(&self, profile_id: i64, servers_json: Value) -> Result<()> {
+        self.supabase
+            .rpc("sync_push_media_servers", self.with_origin(json!({ "p_profile_id": profile_id, "p_servers": servers_json })))
+            .await?;
+        Ok(())
+    }
+
+    // ---------- Provider credentials ----------
+
+    /// Pull credential blobs for the profile. Values are opaque JSON strings
+    /// per provider (debrid keys, Trakt/Simkl tokens, server tokens, TMDB
+    /// key…) — the sync layer treats them as secrets and only forwards them
+    /// to `SecureStore`. Ports ProviderCredentialSync.
+    pub async fn pull_provider_credentials(&self, profile_id: i64) -> Result<Vec<(String, String)>> {
+        let value = self.supabase.rpc("sync_pull_provider_credentials", json!({ "p_profile_id": profile_id })).await?;
+        Ok(decode::decode_credentials(&value))
+    }
+
+    pub async fn push_provider_credentials(&self, profile_id: i64, credentials: &[(String, String)]) -> Result<()> {
+        let payload: Vec<Value> = credentials
+            .iter()
+            .map(|(provider, credential_json)| json!({ "provider": provider, "credential_json": credential_json }))
+            .collect();
+        let params = json!({ "p_profile_id": profile_id, "p_credentials": payload });
+        self.supabase.rpc("sync_push_provider_credentials", self.with_origin(params)).await?;
+        Ok(())
+    }
+
+    // ---------- Home catalog settings ----------
+
+    pub async fn pull_home_catalog_settings(&self, profile_id: i64) -> Result<Value> {
+        self.supabase.rpc("sync_pull_home_catalog_settings", json!({ "p_profile_id": profile_id })).await
+    }
+
+    pub async fn push_home_catalog_settings(&self, profile_id: i64, settings_json: Value) -> Result<()> {
+        self.supabase
+            .rpc("sync_push_home_catalog_settings", self.with_origin(json!({ "p_profile_id": profile_id, "p_settings_json": settings_json })))
+            .await?;
+        Ok(())
+    }
+}

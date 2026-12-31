@@ -1,0 +1,10 @@
+[package]
+name = "ruvio-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Ruvio UI layer in pure Rust: design tokens (ported from core/ui/ThemeColors.kt + Tokens.kt), navigation routes/tabs, presentation formatting, view-models mapped from ruvio-models, and renderer-agnostic UI state. Rendering lives in shells (ruvio-desktop now; mobile via ruvio-ffi later)."
+
+[dependencies]
+serde.workspace = true
+ruvio-models = { path = "../ruvio-models" }

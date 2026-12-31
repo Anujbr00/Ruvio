@@ -1,0 +1,18 @@
+[package]
+name = "ruvio-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "C ABI surface for the Ruvio Rust backend (mobile shells via JNI/bridge, desktop embedding, tests). Phase-1 JSON request/response dispatch over a tokio runtime owned by the handle; see src/lib.rs."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+tokio.workspace = true
+ruvio-app = { path = "../ruvio-app" }
+ruvio-auth = { path = "../ruvio-auth" }
+ruvio-models = { path = "../ruvio-models" }

@@ -1,0 +1,92 @@
+name: Rust workspace CI
+
+# Phase 0 gate for the Rust port: prove the workspace builds and tests
+# pass, and that ruvio-ffi cross-compiles for Android (arm64-v8a).
+# Runs on every push; see docs/rust-port-gaps.md for status.
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-and-test:
+    name: cargo build + test --workspace
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+
+      # Native libraries needed to compile the eframe/winit desktop shell.
+      - name: Install native libraries (eframe/winit)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libx11-dev libxcursor-dev libxrandr-dev libxi-dev \
+            libxkbcommon-dev libwayland-dev libegl1-mesa-dev
+
+      - name: cargo build --workspace
+        run: cargo build --workspace
+
+      - name: cargo test --workspace
+        run: cargo test --workspace
+
+  android-ffi:
+    name: cargo-ndk build ruvio-ffi (arm64-v8a)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable + Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - name: Cache Rust build (android)
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: android-ffi
+
+      # ubuntu-latest runners ship the Android SDK/NDK; point cargo-ndk
+      # at the newest installed NDK if the env var is not already set.
+      - name: Locate Android NDK (runner-provided)
+        run: |
+          if [ -z "$ANDROID_NDK_HOME" ]; then
+            ANDROID_NDK_HOME=$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1)
+            echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME" >> "$GITHUB_ENV"
+          fi
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME"
+          ls "$ANDROID_NDK_HOME" | head
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@cargo-ndk
+
+      - name: Build ruvio-ffi for arm64-v8a
+        run: cargo ndk -t arm64-v8a -o ./jniLibs build -p ruvio-ffi --release
+
+      - name: Report library size
+        run: ls -lhR jniLibs && du -h jniLibs/arm64-v8a/*.so
+
+      - name: Upload jniLibs artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ruvio-ffi-arm64-v8a
+          path: jniLibs
+          if-no-files-found: error

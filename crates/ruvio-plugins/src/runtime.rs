@@ -1,0 +1,617 @@
+//! JS scraper execution (PluginRuntime.kt port).
+//!
+//! Kotlin: quickjs-kt `JsRuntime`, polyfill bytecode cached, scraper code
+//! wrapped as CommonJS-ish module, then a call trampoline awaits
+//! `module.exports.getStreams(tmdbId, mediaType, season, episode)` and
+//! captures the JSON result via the `__capture_result` host function.
+//! Concurrency: semaphore of 10, 60s timeout per scraper.
+//!
+//! Rust: **rquickjs** (QuickJS-NG) behind the `js` feature. Bootstrap is the
+//! same: polyfill JS (fetch/URL/crypto/timers/promises/TextEncoder/btoa),
+//! wrapped module, async call trampoline. `fetch()` in JS bridges back to
+//! Rust (reqwest) through an async host function honoring the timeout.
+
+use anyhow::{anyhow, bail, Result};
+use serde_json::json;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
+use super::{parse_plugin_results, PluginRuntimeResult};
+
+pub const PLUGIN_TIMEOUT_MS: u64 = 60_000;
+pub const MAX_CONCURRENT_PLUGINS: usize = 10;
+
+fn plugin_semaphore() -> &'static tokio::sync::Semaphore {
+    static SEMAPHORE: std::sync::OnceLock<tokio::sync::Semaphore> = std::sync::OnceLock::new();
+    SEMAPHORE.get_or_init(|| tokio::sync::Semaphore::new(MAX_CONCURRENT_PLUGINS))
+}
+
+#[derive(Debug, Clone)]
+pub struct ScraperCall {
+    pub code: String,
+    pub tmdb_id: String,
+    pub media_type: String,
+    pub season: Option<i64>,
+    pub episode: Option<i64>,
+    pub scraper_id: String,
+    pub scraper_settings_json: String,
+    pub tmdb_api_key: Option<String>,
+    /// When false, still runs (Kotlin gates on search pause at a higher layer).
+    pub respect_search_pause: bool,
+}
+
+static SEARCH_PAUSED: AtomicBool = AtomicBool::new(false);
+
+pub fn set_search_paused(paused: bool) {
+    SEARCH_PAUSED.store(paused, Ordering::SeqCst);
+}
+
+pub fn search_paused() -> bool {
+    SEARCH_PAUSED.load(Ordering::SeqCst)
+}
+
+/// Execute one scraper's `getStreams`. Errors yield an empty list (Kotlin
+/// logs and returns []), except hard failures (missing engine) which bail.
+pub async fn execute_scraper(call: ScraperCall) -> Result<Vec<PluginRuntimeResult>> {
+    if call.respect_search_pause {
+        while search_paused() {
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        }
+    }
+    #[cfg(not(feature = "js"))]
+    {
+        let _ = call;
+        bail!("Plugin JS runtime requires the `js` Cargo feature (rquickjs). Rebuild with --features js")
+    }
+    #[cfg(feature = "js")]
+    {
+        let _permit = plugin_semaphore()
+            .acquire()
+            .await
+            .map_err(|_| anyhow!("plugin semaphore closed"))?;
+        match tokio::time::timeout(
+            std::time::Duration::from_millis(PLUGIN_TIMEOUT_MS),
+            run_scraper_inner(call),
+        )
+        .await
+        {
+            Ok(Ok(results)) => Ok(results),
+            Ok(Err(e)) => {
+                tracing::warn!("scraper execution failed: {e:#}");
+                Ok(Vec::new())
+            }
+            Err(_) => {
+                tracing::warn!("scraper timed out after {PLUGIN_TIMEOUT_MS}ms");
+                Ok(Vec::new())
+            }
+        }
+    }
+}
+
+/// Settings layout: scraper exports `onSettings()` returning JSON layout.
+pub async fn get_settings_layout(code: &str, scraper_id: &str) -> Result<Option<String>> {
+    #[cfg(not(feature = "js"))]
+    {
+        let _ = (code, scraper_id);
+        bail!("Plugin JS runtime requires the `js` Cargo feature (rquickjs).")
+    }
+    #[cfg(feature = "js")]
+    {
+        let call = ScraperCall {
+            code: code.to_string(),
+            tmdb_id: String::new(),
+            media_type: String::new(),
+            season: None,
+            episode: None,
+            scraper_id: scraper_id.to_string(),
+            scraper_settings_json: "{}".to_string(),
+            tmdb_api_key: None,
+            respect_search_pause: false,
+        };
+        let raw = run_scraper_raw(call, true).await?;
+        Ok(Some(raw))
+    }
+}
+
+pub fn wrap_plugin_module(code: &str) -> String {
+    format!(
+        "var module = {{ exports: {{}} }};\nvar exports = module.exports;\n(function() {{\n{code}\n}})();"
+    )
+}
+
+#[cfg(feature = "js")]
+async fn run_scraper_inner(call: ScraperCall) -> Result<Vec<PluginRuntimeResult>> {
+    let raw_result = run_scraper_raw(call, false).await?;
+    Ok(parse_plugin_results(&raw_result))
+}
+
+#[cfg(feature = "js")]
+async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<String> {
+    use rquickjs::{
+        async_with, AsyncContext, AsyncRuntime, CatchResultExt, Function, Promise,
+    };
+    use std::collections::BTreeMap;
+    use std::sync::Mutex as StdMutexSafe;
+
+    #[derive(Default)]
+    struct TimerState {
+        timeouts: BTreeMap<i64, tokio::task::AbortHandle>,
+        intervals: BTreeMap<i64, tokio::task::AbortHandle>,
+        next_id: i64,
+    }
+
+    let captured: Arc<StdMutexSafe<Option<String>>> = Arc::new(StdMutexSafe::new(None));
+    let timers: Arc<StdMutexSafe<TimerState>> = Arc::new(StdMutexSafe::new(TimerState::default()));
+
+    let runtime = AsyncRuntime::new().map_err(|e| anyhow!("runtime: {e:?}"))?;
+    let context = AsyncContext::full(&runtime).map_err(|e| anyhow!("context: {e:?}"))?;
+
+    let call_args = json!({
+        "tmdbId": call.tmdb_id,
+        "mediaType": call.media_type,
+        "season": call.season,
+        "episode": call.episode,
+    })
+    .to_string();
+    let scraper_id = call.scraper_id.clone();
+    let settings_json = call.scraper_settings_json.clone();
+    let tmdb_key = call.tmdb_api_key.clone().unwrap_or_default();
+
+    // --- Fetch host function (reqwest) ---
+    struct FetchState {
+        client: reqwest::Client,
+    }
+    let fetch_state = Arc::new(FetchState {
+        client: reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(30))
+            .build()
+            .unwrap_or_default(),
+    });
+
+    async_with!(context with ctx {
+        // __get_scraper_id
+        {
+            let sid = scraper_id.clone();
+            let f = Function::new(ctx.clone(), move || sid.clone())?;
+            ctx.globals().set("__get_scraper_id", f)?;
+        }
+        // __get_scraper_settings
+        {
+            let sj = settings_json.clone();
+            let f = Function::new(ctx.clone(), move || sj.clone())?;
+            ctx.globals().set("__get_scraper_settings", f)?;
+        }
+        // __get_tmdb_api_key
+        {
+            let tk = tmdb_key.clone();
+            let f = Function::new(ctx.clone(), move || tk.clone())?;
+            ctx.globals().set("__get_tmdb_api_key", f)?;
+        }
+        // __get_call_args
+        {
+            let ca = call_args.clone();
+            let f = Function::new(ctx.clone(), move || ca.clone())?;
+            ctx.globals().set("__get_call_args", f)?;
+        }
+        // __capture_result
+        {
+            let cap = captured.clone();
+            let f = Function::new(ctx.clone(), move |text: String| {
+                let cap = cap.clone();
+                async move {
+                    *cap.lock().unwrap() = Some(text);
+                }
+            })?;
+            ctx.globals().set("__capture_result", f)?;
+        }
+        // __host_fetch(method, url, headers_json, body) -> JSON string
+        {
+            let state = fetch_state.clone();
+            let f = Function::new(ctx.clone(), move |method: String, url: String, headers_json: String, body: Option<String>| {
+                let state = state.clone();
+                async move {
+                    let client = state.client.clone();
+                    let mut req = client.request(
+                        reqwest::Method::from_bytes(method.to_ascii_uppercase().as_bytes()).unwrap_or(reqwest::Method::GET),
+                        &url,
+                    );
+                    if let Ok(map) = serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(&headers_json) {
+                        for (k, v) in map {
+                            if let Some(s) = v.as_str() {
+                                req = req.header(k, s);
+                            }
+                        }
+                    }
+                    if let Some(b) = body {
+                        req = req.body(b);
+                    }
+                    match req.send().await {
+                        Ok(resp) => {
+                            let status = resp.status().as_u16();
+                            let status_text = resp.status().canonical_reason().unwrap_or("").to_string();
+                            let headers: std::collections::BTreeMap<String, String> = resp
+                                .headers()
+                                .iter()
+                                .filter_map(|(k, v)| v.to_str().ok().map(|s| (k.as_str().to_ascii_lowercase(), s.to_string())))
+                                .collect();
+                            let bytes = resp.bytes().await.unwrap_or_default();
+                            use base64::{Engine as _, engine::general_purpose::STANDARD};
+                            let body_text = String::from_utf8_lossy(&bytes).to_string();
+                            json!({
+                                "status": status,
+                                "statusText": status_text,
+                                "headers": headers,
+                                "body": body_text,
+                                "bodyBase64": STANDARD.encode(&bytes),
+                            }).to_string()
+                        }
+                        Err(e) => {
+                            json!({"status": 0, "statusText": e.to_string(), "headers": {}, "body": "", "bodyBase64": ""}).to_string()
+                        }
+                    }
+                }
+            })?;
+            ctx.globals().set("__host_fetch", f)?;
+        }
+        // __host_crypto_digest(algo, bytes[]) -> hex. The JS polyfill normalizes
+        // strings/ArrayBuffers/TypedArrays to a plain byte array before calling.
+        // SHA-224/256/384/512 are real; SHA-1/MD5 fall back to SHA-256 (see gaps doc).
+        {
+            let f = Function::new(ctx.clone(), move |algo: String, bytes: Vec<u8>| {
+                async move {
+                    use sha2::Digest as _;
+                    let normalized: String = algo.to_ascii_lowercase().chars().filter(|c| c.is_ascii_alphanumeric()).collect();
+                    let digest: Vec<u8> = match normalized.as_str() {
+                        "sha224" => sha2::Sha224::digest(&bytes).to_vec(),
+                        "sha384" => sha2::Sha384::digest(&bytes).to_vec(),
+                        "sha512" => sha2::Sha512::digest(&bytes).to_vec(),
+                        _ => sha2::Sha256::digest(&bytes).to_vec(),
+                    };
+                    digest.iter().map(|b| format!("{b:02x}")).collect::<String>()
+                }
+            })?;
+            ctx.globals().set("__host_crypto_digest", f)?;
+        }
+        // Timers
+        {
+            let timers_set = timers.clone();
+            let ctx_set = ctx.clone();
+            let f = Function::new(ctx.clone(), move |id: i64, delay: i64| {
+                let timers = timers_set.clone();
+                let ctx = ctx_set.clone();
+                async move {
+                    let delay_u = (delay.max(0) as u64).min(60_000);
+                    let handle = tokio::spawn(async move {
+                        tokio::time::sleep(std::time::Duration::from_millis(delay_u)).await;
+                        let _ = async_with!(ctx with ctx {
+                            let fire: Function = ctx.globals().get("__fire_timer")?;
+                            let _: () = fire.call((id,))?;
+                            Ok::<(), rquickjs::Error>(())
+                        });
+                    });
+                    let abort = handle.abort_handle();
+                    timers.lock().unwrap().timeouts.insert(id, abort);
+                }
+            })?;
+            ctx.globals().set("__host_set_timeout", f)?;
+
+            let timers_clear = timers.clone();
+            let f = Function::new(ctx.clone(), move |id: i64| {
+                let timers = timers_clear.clone();
+                async move {
+                    if let Some(h) = timers.lock().unwrap().timeouts.remove(&id) {
+                        h.abort();
+                    }
+                }
+            })?;
+            ctx.globals().set("__host_clear_timeout", f)?;
+
+            let timers_int = timers.clone();
+            let ctx_int = ctx.clone();
+            let f = Function::new(ctx.clone(), move |id: i64, delay: i64| {
+                let timers = timers_int.clone();
+                let ctx = ctx_int.clone();
+                async move {
+                    let delay_u = (delay.max(1) as u64).min(60_000);
+                    let handle = tokio::spawn(async move {
+                        loop {
+                            tokio::time::sleep(std::time::Duration::from_millis(delay_u)).await;
+                            let _ = async_with!(ctx with ctx {
+                                let fire: Function = ctx.globals().get("__fire_timer")?;
+                                let _: () = fire.call((id,))?;
+                                Ok::<(), rquickjs::Error>(())
+                            });
+                        }
+                    });
+                    let abort = handle.abort_handle();
+                    timers.lock().unwrap().intervals.insert(id, abort);
+                }
+            })?;
+            ctx.globals().set("__host_set_interval", f)?;
+        }
+
+        // DOM / cheerio bridge (DomBridge.kt) — scraper crate behind __cheerio_*
+        {
+            use std::sync::Mutex as StdMutexDom;
+            let dom: Arc<StdMutexDom<super::dom::DomBridge>> =
+                Arc::new(StdMutexDom::new(super::dom::DomBridge::new()));
+            let d = dom.clone();
+            let f = Function::new(ctx.clone(), move |html: String| d.lock().unwrap().load(&html))?;
+            ctx.globals().set("__cheerio_load", f)?;
+            let d = dom.clone();
+            let f = Function::new(ctx.clone(), move |doc_id: String, selector: String| {
+                let d = d.clone();
+                async move { d.lock().unwrap().select_json(&doc_id, &selector) }
+            })?;
+            ctx.globals().set("__cheerio_select", f)?;
+            let d = dom.clone();
+            let f = Function::new(ctx.clone(), move |doc_id: String, element_id: String, selector: String| {
+                let d = d.clone();
+                async move { d.lock().unwrap().find_json(&doc_id, &element_id, &selector) }
+            })?;
+            ctx.globals().set("__cheerio_find", f)?;
+            let d = dom.clone();
+            let f = Function::new(ctx.clone(), move |doc_id: String, ids: String| {
+                let d = d.clone();
+                async move { d.lock().unwrap().text_of(&doc_id, &ids) }
+            })?;
+            ctx.globals().set("__cheerio_text", f)?;
+            let d = dom.clone();
+            let f = Function::new(ctx.clone(), move |doc_id: String, element_id: String| {
+                let d = d.clone();
+                async move { d.lock().unwrap().html_of(&doc_id, &element_id) }
+            })?;
+            ctx.globals().set("__cheerio_html", f)?;
+            let d = dom.clone();
+            let f = Function::new(ctx.clone(), move |doc_id: String, element_id: String| {
+                let d = d.clone();
+                async move { d.lock().unwrap().inner_html_of(&doc_id, &element_id) }
+            })?;
+            ctx.globals().set("__cheerio_inner_html", f)?;
+            let d = dom.clone();
+            let f = Function::new(ctx.clone(), move |doc_id: String, element_id: String, name: String| {
+                let d = d.clone();
+                async move { d.lock().unwrap().attr_of(&doc_id, &element_id, &name) }
+            })?;
+            ctx.globals().set("__cheerio_attr", f)?;
+            let d = dom.clone();
+            let f = Function::new(ctx.clone(), move |doc_id: String, element_id: String| {
+                let d = d.clone();
+                async move { d.lock().unwrap().next_id(&doc_id, &element_id) }
+            })?;
+            ctx.globals().set("__cheerio_next", f)?;
+            let d = dom.clone();
+            let f = Function::new(ctx.clone(), move |doc_id: String, element_id: String| {
+                let d = d.clone();
+                async move { d.lock().unwrap().prev_id(&doc_id, &element_id) }
+            })?;
+            ctx.globals().set("__cheerio_prev", f)?;
+        }
+
+        ctx.eval::<(), _>(POLYFILL_JS)?;
+        ctx.eval::<(), _>(super::dom::CHEERIO_JS)?;
+        let wrapped = wrap_plugin_module(&call.code);
+        ctx.eval::<(), _>(wrapped.as_str())?;
+        let trampoline = if settings_mode { SETTINGS_CALL_JS } else { CALL_JS };
+        let promise: Promise<()> = ctx.eval(trampoline)?;
+        promise.resolve().await catch ctx;
+        Ok::<(), rquickjs::Error>(())
+    })
+    .map_err(|e| anyhow!("js: {e:?}"))?;
+
+    // Abort pending timers (interrupted context safety).
+    {
+        let mut state = timers.lock().unwrap();
+        for (_, h) in state.timeouts.drain() {
+            h.abort();
+        }
+        for (_, h) in state.intervals.drain() {
+            h.abort();
+        }
+        let _ = &mut state.next_id;
+    }
+
+    Ok(captured
+        .lock()
+        .unwrap()
+        .take()
+        .unwrap_or_else(|| "[]".to_string()))
+}
+
+/// Minimal web polyfill for QuickJS (mirrors JsBindings.kt): timers backed
+/// by the runtime's promise loop, fetch bridged by the host (see below),
+/// URL, crypto.subtle digest stub, TextEncoder/Decoder, btoa/atob.
+pub const POLYFILL_JS: &str = r#"
+if (typeof console === 'undefined') { globalThis.console = { log:function(){}, error:function(){}, warn:function(){}, info:function(){}, debug:function(){} }; }
+globalThis.SCRAPER_ID = __get_scraper_id();
+globalThis.SCRAPER_SETTINGS = JSON.parse(__get_scraper_settings());
+if (typeof TMDB_API_KEY === 'undefined') globalThis.TMDB_API_KEY = __get_tmdb_api_key();
+if (typeof globalThis.global === 'undefined') globalThis.global = globalThis;
+if (typeof globalThis.window === 'undefined') globalThis.window = globalThis;
+if (typeof globalThis.self === 'undefined') globalThis.self = globalThis;
+
+if (typeof setTimeout === 'undefined') {
+  var __timer_id = 0; var __timers = {};
+  globalThis.setTimeout = function(cb, delay) {
+    var id = ++__timer_id;
+    __timers[id] = cb;
+    __host_set_timeout(id, Math.max(0, Math.min(Number(delay) || 0, 60000)));
+    return id;
+  };
+  globalThis.clearTimeout = function(id) { delete __timers[id]; __host_clear_timeout(id); };
+  globalThis.__fire_timer = function(id) {
+    var cb = __timers[id]; delete __timers[id];
+    if (cb) { try { cb(); } catch(e) { console.error(e); } }
+  };
+  globalThis.setInterval = function(cb, delay) {
+    var id = ++__timer_id; __timers[id] = cb;
+    __host_set_interval(id, Math.max(1, Math.min(Number(delay) || 1, 60000)));
+    return id;
+  };
+  globalThis.clearInterval = globalThis.clearTimeout;
+}
+
+if (typeof fetch === 'undefined') {
+  globalThis.fetch = async function(url, opts) {
+    opts = opts || {};
+    var method = (opts.method || 'GET').toUpperCase();
+    var headers = {};
+    if (opts.headers) {
+      if (typeof opts.headers.forEach === 'function') opts.headers.forEach(function(v,k){ headers[k]=v; });
+      else if (Array.isArray(opts.headers)) opts.headers.forEach(function(p){ headers[p[0]]=p[1]; });
+      else Object.keys(opts.headers).forEach(function(k){ headers[k]=opts.headers[k]; });
+    }
+    var body = opts.body == null ? null : (typeof opts.body === 'string' ? opts.body : String(opts.body));
+    var res = await __host_fetch(method, String(url), JSON.stringify(headers), body);
+    var parsed = JSON.parse(res);
+    if (!parsed.status) throw new Error(parsed.statusText || 'fetch failed');
+    return {
+      ok: parsed.status >= 200 && parsed.status < 300,
+      status: parsed.status,
+      statusText: parsed.statusText || '',
+      headers: { get: function(name) { return parsed.headers[(name||'').toLowerCase()] || null; } },
+      text: async function() { return parsed.body; },
+      json: async function() { return JSON.parse(parsed.body); },
+      arrayBuffer: async function() {
+        var bin = atob(parsed.bodyBase64 || '');
+        var buf = new ArrayBuffer(bin.length); var view = new Uint8Array(buf);
+        for (var i=0;i<bin.length;i++) view[i] = bin.charCodeAt(i);
+        return buf;
+      }
+    };
+  };
+}
+
+if (typeof TextEncoder === 'undefined') {
+  globalThis.TextEncoder = function() {};
+  globalThis.TextEncoder.prototype.encode = function(str) {
+    var bin = unescape(encodeURIComponent(String(str)));
+    var out = new Uint8Array(bin.length);
+    for (var i=0;i<bin.length;i++) out[i] = bin.charCodeAt(i);
+    return out;
+  };
+  globalThis.TextDecoder = function() {};
+  globalThis.TextDecoder.prototype.decode = function(bytes) {
+    var bin = ''; var arr = new Uint8Array(bytes);
+    for (var i=0;i<arr.length;i++) bin += String.fromCharCode(arr[i]);
+    return decodeURIComponent(escape(bin));
+  };
+}
+
+if (typeof btoa === 'undefined') {
+  var __b64chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  globalThis.btoa = function(str) {
+    var bin = unescape(encodeURIComponent(String(str)));
+    var out = '', i = 0;
+    while (i < bin.length) {
+      var a = bin.charCodeAt(i++), b = i < bin.length ? bin.charCodeAt(i++) : NaN, c = i < bin.length ? bin.charCodeAt(i++) : NaN;
+      out += __b64chars[a >> 2];
+      out += __b64chars.charAt(((a & 3) << 4) | (isNaN(b) ? 0 : b >> 4));
+      out += isNaN(b) ? '=' : __b64chars.charAt(((b & 15) << 2) | (isNaN(c) ? 0 : c >> 6));
+      out += isNaN(c) ? '=' : __b64chars.charAt(c & 63);
+    }
+    return out;
+  };
+  globalThis.atob = function(str) {
+    var clean = String(str).replace(/\s/g, '');
+    clean = clean.replace(/[^A-Za-z0-9+/=]/g, '');
+    var out = '', i = 0;
+    while (i < clean.length) {
+      var a = __b64chars.indexOf(clean[i++]), b = __b64chars.indexOf(clean[i++]);
+      var c = clean[i] === '=' ? -1 : __b64chars.indexOf(clean[i++]);
+      var d = clean[i] === '=' ? -1 : __b64chars.indexOf(clean[i++]);
+      out += String.fromCharCode((a << 2) | (b >> 4));
+      if (c >= 0) out += String.fromCharCode(((b & 15) << 4) | (c >> 2));
+      if (d >= 0) out += String.fromCharCode(((c & 3) << 6) | d);
+    }
+    return out;
+  };
+}
+
+if (typeof URL === 'undefined') {
+  globalThis.URL = function(url, base) {
+    var raw = String(url);
+    if (base && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(raw)) {
+      var b = String(base);
+      if (raw.startsWith('//')) raw = b.split(':')[0] + ':' + raw;
+      else if (raw.startsWith('/')) raw = b.replace(/^(https?:\/\/[^\/]+).*/, '$1') + raw;
+      else raw = b.substring(0, b.lastIndexOf('/') + 1) + raw;
+    }
+    this.href = raw;
+    var m = raw.match(/^([a-zA-Z][a-zA-Z0-9+.-]*:)?(\/\/([^\/:?#]*))?([^?#]*)(?:\?([^#]*))?(?:#(.*))?$/);
+    this.protocol = (m && m[1]) || '';
+    this.host = (m && m[3]) || '';
+    this.hostname = this.host.split(':')[0] || '';
+    this.pathname = (m && m[4]) || '/';
+    this.search = (m && m[5]) ? '?' + m[5] : '';
+    this.hash = (m && m[6]) ? '#' + m[6] : '';
+    var self = this;
+    this.searchParams = {
+      _params: new Map((m && m[5] ? m[5].split('&') : []).map(function(p){ var kv = p.split('='); return [decodeURIComponent(kv[0]), decodeURIComponent(kv[1] || '')]; })),
+      get: function(k) { return this._params.has(k) ? this._params.get(k) : null; },
+      set: function(k, v) { this._params.set(k, String(v)); },
+      append: function(k, v) { this._params.set(k, String(v)); },
+      has: function(k) { return this._params.has(k); },
+      delete: function(k) { this._params.delete(k); },
+      toString: function() { return Array.from(this._params.entries()).map(function(e){ return encodeURIComponent(e[0]) + '=' + encodeURIComponent(e[1]); }).join('&'); }
+    };
+    this.toString = function() { return self.protocol + '//' + self.host + self.pathname + self.search + self.hash; };
+  };
+  URL.createObjectURL = function() { return ''; };
+  URL.revokeObjectURL = function() {};
+}
+
+if (typeof crypto === 'undefined' || !crypto.subtle) {
+  globalThis.crypto = globalThis.crypto || {};
+  globalThis.crypto.getRandomValues = function(arr) {
+    for (var i=0;i<arr.length;i++) arr[i] = Math.floor(Math.random()*256);
+    return arr;
+  };
+  globalThis.crypto.subtle = globalThis.crypto.subtle || {};
+  globalThis.crypto.subtle.digest = async function(algo, data) {
+    var bytes = [];
+    try {
+      if (typeof data === 'string') bytes = Array.from(new TextEncoder().encode(data));
+      else if (data && typeof data === 'object' && 'buffer' in data) bytes = Array.from(new Uint8Array(data.buffer, data.byteOffset || 0, data.byteLength));
+      else if (data instanceof ArrayBuffer) bytes = Array.from(new Uint8Array(data));
+      else bytes = Array.from(data || []);
+    } catch (e) { bytes = []; }
+    var hex = await __host_crypto_digest(String(algo), bytes);
+    var bytes = new Uint8Array(hex.length / 2);
+    for (var i=0;i<bytes.length;i++) bytes[i] = parseInt(hex.substr(i*2, 2), 16);
+    return bytes.buffer;
+  };
+}
+"#;
+
+pub const CALL_JS: &str = r#"
+(async function() {
+  try {
+    var getStreams = module.exports.getStreams || globalThis.getStreams;
+    if (!getStreams) { __capture_result(JSON.stringify([])); return; }
+    var args = JSON.parse(__get_call_args());
+    var season = args.season == null ? undefined : args.season;
+    var episode = args.episode == null ? undefined : args.episode;
+    var result = await getStreams(args.tmdbId, args.mediaType, season, episode);
+    __capture_result(JSON.stringify(result || []));
+  } catch (e) {
+    __capture_result(JSON.stringify([]));
+  }
+})();
+"#;
+
+pub const SETTINGS_CALL_JS: &str = r#"
+(async function() {
+  try {
+    var onSettings = (typeof module !== 'undefined' && module.exports && module.exports.onSettings) || globalThis.onSettings;
+    if (typeof onSettings === 'function') {
+      var layout = await onSettings();
+      __capture_result(JSON.stringify(layout || []));
+    } else {
+      __capture_result("[]");
+    }
+  } catch (e) {
+    __capture_result("[]");
+  }
+})();
+"#;

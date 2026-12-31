@@ -1,0 +1,214 @@
+//! Storage.
+//!
+//! The Kotlin app has ~60 tiny `expect object XStorage` implementations
+//! (Android: files/SharedPreferences, iOS: UserDefaults/Keychain). They all
+//! share one contract: string keys → string/JSON values, optionally scoped to
+//! the active profile (`ProfileScopedKey.of(key) == "{key}_{profileId}"`).
+//!
+//! Rust shape:
+//! - [`KeyValueStore`] — the contract every storage implements.
+//! - [`MemoryStore`] — tests/desktop fallback.
+//! - [`JsonFileStore`] — one JSON file per store (desktop + Android filesDir).
+//! - Platform secure storage (session tokens, provider credentials, server
+//!   passwords) is [`SecureStore`]: desktop uses the OS keyring (`keyring`
+//!   crate), Android/iOS keep the existing Keystore/Keychain implementations
+//!   behind the future UI bridge — the Rust core only talks to the trait.
+
+use serde::{de::DeserializeOwned, Serialize};
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::RwLock;
+
+use async_trait::async_trait;
+
+pub type StoreResult<T> = Result<T, StoreError>;
+
+#[derive(Debug, thiserror::Error)]
+pub enum StoreError {
+    #[error("io error: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("serialization error: {0}")]
+    Serde(#[from] serde_json::Error),
+    #[error("secure store unavailable: {0}")]
+    Secure(String),
+}
+
+/// Synchronous in-memory store. Cheap and thread-safe; used for tests and as
+/// the backing cache in front of slower platform stores.
+#[derive(Debug, Default)]
+pub struct MemoryStore {
+    entries: RwLock<BTreeMap<String, String>>,
+}
+
+impl MemoryStore {
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+#[async_trait]
+pub trait KeyValueStore: Send + Sync {
+    async fn get(&self, key: &str) -> StoreResult<Option<String>>;
+    async fn put(&self, key: &str, value: &str) -> StoreResult<()>;
+    async fn remove(&self, key: &str) -> StoreResult<()>;
+    async fn clear(&self) -> StoreResult<()>;
+    async fn keys(&self) -> StoreResult<Vec<String>>;
+
+    async fn get_json<T: DeserializeOwned>(&self, key: &str) -> StoreResult<Option<T>> {
+        match self.get(key).await? {
+            Some(raw_text) => Ok(Some(serde_json::from_str(&raw_text)?)),
+            None => Ok(None),
+        }
+    }
+
+    async fn put_json<T: Serialize>(&self, key: &str, value: &T) -> StoreResult<()> {
+        self.put(key, &serde_json::to_string(value)?).await
+    }
+}
+
+#[async_trait]
+impl KeyValueStore for MemoryStore {
+    async fn get(&self, key: &str) -> StoreResult<Option<String>> {
+        Ok(self.entries.read().unwrap().get(key).cloned())
+    }
+    async fn put(&self, key: &str, value: &str) -> StoreResult<()> {
+        self.entries.write().unwrap().insert(key.to_string(), value.to_string());
+        Ok(())
+    }
+    async fn remove(&self, key: &str) -> StoreResult<()> {
+        self.entries.write().unwrap().remove(key);
+        Ok(())
+    }
+    async fn clear(&self) -> StoreResult<()> {
+        self.entries.write().unwrap().clear();
+        Ok(())
+    }
+    async fn keys(&self) -> StoreResult<Vec<String>> {
+        Ok(self.entries.read().unwrap().keys().cloned().collect())
+    }
+}
+
+/// File-backed store: a single JSON object file rewritten on each mutation.
+/// Mirrors the Android `filesDir` storages (atomic-ish via temp + rename).
+pub struct JsonFileStore {
+    path: PathBuf,
+    entries: RwLock<BTreeMap<String, String>>,
+}
+
+impl JsonFileStore {
+    pub async fn open(path: PathBuf) -> StoreResult<Self> {
+        let mut entries = BTreeMap::new();
+        if let Ok(raw_text) = tokio::fs::read_to_string(&path).await {
+            if let Ok(parsed) = serde_json::from_str::<BTreeMap<String, String>>(&raw_text) {
+                entries = parsed;
+            }
+        }
+        Ok(Self { path, entries: RwLock::new(entries) })
+    }
+
+    async fn flush(&self) -> StoreResult<()> {
+        let snapshot = self.entries.read().unwrap().clone();
+        let raw_text = serde_json::to_string(&snapshot)?;
+        if let Some(parent) = self.path.parent() {
+            tokio::fs::create_dir_all(parent).await?;
+        }
+        let tmp = self.path.with_extension("json.tmp");
+        tokio::fs::write(&tmp, raw_text).await?;
+        tokio::fs::rename(&tmp, &self.path).await?;
+        Ok(())
+    }
+}
+
+#[async_trait]
+impl KeyValueStore for JsonFileStore {
+    async fn get(&self, key: &str) -> StoreResult<Option<String>> {
+        Ok(self.entries.read().unwrap().get(key).cloned())
+    }
+    async fn put(&self, key: &str, value: &str) -> StoreResult<()> {
+        self.entries.write().unwrap().insert(key.to_string(), value.to_string());
+        self.flush().await
+    }
+    async fn remove(&self, key: &str) -> StoreResult<()> {
+        self.entries.write().unwrap().remove(key);
+        self.flush().await
+    }
+    async fn clear(&self) -> StoreResult<()> {
+        self.entries.write().unwrap().clear();
+        self.flush().await
+    }
+    async fn keys(&self) -> StoreResult<Vec<String>> {
+        Ok(self.entries.read().unwrap().keys().cloned().collect())
+    }
+}
+
+/// Secure storage contract (tokens/credentials). Implementations:
+/// desktop = OS keyring, Android = Keystore-backed (JNI bridge, UI phase),
+/// iOS = Keychain (bridge, UI phase).
+#[async_trait]
+pub trait SecureStore: Send + Sync {
+    async fn get(&self, key: &str) -> StoreResult<Option<String>>;
+    async fn put(&self, key: &str, value: &str) -> StoreResult<()>;
+    async fn remove(&self, key: &str) -> StoreResult<()>;
+    async fn clear_all(&self, keys: &[&str]) -> StoreResult<()>;
+}
+
+/// Profile-scoped key: ports `ProfileScopedKey.of(base, profileId)`.
+pub fn profile_scoped_key(base_key: &str, profile_id: &str) -> String {
+    format!("{base_key}_{profile_id}")
+}
+
+/// Ports `core/storage/LocalAccountDataCleaner`: wipe every account-scoped
+/// store on sign-out / lost session. Callers pass the stores they own; the
+/// cleaner only knows key prefixes, exactly like the Kotlin object.
+pub struct LocalAccountDataCleaner {
+    wipe_prefixes: Vec<String>,
+}
+
+impl LocalAccountDataCleaner {
+    pub fn new() -> Self {
+        Self {
+            wipe_prefixes: vec![
+                "library_".into(), "watched_".into(), "watch_progress_".into(),
+                "addons_".into(), "collections_".into(), "profiles_".into(),
+                "settings_".into(), "debrid_".into(), "servers_".into(),
+                "trakt_".into(), "simkl_".into(), "mdblist_".into(),
+                "calendar_".into(), "downloads_".into(), "provider_credentials_".into(),
+            ],
+        }
+    }
+
+    pub async fn wipe(&self, store: &dyn KeyValueStore) -> anyhow::Result<usize> {
+        let mut removed = 0usize;
+        for key in store.keys().await? {
+            if self.wipe_prefixes.iter().any(|p| key.starts_with(p.as_str())) {
+                store.remove(&key).await?;
+                removed += 1;
+            }
+        }
+        Ok(removed)
+    }
+}
+
+impl Default for LocalAccountDataCleaner {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn memory_store_roundtrip_and_cleaner() {
+        let store = MemoryStore::new();
+        store.put("library_1", "[1]").await.unwrap();
+        store.put("other", "keep").await.unwrap();
+        assert_eq!(store.get("library_1").await.unwrap().as_deref(), Some("[1]"));
+        let removed = LocalAccountDataCleaner::new().wipe(&store).await.unwrap();
+        assert_eq!(removed, 1);
+        assert!(store.get("library_1").await.unwrap().is_none());
+        assert_eq!(store.get("other").await.unwrap().as_deref(), Some("keep"));
+        assert_eq!(profile_scoped_key("library", "42"), "library_42");
+    }
+}

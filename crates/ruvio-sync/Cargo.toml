@@ -1,0 +1,13 @@
+[package]
+name = "ruvio-sync"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Nubio sync engine for Ruvio: library/watched/watch-progress delta sync, addons, collections, calendar, media servers, provider credentials. Ports core/sync + */sync adapters."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+ruvio-models = { path = "../ruvio-models" }
+ruvio-supabase = { path = "../ruvio-supabase" }

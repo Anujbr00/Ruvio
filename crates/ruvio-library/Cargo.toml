@@ -1,0 +1,11 @@
+[package]
+name = "ruvio-library"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Library domain logic for Ruvio: watched/progress rules, continue watching, next-up continuity, calendar schedule, episode shuffle. Ports features/library, features/watched, features/watchprogress, features/watching, features/calendar, features/shuffle."
+
+[dependencies]
+serde.workspace = true
+chrono.workspace = true
+ruvio-models = { path = "../ruvio-models" }
