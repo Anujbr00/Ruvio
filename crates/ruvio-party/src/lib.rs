@@ -423,7 +423,12 @@ pub fn merge_chat_messages(local: &[PartyChatMessage], incoming: &[PartyChatPayl
             .filter(|c| !c.is_empty())
             .map(|c| format!("client:{c}"))
             .unwrap_or_else(|| format!("id:{}", payload.id));
-        let mine = payload.mine || own_member_ids.contains(&payload.member_id);
+        // The server echo of one of my own pending messages must stay
+        // marked mine even when the payload itself doesn't say so
+        // (Kotlin mergePartyChat replaces the pending local copy).
+        let mine = payload.mine
+            || own_member_ids.contains(&payload.member_id)
+            || by_key.get(&key).map(|e| e.mine).unwrap_or(false);
         by_key.insert(
             key.clone(),
             PartyChatMessage {

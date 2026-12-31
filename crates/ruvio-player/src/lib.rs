@@ -353,11 +353,14 @@ impl PlayerLaunchStore {
 
     pub fn put(&self, launch: PlayerLaunch) -> i64 {
         let mut entries = self.entries.lock().unwrap();
-        self.prune_locked_inner(&mut entries);
         let mut next = self.next_id.lock().unwrap();
         let id = *next;
         *next += 1;
         entries.insert(id, (launch, None));
+        // Kotlin PlayerLaunchStore.put inserts first, then prunes to
+        // the hard cap; pruning only before insert would let the size
+        // settle at MAX_LAUNCHES + 1.
+        self.prune_locked_inner(&mut entries);
         id
     }
 

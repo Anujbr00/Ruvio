@@ -297,7 +297,7 @@ mod tests {
 
     #[test]
     fn code_formatting() {
-        assert_eq!(format_device_link_code("abcd1234"), "ABC-123");
+        assert_eq!(format_device_link_code("abcd1234"), "ABC-D12");
         assert_eq!(format_device_link_code("ab"), "AB");
         assert_eq!(format_device_link_code("a b-c!"), "ABC");
     }

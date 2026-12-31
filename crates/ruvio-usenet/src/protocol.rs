@@ -1016,7 +1016,7 @@ fn episode_matches(title: &str) -> Vec<(usize, usize, i64, i64, String)> {
 fn next_episode_re() -> &'static regex::Regex {
     static RE: OnceLock<regex::Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        regex::Regex::new(r"(?i)([ ._]*(?:(?:-|to|,|&|and|[+])[ ._]*(?:(?:Episodes?|Eps?|E)[ ._-]*)?|(?:Episodes?|Eps?|E)[ ._-]*)(\d{1,3})").unwrap()
+        regex::Regex::new(r"(?i)([ ._]*(?:(?:-|to|,|&|and|[+])[ ._]*(?:(?:Episodes?|Eps?|E)[ ._-]*)?|(?:Episodes?|Eps?|E)[ ._-]*))(\d{1,3})").unwrap()
     })
 }
 
