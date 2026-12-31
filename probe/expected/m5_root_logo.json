@@ -1,0 +1,22 @@
+{
+    "case": "m5_root_logo",
+    "kind": "manifest",
+    "result": {
+        "id": "org.example.rootlogo",
+        "name": "Root Logo",
+        "description": "",
+        "version": "1",
+        "logoUrl": "https://example.com:8080/a/b/assets/logo.png",
+        "resources": [],
+        "types": [],
+        "idPrefixes": [],
+        "catalogs": [],
+        "behaviorHints": {
+            "configurable": false,
+            "configurationRequired": false,
+            "adult": false,
+            "p2p": false
+        },
+        "transportUrl": "https://example.com:8080/a/b/manifest.json?x=1"
+    }
+}

@@ -1,0 +1,111 @@
+{
+    "case": "s4_clientresolve",
+    "kind": "stream",
+    "result": [
+        {
+            "name": null,
+            "title": null,
+            "description": null,
+            "url": null,
+            "infoHash": null,
+            "fileIdx": null,
+            "externalUrl": null,
+            "ytId": null,
+            "sources": [],
+            "sourceName": null,
+            "addonName": "Probe Addon",
+            "addonId": "addon:probe",
+            "addonLogo": null,
+            "streamType": null,
+            "behaviorHints": {
+                "bingeGroup": null,
+                "notWebReady": false,
+                "videoHash": null,
+                "videoSize": null,
+                "filename": null,
+                "proxyHeaders": null,
+                "clearKeys": null
+            },
+            "clientResolve": {
+                "type": "debrid",
+                "infoHash": "abcdef0123456789abcdef0123456789abcdef01",
+                "fileIdx": 1,
+                "magnetUri": "magnet:?xt=urn:btih:abc",
+                "sources": [
+                    "tracker:udp://t.example/ann"
+                ],
+                "torrentName": "Torrent.Name",
+                "filename": "movie.mkv",
+                "mediaType": "movie",
+                "mediaId": "tmdb:1",
+                "mediaOnlyId": "99",
+                "title": "CR Title",
+                "season": 2,
+                "episode": 3,
+                "service": "realdebrid",
+                "serviceIndex": 0,
+                "serviceExtension": "mkv",
+                "isCached": true,
+                "stream": {
+                    "raw": {
+                        "torrentName": "Raw.Torrent",
+                        "filename": "raw.mkv",
+                        "size": 999,
+                        "folderSize": 5,
+                        "tracker": "udp://tracker.example",
+                        "indexer": "idx",
+                        "network": "net",
+                        "parsed": {
+                            "rawTitle": "Raw Title",
+                            "parsedTitle": "Parsed Title",
+                            "year": 2024,
+                            "resolution": "2160p",
+                            "seasons": [
+                                1,
+                                2
+                            ],
+                            "episodes": [
+                                3
+                            ],
+                            "quality": "WEB-DL",
+                            "hdr": [
+                                "DV"
+                            ],
+                            "codec": "hevc",
+                            "audio": [
+                                "Atmos"
+                            ],
+                            "channels": [
+                                "5.1"
+                            ],
+                            "languages": [
+                                "en"
+                            ],
+                            "group": "GRP",
+                            "network": "NF",
+                            "edition": "DC",
+                            "duration": 7200000,
+                            "bitDepth": "10",
+                            "extended": true,
+                            "theatrical": false,
+                            "remastered": null,
+                            "unrated": null
+                        }
+                    }
+                }
+            },
+            "debridCacheStatus": null,
+            "externalSubtitles": [],
+            "badges": [],
+            "serverTarget": null,
+            "usenetLabel": null,
+            "debridResolved": false,
+            "nzbUrl": null,
+            "nzbServers": [],
+            "fileMustInclude": null,
+            "publishedAt": null,
+            "usenetSeason": null,
+            "usenetEpisode": null
+        }
+    ]
+}

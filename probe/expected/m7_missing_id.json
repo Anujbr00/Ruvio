@@ -1,0 +1,10 @@
+{
+    "case": "m7_missing_id",
+    "kind": "manifest",
+    "result": {
+        "error": {
+            "type": "java.lang.IllegalArgumentException",
+            "message": "probe-shim-string#2(id)"
+        }
+    }
+}

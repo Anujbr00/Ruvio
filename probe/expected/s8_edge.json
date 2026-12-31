@@ -1,0 +1,47 @@
+{
+    "case": "s8_edge",
+    "kind": "stream",
+    "result": [
+        {
+            "name": null,
+            "title": null,
+            "description": null,
+            "url": null,
+            "infoHash": null,
+            "fileIdx": null,
+            "externalUrl": null,
+            "ytId": null,
+            "sources": [],
+            "sourceName": null,
+            "addonName": "Probe Addon",
+            "addonId": "addon:probe",
+            "addonLogo": "https://example.com/logo.png",
+            "streamType": null,
+            "behaviorHints": {
+                "bingeGroup": null,
+                "notWebReady": false,
+                "videoHash": null,
+                "videoSize": null,
+                "filename": null,
+                "proxyHeaders": null,
+                "clearKeys": null
+            },
+            "clientResolve": null,
+            "debridCacheStatus": null,
+            "externalSubtitles": [],
+            "badges": [],
+            "serverTarget": null,
+            "usenetLabel": null,
+            "debridResolved": false,
+            "nzbUrl": "https://nzb.example/x.nzb",
+            "nzbServers": [
+                "news.example.com",
+                "9"
+            ],
+            "fileMustInclude": "pack",
+            "publishedAt": null,
+            "usenetSeason": null,
+            "usenetEpisode": null
+        }
+    ]
+}

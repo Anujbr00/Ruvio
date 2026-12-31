@@ -1,0 +1,58 @@
+{
+    "case": "m4_nulls_unknown",
+    "kind": "manifest",
+    "result": {
+        "id": "org.example.nulls",
+        "name": "Nulls",
+        "description": "",
+        "version": "1",
+        "logoUrl": null,
+        "resources": [
+            {
+                "name": "stream",
+                "types": [
+                    "42",
+                    "movie"
+                ],
+                "idPrefixes": [
+                    "tt"
+                ]
+            }
+        ],
+        "types": [
+            "42",
+            "movie"
+        ],
+        "idPrefixes": [
+            "tt"
+        ],
+        "catalogs": [
+            {
+                "type": "movie",
+                "id": "c",
+                "name": "c",
+                "extra": [
+                    {
+                        "name": "opt",
+                        "isRequired": false,
+                        "options": [
+                            "a",
+                            "7"
+                        ],
+                        "optionsLimit": 3,
+                        "defaultValue": null
+                    }
+                ],
+                "extraRequired": [],
+                "showInHome": null
+            }
+        ],
+        "behaviorHints": {
+            "configurable": false,
+            "configurationRequired": false,
+            "adult": false,
+            "p2p": false
+        },
+        "transportUrl": "https://example.org/nulls.json"
+    }
+}

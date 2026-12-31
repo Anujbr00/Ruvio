@@ -1,0 +1,69 @@
+{
+    "case": "s7_subtitles",
+    "kind": "stream",
+    "result": [
+        {
+            "name": null,
+            "title": null,
+            "description": null,
+            "url": "https://x/subs",
+            "infoHash": null,
+            "fileIdx": null,
+            "externalUrl": null,
+            "ytId": null,
+            "sources": [],
+            "sourceName": null,
+            "addonName": "Probe Addon",
+            "addonId": "addon:probe",
+            "addonLogo": null,
+            "streamType": null,
+            "behaviorHints": {
+                "bingeGroup": null,
+                "notWebReady": false,
+                "videoHash": null,
+                "videoSize": null,
+                "filename": null,
+                "proxyHeaders": null,
+                "clearKeys": null
+            },
+            "clientResolve": null,
+            "debridCacheStatus": null,
+            "externalSubtitles": [
+                {
+                    "url": "https://s/1.vtt",
+                    "language": "en",
+                    "name": "English",
+                    "headers": null
+                },
+                {
+                    "url": "https://s/2.vtt",
+                    "language": "fr",
+                    "name": "Français",
+                    "headers": null
+                },
+                {
+                    "url": "https://s/3.vtt",
+                    "language": "und",
+                    "name": null,
+                    "headers": null
+                },
+                {
+                    "url": "https://s/4.vtt",
+                    "language": "es",
+                    "name": "Español",
+                    "headers": null
+                }
+            ],
+            "badges": [],
+            "serverTarget": null,
+            "usenetLabel": null,
+            "debridResolved": false,
+            "nzbUrl": null,
+            "nzbServers": [],
+            "fileMustInclude": null,
+            "publishedAt": null,
+            "usenetSeason": null,
+            "usenetEpisode": null
+        }
+    ]
+}
