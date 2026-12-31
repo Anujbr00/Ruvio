@@ -85,7 +85,7 @@ pub struct StreamItem {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct ServerPlaybackTargetRef {
+pub struct ServerPlaybackTargetRef {
     pub provider_id: String,
     pub item_id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
