@@ -55,6 +55,8 @@ jobs:
     name: cargo test --workspace --no-fail-fast
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -101,6 +103,23 @@ jobs:
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as fh:
               fh.write(out)
           PYEOF
+
+      # Temporary triage aid: publish failing test output to ci-logs.
+      # Removed again once green (plan v3 rule 7).
+      - name: Publish test log to ci-logs
+        if: failure()
+        run: |
+          mkdir -p "$RUNNER_TEMP/ci-logs"
+          sed 's/\x1b\[[0-9;]*m//g' test.log > "$RUNNER_TEMP/test-clean.log" || true
+          { echo "cargo test failed"; echo '--- summaries ---'; grep '^test result:' "$RUNNER_TEMP/test-clean.log" || true; echo '--- failures ---'; grep -A 120 '^failures:$' "$RUNNER_TEMP/test-clean.log" || true; echo '--- tail ---'; tail -n 2500 "$RUNNER_TEMP/test-clean.log"; } > "$RUNNER_TEMP/ci-logs/test.log.txt"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -qB ci-publish "origin/${GITHUB_REF_NAME}"
+          mkdir -p ci-logs
+          cp "$RUNNER_TEMP/ci-logs/test.log.txt" ci-logs/test.log.txt
+          git add ci-logs/test.log.txt
+          git commit -q -m "ci: test log [skip ci]"
+          git push -q origin "ci-publish:${GITHUB_REF_NAME}"
 
   android-ffi:
     name: cargo-ndk build ruvio-ffi (arm64-v8a)
