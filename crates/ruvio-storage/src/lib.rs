@@ -9,6 +9,9 @@
 //! - [`KeyValueStore`] — the contract every storage implements.
 //! - [`MemoryStore`] — tests/desktop fallback.
 //! - [`JsonFileStore`] — one JSON file per store (desktop + Android filesDir).
+//!   **Default backend** (decision D7); SQLite stays opt-in until the
+//!   migration gates in [`migration`] pass in production.
+//! - [`SqliteStore`] — rusqlite (`bundled`, D1) behind the same trait.
 //! - Platform secure storage (session tokens, provider credentials, server
 //!   passwords) is [`SecureStore`]: desktop uses the OS keyring (`keyring`
 //!   crate), Android/iOS keep the existing Keystore/Keychain implementations
@@ -21,6 +24,19 @@ use std::sync::RwLock;
 
 use async_trait::async_trait;
 
+pub mod migration;
+pub mod secure_store;
+pub mod sqlite_store;
+
+pub use migration::{
+    assert_sync_allowed, import_legacy_dir, import_ruvio_kv_file, is_secret_key,
+    read_migration_state, write_migration_state, MigrationError, MigrationReport,
+    MigrationState, StoreMapping, StoreTarget, DROPPABLE_STORES, MIGRATION_STATE_KEY,
+    RUVIO_KV_STORE, STORE_MAPPINGS, UNMAPPED_STORES,
+};
+pub use secure_store::{FileSecureStore, InMemorySecureStore};
+pub use sqlite_store::SqliteStore;
+
 pub type StoreResult<T> = Result<T, StoreError>;
 
 #[derive(Debug, thiserror::Error)]
@@ -31,6 +47,10 @@ pub enum StoreError {
     Serde(#[from] serde_json::Error),
     #[error("secure store unavailable: {0}")]
     Secure(String),
+    #[error("sqlite error: {0}")]
+    Sqlite(String),
+    #[error("sync blocked: migration incomplete or failed ({0})")]
+    MigrationBlocked(String),
 }
 
 /// Synchronous in-memory store. Cheap and thread-safe; used for tests and as
@@ -82,6 +102,25 @@ pub trait KeyValueStore: Send + Sync {
     /// Object-safe erased JSON write.
     async fn put_json_value(&self, key: &str, value: &serde_json::Value) -> StoreResult<()> {
         self.put(key, &value.to_string()).await
+    }
+
+    /// Keys starting with `prefix` (filter over `keys()`; sorted as
+    /// `keys()` is). Enough for prefix-scoped reads (cleaner, importer).
+    async fn keys_with_prefix(&self, prefix: &str) -> StoreResult<Vec<String>> {
+        Ok(self
+            .keys()
+            .await?
+            .into_iter()
+            .filter(|k| k.starts_with(prefix))
+            .collect())
+    }
+
+    /// Write many pairs (looped default; backends may override later).
+    async fn put_many(&self, pairs: &[(String, String)]) -> StoreResult<()> {
+        for (key, value) in pairs {
+            self.put(key, value).await?;
+        }
+        Ok(())
     }
 
     async fn delete(&self, key: &str) -> StoreResult<()> {

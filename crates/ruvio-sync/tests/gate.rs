@@ -1,0 +1,87 @@
+//! G1 gate at the sync boundary: incomplete/failed migration state
+//! refuses every push with the typed [`SyncError::MigrationBlocked`]
+//! before any network call. The Supabase client here points at the
+//! default backend config but is never reached — the gate returns
+//! first — so these tests are fully offline.
+
+use std::sync::Arc;
+
+use ruvio_config::RuntimeConfigs;
+use ruvio_net::HttpCore;
+use ruvio_storage::{
+    write_migration_state, KeyValueStore, MemoryStore, MigrationState,
+};
+use ruvio_supabase::SupabaseClient;
+use ruvio_sync::{SupabaseSyncClient, SyncError};
+
+fn client_with_gate(store: Arc<MemoryStore>) -> SupabaseSyncClient {
+    let configs = RuntimeConfigs::from_env();
+    let http = HttpCore::new(configs.official_configuration(), "ruvio-gate-test".to_string())
+        .expect("http core");
+    let supabase = SupabaseClient::new(http);
+    SupabaseSyncClient::new(supabase).with_migration_store(store)
+}
+
+#[tokio::test]
+async fn incomplete_migration_blocks_pushes_with_typed_error() {
+    let store = Arc::new(MemoryStore::new());
+    write_migration_state(
+        store.as_ref(),
+        &MigrationState::Incomplete {
+            pending: vec!["nuvio_watched".to_string()],
+        },
+    )
+    .await
+    .unwrap();
+    let client = client_with_gate(store);
+
+    let err = client.push_library_items(1, &[]).await.unwrap_err();
+    let typed = err
+        .downcast_ref::<SyncError>()
+        .expect("blocked push must be a typed SyncError::MigrationBlocked");
+    assert!(
+        matches!(typed, SyncError::MigrationBlocked(msg) if msg.contains("nuvio_watched")),
+        "{typed:?}"
+    );
+
+    // Deletes are pushes too.
+    let err = client.delete_watched(1, &["k".to_string()]).await.unwrap_err();
+    assert!(matches!(
+        err.downcast_ref::<SyncError>(),
+        Some(SyncError::MigrationBlocked(_))
+    ));
+
+    let err = client
+        .push_provider_credentials(1, &[])
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        err.downcast_ref::<SyncError>(),
+        Some(SyncError::MigrationBlocked(_))
+    ));
+}
+
+#[tokio::test]
+async fn failed_migration_blocks_pushes() {
+    let store = Arc::new(MemoryStore::new());
+    write_migration_state(
+        store.as_ref(),
+        &MigrationState::Failed {
+            error: "corrupt legacy store 'nuvio_watched': expected value".to_string(),
+        },
+    )
+    .await
+    .unwrap();
+    let client = client_with_gate(store);
+
+    let err = client.push_watched(1, &[]).await.unwrap_err();
+    assert!(matches!(
+        err.downcast_ref::<SyncError>(),
+        Some(SyncError::MigrationBlocked(msg)) if msg.contains("nuvio_watched")
+    ));
+    let err = client.push_progress(1, &[]).await.unwrap_err();
+    assert!(matches!(
+        err.downcast_ref::<SyncError>(),
+        Some(SyncError::MigrationBlocked(_))
+    ));
+}

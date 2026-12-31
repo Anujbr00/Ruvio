@@ -29,6 +29,8 @@ use ruvio_profiles::ProfileRepository;
 use ruvio_storage::{
     JsonFileStore, KeyValueStore, LocalAccountDataCleaner, SecureStore, StoreResult,
 };
+
+pub use ruvio_storage::{FileSecureStore, InMemorySecureStore};
 use ruvio_supabase::SupabaseClient;
 use ruvio_usenet::NewznabIndexerStates;
 
@@ -53,68 +55,6 @@ pub struct AppConfig {
 
 fn default_platform() -> String {
     "desktop".to_string()
-}
-
-/// File-backed secure store fallback (owner-only file where supported).
-pub struct FileSecureStore {
-    path: PathBuf,
-    entries: RwLock<std::collections::BTreeMap<String, String>>,
-}
-
-impl FileSecureStore {
-    pub async fn open(path: PathBuf) -> StoreResult<Self> {
-        let mut entries = std::collections::BTreeMap::new();
-        if let Ok(text) = tokio::fs::read_to_string(&path).await {
-            if let Ok(parsed) = serde_json::from_str::<std::collections::BTreeMap<String, String>>(&text) {
-                entries = parsed;
-            }
-        }
-        Ok(Self { path, entries: RwLock::new(entries) })
-    }
-
-    async fn persist(&self) -> StoreResult<()> {
-        let snapshot = self.entries.read().await.clone();
-        let text = serde_json::to_string(&snapshot)?;
-        if let Some(parent) = self.path.parent() {
-            tokio::fs::create_dir_all(parent).await?;
-        }
-        let tmp = self.path.with_extension("tmp");
-        tokio::fs::write(&tmp, &text).await?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = tokio::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600)).await;
-        }
-        tokio::fs::rename(&tmp, &self.path).await?;
-        Ok(())
-    }
-}
-
-#[async_trait]
-impl SecureStore for FileSecureStore {
-    async fn get(&self, key: &str) -> StoreResult<Option<String>> {
-        Ok(self.entries.read().await.get(key).cloned())
-    }
-
-    async fn put(&self, key: &str, value: &str) -> StoreResult<()> {
-        self.entries.write().await.insert(key.to_string(), value.to_string());
-        self.persist().await
-    }
-
-    async fn remove(&self, key: &str) -> StoreResult<()> {
-        self.entries.write().await.remove(key);
-        self.persist().await
-    }
-
-    async fn clear_all(&self, keys: &[&str]) -> StoreResult<()> {
-        {
-            let mut entries = self.entries.write().await;
-            for key in keys {
-                entries.remove(*key);
-            }
-        }
-        self.persist().await
-    }
 }
 
 /// The wired backend. Cheap to share behind an `Arc`.
@@ -225,37 +165,6 @@ impl RuvioApp {
             bail!("kv store unreachable");
         }
         Ok(self.info_json())
-    }
-}
-
-/// In-memory secure store for headless/test opens.
-#[derive(Default)]
-pub struct InMemorySecureStore {
-    entries: RwLock<std::collections::BTreeMap<String, String>>,
-}
-
-#[async_trait]
-impl SecureStore for InMemorySecureStore {
-    async fn get(&self, key: &str) -> StoreResult<Option<String>> {
-        Ok(self.entries.read().await.get(key).cloned())
-    }
-
-    async fn put(&self, key: &str, value: &str) -> StoreResult<()> {
-        self.entries.write().await.insert(key.to_string(), value.to_string());
-        Ok(())
-    }
-
-    async fn remove(&self, key: &str) -> StoreResult<()> {
-        self.entries.write().await.remove(key);
-        Ok(())
-    }
-
-    async fn clear_all(&self, keys: &[&str]) -> StoreResult<()> {
-        let mut entries = self.entries.write().await;
-        for key in keys {
-            entries.remove(*key);
-        }
-        Ok(())
     }
 }
 

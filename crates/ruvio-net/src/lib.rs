@@ -383,7 +383,8 @@ mod tests {
 // Phase 2 HTTP client trait (docs/phase2-design.md §1.1).
 pub mod http_client;
 pub use http_client::{
-    HttpClient, HttpError, RequestOptions, ReqwestHttpClient, DEFAULT_MAX_BYTES, DEFAULT_TIMEOUT,
+    HttpClient, HttpError, RequestOptions, ReqwestHttpClient, DEFAULT_MAX_BYTES,
+    DEFAULT_TIMEOUT, TEXT_MAX_BYTES,
 };
 
 #[cfg(feature = "test-support")]

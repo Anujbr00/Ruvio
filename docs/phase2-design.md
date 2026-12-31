@@ -400,7 +400,7 @@ behind the `storage_backend` flag until the gates below pass.
 |---|---|---|---|
 | Raw-body cap default | `features/addons/AddonPlatform.kt:23` (def), `:46` (default param of `httpRequestRaw`) | 1 MiB | `RequestOptions` default `max_bytes` for raw calls |
 | Cap enforcement (Android raw path) | `androidMain/.../AddonPlatform.android.kt:328` (`readAtMostBytes`) | — | `read_bounded` semantics kept |
-| Text path used by subtitle loader | `AddonPlatform.android.kt:204-235` (`executeTextRequest`: no max parameter; reads via `readResponseBody`) | uncapped | loader passes `usize::MAX` (matches today) |
+| Text path used by subtitle loader | Android: `executeTextRequest` (`AddonPlatform.android.kt:204`) reads via `readResponseBody` (:201-202) capped at `API_RESPONSE_MAX_BYTES` = 16 MiB (`core/network/ApiHttpClient.kt:10`), truncation appending `\n...[truncated]`; iOS `httpGetText` uncapped `bodyAsText()` (`AddonPlatform.ios.kt:99-113`) | 16 MiB (`TEXT_MAX_BYTES` in ruvio-net; over-cap → loader-empty, same net effect as Kotlin truncation→parse failure). Subtitle *file* cache streams uncapped to disk (`SubtitleFileCache.android.kt:88-97`) → `download_to_file` uncapped; in-memory `download()` uses the same proposed 16 MiB cap |
 | Transport timeouts (Android) | `AddonPlatform.android.kt:117-119` | 60s connect/read/write | `RequestOptions` default timeout 60s |
 | Transport timeouts (iOS) | `iosMain/.../AddonPlatform.ios.kt:86-88` | 60s request/connect | same |
 | Loader caller timeout | `features/player/AddonSubtitleLoader.kt:118` | 10s (`withTimeoutOrNull(10_000L)`) | loader passes 10s |

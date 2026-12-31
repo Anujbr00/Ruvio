@@ -9,8 +9,11 @@
 //!   (AddonPlatform.android.kt:117-119; iOS Ktor HttpTimeout 60s at
 //!   AddonPlatform.ios.kt:86-88).
 //! - The addon text path (`httpGetText` → `executeTextRequest`,
-//!   AddonPlatform.android.kt:204-235) applies **no cap**; callers that
-//!   mirror it (subtitle loader) pass `usize::MAX` explicitly.
+//!   AddonPlatform.android.kt:204) reads via `readResponseBody`
+//!   (:201-202) capped at `API_RESPONSE_MAX_BYTES` = 16 MiB
+//!   (core/network/ApiHttpClient.kt:10), appending "\n...[truncated]"
+//!   past the cap. (iOS `httpGetText` is uncapped `bodyAsText()`,
+//!   AddonPlatform.ios.kt:99-113; Rust follows the Android ceiling.)
 //! - Caller timeouts stay at call sites (subtitle loader:
 //!   `withTimeoutOrNull(10_000L)`, AddonSubtitleLoader.kt:118).
 
@@ -25,6 +28,13 @@ use crate::{read_bounded, NetError};
 pub const DEFAULT_MAX_BYTES: usize = 1024 * 1024;
 /// Kotlin transport timeout (AddonPlatform.android.kt:117-119).
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(60);
+/// Kotlin text-path ceiling: `API_RESPONSE_MAX_BYTES = 16 * 1024 * 1024`
+/// (core/network/ApiHttpClient.kt:10), applied by `readResponseBody`
+/// (features/addons/AddonPlatform.android.kt:201-202). Past the cap
+/// Kotlin truncates + appends "\n...[truncated]"; Rust surfaces
+/// `HttpError::TooLarge` instead, which the subtitle loader maps to
+/// the same empty result the truncated JSON parse would produce.
+pub const TEXT_MAX_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(Debug, Clone)]
 pub struct RequestOptions {

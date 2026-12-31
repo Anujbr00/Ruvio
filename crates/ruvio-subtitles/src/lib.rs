@@ -15,7 +15,9 @@ use ruvio_models::*;
 use std::sync::Arc;
 use std::time::Duration;
 
-use ruvio_net::{HttpClient, HttpError, RequestOptions, ReqwestHttpClient};
+use ruvio_net::{
+    HttpClient, HttpError, RequestOptions, ReqwestHttpClient, TEXT_MAX_BYTES,
+};
 
 pub mod format;
 
@@ -177,9 +179,15 @@ pub async fn load_addon_subtitles(
     http: &dyn HttpClient,
 ) -> Vec<AddonSubtitle> {
     // Kotlin: withTimeoutOrNull(10_000L) per request
-    // (AddonSubtitleLoader.kt:118); the text path it rides on applies no
-    // body cap (AddonPlatform.android.kt:204-235), hence usize::MAX.
-    let opts = RequestOptions::new(Duration::from_secs(10)).with_max_bytes(usize::MAX);
+    // (AddonSubtitleLoader.kt:118) over `fetchAddonResponseText`
+    // (features/addons/AddonHttpClient.kt:3) → `httpGetText` text path,
+    // capped on Android at API_RESPONSE_MAX_BYTES = 16 MiB
+    // (core/network/ApiHttpClient.kt:10 via AddonPlatform.android.kt
+    // :201-202). Over-cap bodies fail this request (Kotlin truncates +
+    // appends "\n...[truncated]", which then fails JSON parse — same
+    // empty-result outcome). iOS text is uncapped (AddonPlatform.ios.kt
+    // :99-113 `bodyAsText()`); we follow the Android ceiling.
+    let opts = RequestOptions::new(Duration::from_secs(10)).with_max_bytes(TEXT_MAX_BYTES);
     let pending = requests.iter().map(|request| {
         let request = request.clone();
         let opts = opts.clone();
@@ -788,9 +796,20 @@ impl Default for SubtitleDownloader {
 
 /// Download options mirroring Kotlin: no downloader-specific timeout
 /// exists there, so the 60s transport default applies
-/// (AddonPlatform.android.kt:117-119); subtitle files ride the uncapped
-/// text path, hence `usize::MAX`.
+/// (AddonPlatform.android.kt:117-119).
+///
+/// In-memory `download()` cap: no Kotlin in-memory counterpart exists —
+/// Kotlin streams subtitle files to disk uncapped (SubtitleFileCache
+/// .android.kt:88-97 `body.byteStream().copyTo(output)`), so this cap
+/// is **proposed**, reusing the text-path ceiling (16 MiB,
+/// ApiHttpClient.kt:10) to bound memory. `download_to_file` keeps the
+/// Kotlin behavior: uncapped streaming (timeout still applies).
 fn download_options() -> RequestOptions {
+    RequestOptions::new(Duration::from_secs(60)).with_max_bytes(TEXT_MAX_BYTES)
+}
+
+fn download_file_options() -> RequestOptions {
+    // Uncapped, matching SubtitleFileCache.android.kt:91-96 streaming.
     RequestOptions::new(Duration::from_secs(60)).with_max_bytes(usize::MAX)
 }
 
@@ -819,7 +838,7 @@ impl SubtitleDownloader {
 
     pub async fn download_to_file(&self, url: &str, path: &std::path::Path) -> Result<std::path::PathBuf> {
         self.http
-            .download_to_file(url, path, &download_options())
+            .download_to_file(url, path, &download_file_options())
             .await
             .map_err(map_download_error)?;
         Ok(path.to_path_buf())

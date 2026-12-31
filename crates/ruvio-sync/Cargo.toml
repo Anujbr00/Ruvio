@@ -11,3 +11,9 @@ serde_json.workspace = true
 anyhow.workspace = true
 ruvio-models = { path = "../ruvio-models" }
 ruvio-supabase = { path = "../ruvio-supabase" }
+ruvio-storage = { path = "../ruvio-storage" }
+thiserror.workspace = true
+
+[dev-dependencies]
+ruvio-net = { path = "../ruvio-net" }
+ruvio-config = { path = "../ruvio-config" }

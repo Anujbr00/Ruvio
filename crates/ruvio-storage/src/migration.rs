@@ -1,0 +1,466 @@
+//! Legacy-store migration + the sync gate (Phase 2 §3.3, gates G1–G3).
+//!
+//! Migration state is persisted **in the destination store itself**
+//! under [`MIGRATION_STATE_KEY`] (plus a `meta.migration_state` mirror
+//! on SQLite), so the block below survives an app restart by
+//! construction: a fresh store instance opened on the same file/DB
+//! reads the same state. [`assert_sync_allowed`] is the gate every
+//! sync-push entry point must pass (G1).
+//!
+//! Completeness (G3): a migration may be marked `complete` only when
+//! every discovered legacy store that holds user data is mapped. The
+//! 17 unmapped Kotlin stores from the inventory
+//! (`docs/phase2-design.md`) are listed in [`UNMAPPED_STORES`]; an
+//! unmapped store file in the legacy dir keeps the state `incomplete`
+//! and is named in the state and the report. No store is declared
+//! droppable in Phase 2 — caches (`nuvio_binge_group_cache`,
+//! `nuvio_stream_link_cache`, `nuvio_avatar_cache`) remain blocking
+//! until mapped or explicitly declared droppable with justification.
+//!
+//! Secrets (G2): keys classified as token/credential/password/PIN
+//! material — and every key of the secure-mapped stores — go to the
+//! [`SecureStore`] only, never to the kv store.
+//!
+//! Source format (Phase 2 core): one JSON document per legacy store,
+//! `<prefs_name>.json` containing a flat `{key: value}` object (string
+//! values verbatim; non-string JSON values stored as their JSON text),
+//! plus the Rust `JsonFileStore` shape `ruvio-kv.json` (already-prefixed
+//! flat map, identity keys). Android SharedPreferences XML extraction
+//! happens at shell time, feeding this same importer. Legacy files are
+//! only ever read — never written.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use crate::{KeyValueStore, SecureStore, StoreError, StoreResult};
+
+/// Reserved kv key holding the JSON-encoded [`MigrationState`].
+pub const MIGRATION_STATE_KEY: &str = "__migration_state__";
+
+/// Store name for the Rust JsonFileStore-shaped source file.
+pub const RUVIO_KV_STORE: &str = "ruvio-kv";
+
+/// Persisted migration state. `NotStarted` is never written — it is
+/// what an absent state key reads as (fresh install / never attempted).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum MigrationState {
+    Complete,
+    Incomplete { pending: Vec<String> },
+    Failed { error: String },
+    NotStarted,
+}
+
+pub async fn read_migration_state(store: &dyn KeyValueStore) -> StoreResult<MigrationState> {
+    match store.get(MIGRATION_STATE_KEY).await? {
+        None => Ok(MigrationState::NotStarted),
+        Some(raw) => match serde_json::from_str::<MigrationState>(&raw) {
+            Ok(state) => Ok(state),
+            // Fail closed: unreadable state blocks sync like a failure.
+            Err(e) => Ok(MigrationState::Failed {
+                error: format!("unreadable migration state: {e}"),
+            }),
+        },
+    }
+}
+
+pub async fn write_migration_state(
+    store: &dyn KeyValueStore,
+    state: &MigrationState,
+) -> StoreResult<()> {
+    let raw = serde_json::to_string(state)
+        .map_err(|e| StoreError::Serde(e))?;
+    store.put(MIGRATION_STATE_KEY, &raw).await
+}
+
+/// G1 gate: Ok only when no migration is required (`NotStarted`) or a
+/// migration has completed. Incomplete/Failed (including state left
+/// behind by an interrupted import, possibly from a previous app run)
+/// refuse with [`StoreError::MigrationBlocked`].
+pub async fn assert_sync_allowed(store: &dyn KeyValueStore) -> StoreResult<()> {
+    match read_migration_state(store).await? {
+        MigrationState::Complete | MigrationState::NotStarted => Ok(()),
+        MigrationState::Incomplete { pending } => Err(StoreError::MigrationBlocked(
+            format!("migration incomplete (pending: {})", pending.join(", ")),
+        )),
+        MigrationState::Failed { error } => {
+            Err(StoreError::MigrationBlocked(format!("migration failed: {error}")))
+        }
+    }
+}
+
+/// Where a legacy store's keys land.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StoreTarget {
+    /// kv store, keys prefixed with the given Rust prefix.
+    Kv(&'static str),
+    /// SecureStore, keys verbatim, never kv (G2).
+    Secure,
+}
+
+/// One mapped Kotlin store (from the 51-store inventory in
+/// `docs/phase2-design.md`). File-based stores only; the mapped
+/// no-file stores (`DownloadSubtitleStorage`, `SimklAuthStorage`,
+/// `SimklSyncStorage`, `TraktSyncStorage`) hold no importable file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StoreMapping {
+    pub kotlin_store: &'static str,
+    pub prefs_file: &'static str,
+    pub target: StoreTarget,
+}
+
+pub const STORE_MAPPINGS: &[StoreMapping] = &[
+    StoreMapping { kotlin_store: "AddonStorage", prefs_file: "nuvio_addons", target: StoreTarget::Kv("addons_") },
+    StoreMapping { kotlin_store: "AuthStorage", prefs_file: "nuvio_auth", target: StoreTarget::Secure },
+    StoreMapping { kotlin_store: "CalendarStorage", prefs_file: "nuvio_calendar", target: StoreTarget::Kv("calendar_") },
+    StoreMapping { kotlin_store: "CollectionMobileSettingsStorage", prefs_file: "nuvio_collection_mobile_settings", target: StoreTarget::Kv("collections_") },
+    StoreMapping { kotlin_store: "CollectionStorage", prefs_file: "nuvio_collections", target: StoreTarget::Kv("collections_") },
+    StoreMapping { kotlin_store: "DebridSettingsStorage", prefs_file: "nuvio_debrid_settings", target: StoreTarget::Kv("settings_") },
+    StoreMapping { kotlin_store: "DownloadsStorage", prefs_file: "nuvio_downloads", target: StoreTarget::Kv("downloads_") },
+    StoreMapping { kotlin_store: "HomeCatalogSettingsStorage", prefs_file: "nuvio_home_catalog_settings", target: StoreTarget::Kv("settings_") },
+    StoreMapping { kotlin_store: "LibraryDisplaySettingsStorage", prefs_file: "nuvio_library_display_settings", target: StoreTarget::Kv("library_") },
+    StoreMapping { kotlin_store: "LibraryStorage", prefs_file: "nuvio_library", target: StoreTarget::Kv("library_") },
+    StoreMapping { kotlin_store: "MdbListSettingsStorage", prefs_file: "nuvio_mdblist_settings", target: StoreTarget::Kv("settings_") },
+    StoreMapping { kotlin_store: "MetaScreenSettingsStorage", prefs_file: "nuvio_meta_screen_settings", target: StoreTarget::Kv("settings_") },
+    StoreMapping { kotlin_store: "P2pSettingsStorage", prefs_file: "torrent_settings", target: StoreTarget::Kv("settings_") },
+    StoreMapping { kotlin_store: "PlatformMdbListSyncStorage", prefs_file: "nuvio_mdblist_sync", target: StoreTarget::Kv("mdblist_") },
+    StoreMapping { kotlin_store: "PlayerSettingsStorage", prefs_file: "nuvio_player_settings", target: StoreTarget::Kv("settings_") },
+    StoreMapping { kotlin_store: "PlayerTrackPreferenceStorage", prefs_file: "nuvio_player_track_preferences", target: StoreTarget::Kv("settings_") },
+    StoreMapping { kotlin_store: "ProfilePinCacheStorage", prefs_file: "nuvio_profile_pin_cache", target: StoreTarget::Secure },
+    StoreMapping { kotlin_store: "ProfileStorage", prefs_file: "nuvio_profile_cache", target: StoreTarget::Kv("profiles_") },
+    StoreMapping { kotlin_store: "SentrySettingsStorage", prefs_file: "nuvio_sentry_settings", target: StoreTarget::Kv("settings_") },
+    StoreMapping { kotlin_store: "ServerConfigurationStorage", prefs_file: "server_configuration", target: StoreTarget::Kv("servers_") },
+    StoreMapping { kotlin_store: "ServerStorage", prefs_file: "nuvio_servers", target: StoreTarget::Kv("servers_") },
+    StoreMapping { kotlin_store: "StreamBadgeSettingsStorage", prefs_file: "nuvio_stream_badge_settings", target: StoreTarget::Kv("settings_") },
+    StoreMapping { kotlin_store: "ThemeSettingsStorage", prefs_file: "nuvio_theme_settings", target: StoreTarget::Kv("settings_") },
+    StoreMapping { kotlin_store: "TmdbSettingsStorage", prefs_file: "nuvio_tmdb_settings", target: StoreTarget::Kv("settings_") },
+    StoreMapping { kotlin_store: "TraktAuthStorage", prefs_file: "nuvio_trakt_auth", target: StoreTarget::Kv("trakt_") },
+    StoreMapping { kotlin_store: "TraktCommentsStorage", prefs_file: "nuvio_trakt_comments", target: StoreTarget::Kv("trakt_") },
+    StoreMapping { kotlin_store: "TraktLibraryStorage", prefs_file: "nuvio_trakt_library", target: StoreTarget::Kv("library_") },
+    StoreMapping { kotlin_store: "TraktSettingsStorage", prefs_file: "nuvio_trakt_settings", target: StoreTarget::Kv("settings_") },
+    StoreMapping { kotlin_store: "WatchProgressStorage", prefs_file: "nuvio_watch_progress", target: StoreTarget::Kv("watch_progress_") },
+    StoreMapping { kotlin_store: "WatchedStorage", prefs_file: "nuvio_watched", target: StoreTarget::Kv("watched_") },
+];
+
+/// Kotlin stores with no Rust mapping yet (inventory). Their presence
+/// in a legacy dir blocks migration completeness (G3). The 17th,
+/// `SubtitleFontStorage`, keeps no prefs file and so cannot appear in
+/// discovery; it still blocks any future "all stores mapped" claim.
+pub const UNMAPPED_STORES: &[&str] = &[
+    "nuvio_avatar_cache",
+    "nuvio_binge_group_cache",
+    "nuvio_card_depth_style",
+    "nuvio_cw_enrichment",
+    "nuvio_continue_watching_preferences",
+    "nuvio_custom_poster_url",
+    "nuvio_discover_selection",
+    "nuvio_episode_release_notifications",
+    "episode_shuffle",
+    "nuvio_member_access",
+    "nuvio_poster_card_style",
+    "nuvio_resume_prompt",
+    "nuvio_search_history",
+    "nuvio_season_view_mode",
+    "nuvio_stream_link_cache",
+    "nuvio_sync_client_identity",
+    "SubtitleFontStorage",
+];
+
+/// Stores explicitly declared droppable (prefs file, justification).
+/// Empty in Phase 2: declaring a store droppable requires recorded
+/// per-store justification that it holds no user data (G3); cache
+/// candidates stay unmapped-blocking until that evidence exists.
+pub const DROPPABLE_STORES: &[(&str, &str)] = &[];
+
+/// Classify a key as secret material (G2): segment match (split on
+/// non-alphanumerics and camelCase humps) against
+/// token/password/passwd/pin/secret/credential/apikey/auth, or an
+/// `api_key`/`api-key` substring. Segment matching avoids false
+/// positives like `author` or `shipping`.
+pub fn is_secret_key(key: &str) -> bool {
+    let lower = key.to_lowercase();
+    if lower.contains("api_key") || lower.contains("api-key") {
+        return true;
+    }
+    let mut segments: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    let mut prev_lower = false;
+    for ch in key.chars() {
+        if !ch.is_alphanumeric() {
+            if !cur.is_empty() {
+                segments.push(cur.to_lowercase());
+                cur.clear();
+            }
+            prev_lower = false;
+            continue;
+        }
+        if ch.is_uppercase() && prev_lower && !cur.is_empty() {
+            segments.push(cur.to_lowercase());
+            cur.clear();
+        }
+        prev_lower = ch.is_lowercase();
+        cur.push(ch);
+    }
+    if !cur.is_empty() {
+        segments.push(cur.to_lowercase());
+    }
+    segments.iter().any(|s| {
+        matches!(
+            s.as_str(),
+            "token"
+                | "tokens"
+                | "password"
+                | "passwd"
+                | "pin"
+                | "secret"
+                | "secrets"
+                | "credential"
+                | "credentials"
+                | "apikey"
+                | "auth"
+        )
+    })
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MigrationReport {
+    /// True only when the persisted state was written `complete`.
+    pub complete: bool,
+    /// Keys written per store (kv + secure), by store name.
+    pub store_counts: BTreeMap<String, usize>,
+    /// Secret-classified keys routed to the SecureStore.
+    pub secret_keys: usize,
+    /// Keys already present (idempotent re-run skips).
+    pub skipped_existing: usize,
+    /// Discovered stores with no mapping (block completeness, G3).
+    pub unmapped_stores: Vec<String>,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum MigrationError {
+    #[error("io error reading legacy stores: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("corrupt legacy store '{store}': {reason}")]
+    CorruptStore { store: String, reason: String },
+    #[error("store error during migration: {0}")]
+    Store(#[from] StoreError),
+}
+
+fn value_to_text(value: &serde_json::Value) -> String {
+    match value {
+        serde_json::Value::String(s) => s.clone(),
+        other => other.to_string(),
+    }
+}
+
+/// Import one parsed store document. Returns
+/// (imported, skipped_existing, secret_keys).
+async fn import_store_doc(
+    doc: &BTreeMap<String, serde_json::Value>,
+    prefix: &str,
+    secure_all: bool,
+    target: &dyn KeyValueStore,
+    secure: &dyn SecureStore,
+) -> Result<(usize, usize, usize), MigrationError> {
+    let (mut imported, mut skipped, mut secrets) = (0usize, 0usize, 0usize);
+    for (key, value) in doc {
+        let text = value_to_text(value);
+        if secure_all || is_secret_key(key) {
+            secrets += 1;
+            if secure.get(key).await?.is_some() {
+                skipped += 1;
+            } else {
+                secure.put(key, &text).await?;
+                imported += 1;
+            }
+        } else {
+            let rust_key = format!("{prefix}{key}");
+            if target.get(&rust_key).await?.is_some() {
+                skipped += 1;
+            } else {
+                target.put(&rust_key, &text).await?;
+                imported += 1;
+            }
+        }
+    }
+    Ok((imported, skipped, secrets))
+}
+
+async fn fail(
+    target: &dyn KeyValueStore,
+    err: MigrationError,
+) -> MigrationError {
+    let _ = write_migration_state(
+        target,
+        &MigrationState::Failed { error: err.to_string() },
+    )
+    .await;
+    err
+}
+
+/// Migrate every `<store>.json` document in `legacy_dir` (plus an
+/// optional `ruvio-kv.json`) into `target`/`secure`. Idempotent:
+/// existing keys are skipped, so re-running after an interruption
+/// resumes where the previous run stopped. Legacy files are read-only.
+///
+/// State transitions persisted in `target`:
+/// `incomplete(<mapped stores>)` before the first write, updated as
+/// stores complete, then `complete` — or `incomplete(<unmapped>)` if
+/// unmapped stores were discovered (G3), or `failed(<error>)` on any
+/// corrupt store / store error (G1: sync stays blocked until a clean
+/// re-run completes).
+pub async fn import_legacy_dir(
+    legacy_dir: &Path,
+    target: &dyn KeyValueStore,
+    secure: &dyn SecureStore,
+) -> Result<MigrationReport, MigrationError> {
+    // Discover store documents (read-only).
+    let mut files: Vec<(String, PathBuf)> = Vec::new();
+    for entry in std::fs::read_dir(legacy_dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        if path.extension().map(|e| e == "json").unwrap_or(false) {
+            if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
+                files.push((stem.to_string(), path));
+            }
+        }
+    }
+    files.sort_by(|a, b| a.0.cmp(&b.0));
+
+    // Classify: mapped (with destination) vs unmapped (blocks, G3).
+    struct Planned {
+        name: String,
+        path: PathBuf,
+        prefix: String,
+        secure_all: bool,
+    }
+    let mut planned: Vec<Planned> = Vec::new();
+    let mut unmapped: Vec<String> = Vec::new();
+    let droppable: Vec<&str> = DROPPABLE_STORES.iter().map(|(name, _)| *name).collect();
+    for (name, path) in files {
+        if name == RUVIO_KV_STORE {
+            planned.push(Planned { name, path, prefix: String::new(), secure_all: false });
+        } else if let Some(mapping) = STORE_MAPPINGS.iter().find(|m| m.prefs_file == name) {
+            let (prefix, secure_all) = match mapping.target {
+                StoreTarget::Kv(p) => (p.to_string(), false),
+                StoreTarget::Secure => (String::new(), true),
+            };
+            planned.push(Planned { name, path, prefix, secure_all });
+        } else if droppable.contains(&name.as_str()) {
+            // Explicitly declared droppable: skipped, does not block.
+        } else {
+            unmapped.push(name);
+        }
+    }
+
+    let mut report = MigrationReport {
+        complete: false,
+        store_counts: BTreeMap::new(),
+        secret_keys: 0,
+        skipped_existing: 0,
+        unmapped_stores: unmapped.clone(),
+    };
+
+    // Persist `incomplete` BEFORE importing anything: a crash here
+    // leaves the gate blocked (G1), never half-open.
+    let pending_names: Vec<String> = planned.iter().map(|p| p.name.clone()).collect();
+    write_migration_state(target, &MigrationState::Incomplete { pending: pending_names })
+        .await?;
+
+    let mut remaining: Vec<String> = planned.iter().map(|p| p.name.clone()).collect();
+    for store in &planned {
+        let raw = match tokio::fs::read_to_string(&store.path).await {
+            Ok(raw) => raw,
+            Err(e) => return Err(fail(target, MigrationError::Io(e)).await),
+        };
+        let doc: BTreeMap<String, serde_json::Value> =
+            match serde_json::from_str(&raw) {
+                Ok(doc) => doc,
+                Err(e) => {
+                    return Err(fail(
+                        target,
+                        MigrationError::CorruptStore {
+                            store: store.name.clone(),
+                            reason: e.to_string(),
+                        },
+                    )
+                    .await)
+                }
+            };
+        match import_store_doc(&doc, &store.prefix, store.secure_all, target, secure).await {
+            Ok((imported, skipped, secrets)) => {
+                report.store_counts.insert(store.name.clone(), imported);
+                report.skipped_existing += skipped;
+                report.secret_keys += secrets;
+            }
+            Err(e) => return Err(fail(target, e).await),
+        }
+        remaining.retain(|n| n != &store.name);
+        write_migration_state(
+            target,
+            &MigrationState::Incomplete { pending: remaining.clone() },
+        )
+        .await?;
+    }
+
+    if unmapped.is_empty() {
+        write_migration_state(target, &MigrationState::Complete).await?;
+        report.complete = true;
+    } else {
+        write_migration_state(
+            target,
+            &MigrationState::Incomplete { pending: unmapped },
+        )
+        .await?;
+    }
+    Ok(report)
+}
+
+/// Migrate a single Rust `JsonFileStore`-shaped file (`ruvio-kv.json`:
+/// flat map of already-prefixed keys) into `target`. This is the
+/// JSON-store→SQLite entry (design amendments, D7): the same code path
+/// as [`import_legacy_dir`], one store, identity prefix. Secret-
+/// classified keys still route to `secure` (G2).
+pub async fn import_ruvio_kv_file(
+    source: &Path,
+    target: &dyn KeyValueStore,
+    secure: &dyn SecureStore,
+) -> Result<MigrationReport, MigrationError> {
+    write_migration_state(
+        target,
+        &MigrationState::Incomplete { pending: vec![RUVIO_KV_STORE.to_string()] },
+    )
+    .await?;
+    let raw = match tokio::fs::read_to_string(source).await {
+        Ok(raw) => raw,
+        Err(e) => return Err(fail(target, MigrationError::Io(e)).await),
+    };
+    let doc: BTreeMap<String, serde_json::Value> = match serde_json::from_str(&raw) {
+        Ok(doc) => doc,
+        Err(e) => {
+            return Err(fail(
+                target,
+                MigrationError::CorruptStore {
+                    store: RUVIO_KV_STORE.to_string(),
+                    reason: e.to_string(),
+                },
+            )
+            .await)
+        }
+    };
+    let (imported, skipped, secrets) =
+        match import_store_doc(&doc, "", false, target, secure).await {
+            Ok(v) => v,
+            Err(e) => return Err(fail(target, e).await),
+        };
+    write_migration_state(target, &MigrationState::Complete).await?;
+    Ok(MigrationReport {
+        complete: true,
+        store_counts: BTreeMap::from([(RUVIO_KV_STORE.to_string(), imported)]),
+        secret_keys: secrets,
+        skipped_existing: skipped,
+        unmapped_stores: Vec::new(),
+    })
+}

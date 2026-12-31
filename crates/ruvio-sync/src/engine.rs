@@ -8,9 +8,12 @@
 //! - progress: newer `last_updated_epoch_ms` wins (completed rows never
 //!   regress to a resumable row with an older timestamp)
 
+use std::sync::Arc;
+
 use anyhow::Result;
 
 use ruvio_models::*;
+use ruvio_storage::KeyValueStore;
 
 use super::{decode, SupabaseSyncClient};
 
@@ -32,6 +35,13 @@ pub struct SyncOrchestrator {
 impl SyncOrchestrator {
     pub fn new(client: SupabaseSyncClient) -> Self {
         Self { client }
+    }
+
+    /// Attach the G1 migration-gate store to the inner client (every
+    /// push the orchestrator issues is gated before any network call).
+    pub fn with_migration_store(mut self, store: Arc<dyn KeyValueStore>) -> Self {
+        self.client = self.client.clone().with_migration_store(store);
+        self
     }
 
     pub fn client(&self) -> &SupabaseSyncClient {
