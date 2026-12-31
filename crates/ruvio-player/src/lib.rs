@@ -79,18 +79,18 @@ impl SubtitleFormatBadge {
 }
 
 pub fn subtitle_format_badge_for_codec(codec: Option<&str>) -> Option<SubtitleFormatBadge> {
-    match codec?.trim().to_ascii_lowercase().as_str() {
+    let normalized = codec?.trim().to_ascii_lowercase();
+    match normalized.as_str() {
         "ass" | "ssa" => Some(SubtitleFormatBadge::Ass),
         "hdmv_pgs_subtitle" | "pgssub" | "dvd_subtitle" if codec.unwrap().contains("pgs") => Some(SubtitleFormatBadge::Pgs),
         "dvd_subtitle" => Some(SubtitleFormatBadge::VobSub),
         "dvb_subtitle" => Some(SubtitleFormatBadge::Dvb),
         _ => {
-            let c = codec.trim().to_ascii_lowercase();
-            if c.contains("pgs") {
+            if normalized.contains("pgs") {
                 Some(SubtitleFormatBadge::Pgs)
-            } else if c.contains("vobsub") {
+            } else if normalized.contains("vobsub") {
                 Some(SubtitleFormatBadge::VobSub)
-            } else if c.contains("dvb") {
+            } else if normalized.contains("dvb") {
                 Some(SubtitleFormatBadge::Dvb)
             } else {
                 None
@@ -438,7 +438,7 @@ pub trait PlayerEngineController: Send + Sync {
     async fn seek_by(&self, offset_ms: i64);
     async fn retry(&self);
     async fn set_playback_speed(&self, speed: f64);
-    async fn set_muted(&self, muted: bool) {}
+    async fn set_muted(&self, _muted: bool) {}
 
     async fn audio_tracks(&self) -> Vec<AudioTrack>;
     async fn subtitle_tracks(&self) -> Vec<SubtitleTrack>;
