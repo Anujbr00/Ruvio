@@ -25,16 +25,20 @@ use std::sync::RwLock;
 use async_trait::async_trait;
 
 pub mod migration;
+pub mod rehydrate;
 pub mod secure_store;
 pub mod sqlite_store;
 
 pub use migration::{
-    assert_sync_allowed, import_legacy_dir, import_ruvio_kv_file, is_secret_key,
-    legacy_data_present,
+    assert_sync_allowed, assert_sync_allowed_for_platform, import_legacy_dir,
+    import_ruvio_kv_file, is_secret_key, legacy_data_present,
     read_migration_state, write_migration_state, MigrationError, MigrationReport,
-    MigrationState, StoreMapping, StoreTarget, DROPPABLE_STORES, MIGRATION_STATE_KEY,
-    RUVIO_KV_STORE, STORE_MAPPINGS, UNMAPPED_STORES,
+    MigrationState, StoreMapping, StoreTarget, DROPPABLE_STORES, MIGRATION_MANIFEST_KEY,
+    MIGRATION_SALT_KEY, MIGRATION_STATE_KEY,
+    RUVIO_KV_STORE, SECRET_MARKER_PREFIX, SECRET_REF_KEY, STORE_MAPPINGS,
+    UNMAPPED_STORES,
 };
+pub use rehydrate::{stitch_value_text, RehydratingStore};
 pub use secure_store::{FileSecureStore, InMemorySecureStore};
 pub use sqlite_store::SqliteStore;
 

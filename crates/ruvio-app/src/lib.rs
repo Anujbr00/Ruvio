@@ -142,6 +142,12 @@ impl RuvioApp {
             ),
         };
 
+        // Normal-API reads go through RehydratingStore so secret value
+        // parts extracted at import time are stitched back losslessly
+        // (kv itself only ever holds markers). See ruvio-storage::rehydrate.
+        let store: Arc<dyn KeyValueStore> =
+            Arc::new(ruvio_storage::RehydratingStore::new(store, secure.clone()));
+
         // Account wipe hook: same prefixes as Kotlin's LocalAccountDataCleaner.
         let wipe_store = store.clone();
         let wipe_secure = secure.clone();

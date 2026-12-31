@@ -109,6 +109,7 @@ async fn happy_path_completes_and_routes_secrets_to_secure_store() {
     assert_eq!(
         kv_keys,
         [
+            "__migration_manifest__",
             MIGRATION_STATE_KEY,
             "author_name",
             "library_item1",
@@ -425,32 +426,40 @@ async fn nested_and_url_secrets_never_reach_kv() {
     let report = import_legacy_dir(&dir, &target, &secure).await.unwrap();
     assert!(report.complete, "{report:?}");
 
-    // kv copy of the nested doc: structure kept, secret fields/params gone.
+    // kv copy of the nested doc: secrets replaced by markers (lossless —
+    // RehydratingStore stitches originals back on read; see rehydrate tests).
     let prefs_text = target.get("library_prefs").await.unwrap().expect("prefs in kv");
     let prefs: serde_json::Value = serde_json::from_str(&prefs_text).expect("prefs is JSON");
     assert_eq!(
         prefs,
         serde_json::json!({
             "theme": "dark",
-            "server": {"url": "https://h/x?mode=full"},
-            "nested_list": [{}, {"label": "ok"}]
+            "api_key": "__ruvio_secret__:prefs#api_key",
+            "server": {
+                "url": "https://h/x?token=__ruvio_secret__:prefs#server.url:token&mode=full",
+                "password": "__ruvio_secret__:prefs#server.password"
+            },
+            "nested_list": [
+                {"token": "__ruvio_secret__:prefs#nested_list.0.token"},
+                {"label": "ok"}
+            ]
         })
     );
     for leaked in ["NESTEDKEY", "UTOK", "pw123", "LT"] {
         assert!(!prefs_text.contains(leaked), "kv leaked {leaked}: {prefs_text}");
     }
 
-    // URL value: userinfo + secret param stripped, rest intact.
+    // URL value: userinfo + secret param replaced by markers, rest intact.
     assert_eq!(
         target.get("servers_endpoint").await.unwrap().as_deref(),
-        Some("https://host:8443/path?mode=1#frag")
+        Some("https://__ruvio_secret__:endpoint#userinfo@host:8443/path?api_key=__ruvio_secret__:endpoint#api_key&mode=1#frag")
     );
     assert_eq!(
         target.get("servers_plain").await.unwrap().as_deref(),
         Some("https://h/no-secrets?x=1")
     );
     for key in target.keys().await.unwrap() {
-        if key == MIGRATION_STATE_KEY {
+        if key == MIGRATION_STATE_KEY || key == "__migration_manifest__" {
             continue;
         }
         let v = target.get(&key).await.unwrap().unwrap();
@@ -521,4 +530,225 @@ async fn rerun_after_source_change_picks_up_new_values() {
     );
     assert_eq!(report.store_counts.get("nuvio_library"), Some(&1));
     assert_eq!(report.skipped_existing, 1);
+}
+
+// ---------- Reconciliation / dirty preservation / detection ----------
+
+#[tokio::test]
+async fn source_key_deletion_and_rename_reconcile_without_touching_ruvio_data() {
+    let tmp = TempDir::new();
+    let dir = legacy_dir(&tmp);
+    write_store(
+        &dir,
+        "nuvio_library.json",
+        r#"{"item1": "a", "item2": "b", "item3": "c", "prefs": "{\"theme\": \"dark\", \"token\": \"T1\"}"}"#,
+    );
+    let target = SqliteStore::open(tmp.file("dest.sqlite3")).await.unwrap();
+    let secure = InMemorySecureStore::default();
+    let report = import_legacy_dir(&dir, &target, &secure).await.unwrap();
+    assert!(report.complete);
+    assert_eq!(
+        secure.get("prefs#token").await.unwrap().as_deref(),
+        Some("T1")
+    );
+
+    // Data created by Ruvio itself (never manifested), incl. a
+    // prefix-colliding key:
+    target.put("library_ruvio_new", "mine").await.unwrap();
+    target.put("settings_ruvio_theme", "x").await.unwrap();
+
+    // Source: item2 deleted, item3 renamed to item4, prefs deleted.
+    write_store(
+        &dir,
+        "nuvio_library.json",
+        r#"{"item1": "a", "item4": "c", "other": "new"}"#,
+    );
+    let report2 = import_legacy_dir(&dir, &target, &secure).await.unwrap();
+    assert!(report2.complete, "{report2:?}");
+
+    assert_eq!(target.get("library_item1").await.unwrap().as_deref(), Some("a"));
+    assert_eq!(target.get("library_item2").await.unwrap(), None, "stale key must be deleted");
+    assert_eq!(target.get("library_item3").await.unwrap(), None, "renamed-away key must be deleted");
+    assert_eq!(target.get("library_item4").await.unwrap().as_deref(), Some("c"));
+    assert_eq!(target.get("library_other").await.unwrap().as_deref(), Some("new"));
+    assert_eq!(target.get("library_prefs").await.unwrap(), None);
+    assert_eq!(secure.get("prefs#token").await.unwrap(), None, "stale secret must be deleted");
+    assert_eq!(
+        target.get("library_ruvio_new").await.unwrap().as_deref(),
+        Some("mine"),
+        "Ruvio-created data must survive reconciliation"
+    );
+    assert_eq!(
+        target.get("settings_ruvio_theme").await.unwrap().as_deref(),
+        Some("x")
+    );
+}
+
+#[tokio::test]
+async fn rerun_after_completion_preserves_ruvio_edits() {
+    let tmp = TempDir::new();
+    let dir = legacy_dir(&tmp);
+    write_store(
+        &dir,
+        "nuvio_library.json",
+        r#"{"item1": "orig", "item2": "keep2", "prefs": "{\"api_key\": \"ORIG\", \"t\": \"1\"}"}"#,
+    );
+    let target = SqliteStore::open(tmp.file("dest.sqlite3")).await.unwrap();
+    let secure = InMemorySecureStore::default();
+    assert!(import_legacy_dir(&dir, &target, &secure).await.unwrap().complete);
+
+    // Ruvio edits after completion: a kv value and a derived secret.
+    target.put("library_item1", "ruvio-edit").await.unwrap();
+    secure.put("prefs#api_key", "rotated").await.unwrap();
+
+    // Source changes underneath: item1 edited upstream, item2 deleted,
+    // secret rotated upstream, prefs.t changed.
+    write_store(
+        &dir,
+        "nuvio_library.json",
+        r#"{"item1": "src-v2", "prefs": "{\"api_key\": \"src-rotated\", \"t\": \"2\"}"}"#,
+    );
+    let report = import_legacy_dir(&dir, &target, &secure).await.unwrap();
+    assert!(report.complete, "{report:?}");
+
+    assert_eq!(
+        target.get("library_item1").await.unwrap().as_deref(),
+        Some("ruvio-edit"),
+        "rerun must not overwrite a newer Ruvio edit"
+    );
+    assert_eq!(
+        target.get("library_item2").await.unwrap(),
+        None,
+        "untouched owned key deleted upstream is still reconciled"
+    );
+    assert_eq!(
+        secure.get("prefs#api_key").await.unwrap().as_deref(),
+        Some("rotated"),
+        "rerun must not overwrite a Ruvio-rotated secret"
+    );
+    // Untouched kv doc IS reconciled (t=2), secret marker preserved.
+    let prefs: serde_json::Value =
+        serde_json::from_str(&target.get("library_prefs").await.unwrap().unwrap()).unwrap();
+    assert_eq!(prefs["t"], serde_json::json!("2"));
+    assert_eq!(prefs["api_key"], serde_json::json!("__ruvio_secret__:prefs#api_key"));
+}
+
+/// Store wrapper that fails the Nth put (mid-write crash simulation).
+struct FailAfterPuts {
+    inner: SqliteStore,
+    puts: std::sync::atomic::AtomicUsize,
+    fail_at: std::sync::atomic::AtomicUsize,
+}
+
+#[async_trait::async_trait]
+impl KeyValueStore for FailAfterPuts {
+    async fn get(&self, key: &str) -> ruvio_storage::StoreResult<Option<String>> {
+        self.inner.get(key).await
+    }
+    async fn put(&self, key: &str, value: &str) -> ruvio_storage::StoreResult<()> {
+        let n = self.puts.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+        if n >= self.fail_at.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(StoreError::Io(std::io::Error::new(
+                std::io::ErrorKind::Other,
+                "injected put failure",
+            )));
+        }
+        self.inner.put(key, value).await
+    }
+    async fn remove(&self, key: &str) -> ruvio_storage::StoreResult<()> {
+        self.inner.remove(key).await
+    }
+    async fn clear(&self) -> ruvio_storage::StoreResult<()> {
+        self.inner.clear().await
+    }
+    async fn keys(&self) -> ruvio_storage::StoreResult<Vec<String>> {
+        self.inner.keys().await
+    }
+}
+
+#[tokio::test]
+async fn partial_crash_mid_write_then_source_delete_rerun_clean() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let tmp = TempDir::new();
+    let dir = legacy_dir(&tmp);
+    write_store(&dir, "nuvio_library.json", r#"{"a": "1", "b": "2", "c": "3"}"#);
+
+    let inner = SqliteStore::open(tmp.file("dest.sqlite3")).await.unwrap();
+    // Put order: 1=state, 2=manifest(plan-first), 3=write a, 4=write b -> fail.
+    let wrap = FailAfterPuts {
+        inner,
+        puts: AtomicUsize::new(0),
+        fail_at: AtomicUsize::new(4),
+    };
+    let secure = InMemorySecureStore::default();
+    let err = import_legacy_dir(&dir, &wrap, &secure).await.unwrap_err();
+    assert!(matches!(err, MigrationError::Store(StoreError::Io(_))), "{err:?}");
+    assert_eq!(wrap.get("library_a").await.unwrap().as_deref(), Some("1"));
+    assert_eq!(wrap.get("library_b").await.unwrap(), None);
+    assert!(matches!(
+        assert_sync_allowed(&wrap, false).await,
+        Err(StoreError::MigrationBlocked(_))
+    ));
+
+    // Disarm; Ruvio writes its own key; source deletes b (never landed).
+    wrap.fail_at.store(usize::MAX, Ordering::SeqCst);
+    wrap.put("library_ruvio", "mine").await.unwrap();
+    write_store(&dir, "nuvio_library.json", r#"{"a": "1", "c": "3"}"#);
+
+    let report = import_legacy_dir(&dir, &wrap, &secure).await.unwrap();
+    assert!(report.complete, "{report:?}");
+    assert_eq!(wrap.get("library_a").await.unwrap().as_deref(), Some("1"));
+    assert_eq!(wrap.get("library_b").await.unwrap(), None, "no stale b may remain");
+    assert_eq!(wrap.get("library_c").await.unwrap().as_deref(), Some("3"));
+    assert_eq!(
+        wrap.get("library_ruvio").await.unwrap().as_deref(),
+        Some("mine"),
+        "Ruvio-created data must survive the reconciling rerun"
+    );
+    assert_sync_allowed(&wrap, false).await.unwrap();
+}
+
+#[tokio::test]
+async fn fresh_install_ruvio_files_are_not_legacy_and_platform_gate() {
+    use ruvio_storage::assert_sync_allowed_for_platform;
+
+    let tmp = TempDir::new();
+    let dir = legacy_dir(&tmp);
+    // Fresh install: only Ruvio's own live files.
+    write_store(&dir, "ruvio-kv.json", "{}");
+    write_store(&dir, "ruvio-secure.json", "{}");
+    write_store(&dir, "dest.sqlite3", "");
+    assert!(
+        !legacy_data_present(&dir),
+        "Ruvio's own JSON files must not be mistaken for legacy data"
+    );
+    // A Kotlin prefs file (SharedPreferences XML) counts as legacy.
+    write_store(&dir, "nuvio_library.xml", "<map/>");
+    assert!(legacy_data_present(&dir));
+
+    let fresh_sqlite = tmp.file("fresh.sqlite3");
+    let complete_dir = {
+        let d = tmp.file("ruvio-only");
+        std::fs::create_dir_all(&d).unwrap();
+        write_store(&d, "ruvio-kv.json", "{}");
+        d
+    };
+    {
+        let store = SqliteStore::open(fresh_sqlite.clone()).await.unwrap();
+        // No marker + Ruvio-only dir => allowed (fresh install).
+        assert_sync_allowed_for_platform(&store, Some(&complete_dir))
+            .await
+            .unwrap();
+        // No marker + real legacy dir => blocked.
+        assert!(matches!(
+            assert_sync_allowed_for_platform(&store, Some(&dir)).await,
+            Err(StoreError::MigrationBlocked(_))
+        ));
+        // Completed marker => allowed regardless of legacy presence.
+        write_migration_state(&store, &MigrationState::Complete)
+            .await
+            .unwrap();
+        assert_sync_allowed_for_platform(&store, Some(&dir)).await.unwrap();
+    }
 }

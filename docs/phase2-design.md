@@ -414,6 +414,24 @@ behind the `storage_backend` flag until the gates below pass.
   string leaves URL-redacted, before the kv write. Gate: with no
   migration marker, sync also blocks when legacy data exists but was
   never imported (`legacy_data_present` over the source dir).
+- **Lossless extraction + reconciliation (hardening round 2):** kv
+  copies carry markers (`__ruvio_secret__:<derived>` /
+  `{"__ruvio_secret_ref__": "<derived>"}`) instead of dropped fields;
+  `RehydratingStore` stitches originals back on read through the
+  normal `KeyValueStore` API (JSON-value-identical; URL/string leaves
+  byte-exact — addon URLs used/synced are exactly the originals) and
+  extracts on `put`, keeping secrets out of kv for runtime writes too.
+  A persisted manifest (per-store keys → salted hashes, salt in
+  SecureStore) drives rerun reconciliation: source-deleted/renamed
+  keys are removed only while still migration-owned (hash match);
+  Ruvio-edited ("dirty") and Ruvio-created entries are never
+  overwritten or deleted by a rerun. Manifest is written plan-first so
+  mid-write crashes still reconcile. Legacy detection ignores Ruvio's
+  own files (`ruvio-kv.json`, `ruvio-secure.json`) so fresh installs
+  are not mistaken for legacy; iOS UserDefaults cannot be detected
+  from core (no files to scan) — iOS sync is blocked until migration
+  state is `complete` (`assert_sync_allowed_for_platform` + forced
+  legacy flag in the `ruvio-sync` gate), pending an FFI bridge.
 
 ### Kotlin constants check (cap + timeouts, cited)
 

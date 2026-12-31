@@ -21,13 +21,38 @@
 //! material — and every key of the secure-mapped stores — go to the
 //! [`SecureStore`] only, never to the kv store. Classification is also
 //! applied **inside values**: JSON documents are walked recursively
-//! (secret-classified object fields extracted to the SecureStore under
-//! `<key>#<path>` derived keys, dropped from the kv copy), and string
-//! leaves are scanned for URL-embedded secrets (userinfo and
-//! secret-named query parameters stripped from the kv copy, extracted
-//! values routed the same way). Secrets are written before the kv
-//! entry they were extracted from, so an interruption can never leave
-//! a secret solely in kv.
+//! and string leaves scanned for URL-embedded secrets. Extracted
+//! secrets are replaced in the kv copy by markers
+//! ([`SECRET_MARKER_PREFIX`] / [`SECRET_REF_KEY`]) and stored in the
+//! SecureStore under `<key>#<path>` derived keys — extraction is
+//! **lossless**: [`RehydratingStore`](crate::RehydratingStore) reads
+//! through the normal `KeyValueStore` API and stitches the original
+//! values back, so addon/server URLs used or synced are byte-exact
+//! while secret values never appear in kv. Secrets are written before
+//! the kv entry they were extracted from, so an interruption can never
+//! leave a secret solely in kv.
+//!
+//! Reconciliation: the importer keeps a manifest in the destination
+//! (`__migration_manifest__`: per-store destination keys → salted
+//! value hashes; the salt lives in the SecureStore, so a leaked kv
+//! file alone cannot brute-force PIN-classified secrets). Reruns
+//! delete destination keys whose source keys vanished (rename =
+//! delete + add), but a key whose current value no longer matches its
+//! manifested hash was edited by Ruvio itself and is **never**
+//! overwritten or deleted by a rerun ("dirty" preservation). Keys
+//! Ruvio created itself (never manifested) are likewise untouched.
+//! The manifest is written plan-first (before deletes/writes), so a
+//! crash mid-store still reconciles correctly on the next rerun.
+//!
+//! Legacy detection (item: fresh installs): [`legacy_data_present`]
+//! scans a *legacy source* directory for `.json`/`.xml` store files,
+//! ignoring Ruvio's own live files (`ruvio-kv.json`,
+//! `ruvio-secure.json`) — a fresh install's data dir is not mistaken
+//! for legacy data. **iOS:** UserDefaults is not filesystem-visible,
+//! so core cannot detect unimported iOS legacy data today (needs the
+//! FFI bridge to enumerate defaults). Until that bridge exists, iOS
+//! sync is blocked unless the migration state is `complete`
+//! (`assert_sync_allowed_for_platform` + the sync gate's cfg force).
 //!
 //! Execution model: import writes directly into the destination store
 //! (resumable, skip-if-identical) instead of the §3.3 temp-DB-then-rename
@@ -35,8 +60,9 @@
 //! the live JSON backend (D7) — where rename semantics do not exist;
 //! the G1 gate already guarantees partial state never syncs; and
 //! resumability avoids re-reading the whole legacy corpus after an
-//! interruption. Changed source values overwrite on rerun
-//! (overwrite-if-different); identical values are skipped.
+//! interruption. Changed source values overwrite on rerun when the
+//! destination entry is still migration-owned (hash matches the
+//! manifest); Ruvio-edited entries are preserved (see above).
 //!
 //! Source format (Phase 2 core): one JSON document per legacy store,
 //! `<prefs_name>.json` containing a flat `{key: value}` object (string
@@ -46,7 +72,7 @@
 //! happens at shell time, feeding this same importer. Legacy files are
 //! only ever read — never written.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -55,6 +81,22 @@ use crate::{KeyValueStore, SecureStore, StoreError, StoreResult};
 
 /// Reserved kv key holding the JSON-encoded [`MigrationState`].
 pub const MIGRATION_STATE_KEY: &str = "__migration_state__";
+
+/// Reserved kv key holding the migration manifest (per-store
+/// destination keys → salted value hashes; see module docs).
+pub const MIGRATION_MANIFEST_KEY: &str = "__migration_manifest__";
+
+/// SecureStore key holding the manifest hash salt.
+pub const MIGRATION_SALT_KEY: &str = "__migration_salt__";
+
+/// Prefix of inline secret markers stored in kv in place of secret
+/// values: `__ruvio_secret__:<derived-key>`.
+pub const SECRET_MARKER_PREFIX: &str = "__ruvio_secret__:";
+
+/// JSON object key marking whole-subtree secret references:
+/// `{"__ruvio_secret_ref__": "<derived-key>"}` (secure value holds the
+/// JSON text of the original subtree).
+pub const SECRET_REF_KEY: &str = "__ruvio_secret_ref__";
 
 /// Store name for the Rust JsonFileStore-shaped source file.
 pub const RUVIO_KV_STORE: &str = "ruvio-kv";
@@ -122,20 +164,57 @@ pub async fn assert_sync_allowed(
     }
 }
 
-/// Does `dir` look like an unimported legacy source (any `.json` store
-/// document or `.xml` SharedPreferences file)? Read-only; false for a
+/// Filenames Ruvio itself owns in a data dir — never legacy data.
+const RUVIO_OWNED_FILES: &[&str] = &["ruvio-kv.json", "ruvio-secure.json"];
+
+/// Does `dir` look like an unimported legacy source? True when the
+/// directory contains any `.json` store document or `.xml`
+/// SharedPreferences file other than Ruvio's own live files
+/// (`ruvio-kv.json`, `ruvio-secure.json`) — so a fresh install's data
+/// dir full of Ruvio JSON files is **not** mistaken for legacy data.
+/// Pass the legacy *source* dir (Kotlin prefs dir / pre-migration
+/// export), not the live backend dir. Read-only; false for a
 /// missing/empty dir.
 pub fn legacy_data_present(dir: &Path) -> bool {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return false;
     };
     entries.flatten().any(|e| {
-        e.path().is_file()
-            && matches!(
-                e.path().extension().and_then(|x| x.to_str()),
-                Some("json") | Some("xml")
-            )
+        let path = e.path();
+        if !path.is_file() {
+            return false;
+        }
+        if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
+            if RUVIO_OWNED_FILES.contains(&name) {
+                return false;
+            }
+        }
+        matches!(
+            path.extension().and_then(|x| x.to_str()),
+            Some("json") | Some("xml")
+        )
     })
+}
+
+/// [`assert_sync_allowed`] with platform-default legacy detection.
+/// Android/desktop: presence is computed from `legacy_dir` via
+/// [`legacy_data_present`]. **iOS: detection is not implementable in
+/// core** — UserDefaults (where iOS actuals persist) has no filesystem
+/// representation the core can scan; enumerating it needs the FFI
+/// bridge. Until that exists, iOS is treated as "legacy present", so
+/// sync stays blocked on iOS unless a migration has explicitly
+/// completed (state `complete`). Blocked-for-now is deliberate.
+pub async fn assert_sync_allowed_for_platform(
+    store: &dyn KeyValueStore,
+    legacy_dir: Option<&Path>,
+) -> StoreResult<()> {
+    #[cfg(target_os = "ios")]
+    let present = true;
+    #[cfg(not(target_os = "ios"))]
+    let present = legacy_dir.map(legacy_data_present).unwrap_or(false);
+    #[cfg(target_os = "ios")]
+    let _ = legacy_dir;
+    assert_sync_allowed(store, present).await
 }
 
 /// Where a legacy store's keys land.
@@ -277,7 +356,8 @@ pub struct MigrationReport {
     pub complete: bool,
     /// Keys written per store (kv + secure), by store name.
     pub store_counts: BTreeMap<String, usize>,
-    /// Secret-classified keys routed to the SecureStore.
+    /// Secret ops routed to the SecureStore (whole-key secrets +
+    /// extracted nested/URL secrets).
     pub secret_keys: usize,
     /// Keys already present (idempotent re-run skips).
     pub skipped_existing: usize,
@@ -343,17 +423,21 @@ fn redact_url(url: &str, path: &str) -> (String, Vec<(String, String)>) {
         .find(|c| c == '/' || c == '?')
         .unwrap_or(before_frag.len());
     let (authority, tail) = before_frag.split_at(auth_end);
+    let authority_owned: String;
     let authority = match authority.rfind('@') {
         Some(at) => {
-            found.push((url_suffix(path, "userinfo"), authority[..at].to_string()));
-            &authority[at + 1..]
+            let suffix = url_suffix(path, "userinfo");
+            found.push((suffix.clone(), authority[..at].to_string()));
+            authority_owned =
+                format!("{SECRET_MARKER_PREFIX}{suffix}@{}", &authority[at + 1..]);
+            &authority_owned
         }
         None => authority,
     };
     let mut cleaned_tail = tail.to_string();
     if let Some(q) = tail.find('?') {
         let (p, query) = tail.split_at(q + 1);
-        let mut kept: Vec<&str> = Vec::new();
+        let mut kept: Vec<String> = Vec::new();
         for pair in query.split('&') {
             if pair.is_empty() {
                 continue;
@@ -361,10 +445,16 @@ fn redact_url(url: &str, path: &str) -> (String, Vec<(String, String)>) {
             let name = pair.split('=').next().unwrap_or("");
             let lname = name.to_lowercase();
             if SECRET_URL_PARAMS.contains(&lname.as_str()) {
-                let val = pair.split_once('=').map(|(_, v)| v).unwrap_or("");
-                found.push((url_suffix(path, &lname), val.to_string()));
+                match pair.split_once('=') {
+                    Some((_, val)) => {
+                        let suffix = url_suffix(path, &lname);
+                        found.push((suffix.clone(), val.to_string()));
+                        kept.push(format!("{name}={SECRET_MARKER_PREFIX}{suffix}"));
+                    }
+                    None => kept.push(pair.to_string()),
+                }
             } else {
-                kept.push(pair);
+                kept.push(pair.to_string());
             }
         }
         cleaned_tail = if kept.is_empty() {
@@ -427,7 +517,20 @@ fn sanitize_json(
             for (k, v) in map {
                 let child = join_path(&path, k);
                 if is_secret_key(k) {
-                    found.push((child, value_to_text(v)));
+                    found.push((child.clone(), value_to_text(v)));
+                    if matches!(v, serde_json::Value::String(_)) {
+                        out.insert(
+                            k.clone(),
+                            serde_json::Value::String(format!(
+                                "{SECRET_MARKER_PREFIX}{child}"
+                            )),
+                        );
+                    } else {
+                        out.insert(
+                            k.clone(),
+                            serde_json::json!({ SECRET_REF_KEY: child }),
+                        );
+                    }
                 } else {
                     out.insert(k.clone(), sanitize_json(v, child, found));
                 }
@@ -453,7 +556,7 @@ fn sanitize_json(
 /// Split a stored text value into (kv-safe text, extracted secrets as
 /// (path-suffix, secret_text)). Values containing no secrets come back
 /// byte-identical (verbatim fidelity for the common case).
-fn sanitize_value_text(text: &str) -> (String, Vec<(String, String)>) {
+pub(crate) fn sanitize_value_text(text: &str) -> (String, Vec<(String, String)>) {
     if let Ok(v) = serde_json::from_str::<serde_json::Value>(text) {
         match &v {
             serde_json::Value::Object(_) | serde_json::Value::Array(_) => {
@@ -480,84 +583,311 @@ fn sanitize_value_text(text: &str) -> (String, Vec<(String, String)>) {
     }
 }
 
-enum PutOutcome {
-    Written,
-    Unchanged,
+// ---- Manifest: reconciliation + Ruvio-edit preservation ----
+
+fn fnv1a64(bytes: &[u8]) -> u64 {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for &b in bytes {
+        hash ^= b as u64;
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash
 }
 
-async fn kv_put_if_changed(
+fn hash_text(salt: &[u8], text: &str) -> String {
+    let mut buf = Vec::with_capacity(salt.len() + text.len());
+    buf.extend_from_slice(salt);
+    buf.extend_from_slice(text.as_bytes());
+    format!("{:016x}", fnv1a64(&buf))
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+struct StoreManifest {
+    kv: BTreeMap<String, String>,
+    secure: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+struct Manifest {
+    stores: BTreeMap<String, StoreManifest>,
+}
+
+async fn load_manifest(target: &dyn KeyValueStore) -> Result<Manifest, MigrationError> {
+    match target.get(MIGRATION_MANIFEST_KEY).await? {
+        Some(raw) => Ok(serde_json::from_str(&raw).unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "corrupt migration manifest; treating as empty");
+            Manifest::default()
+        })),
+        None => Ok(Manifest::default()),
+    }
+}
+
+async fn save_manifest(
     target: &dyn KeyValueStore,
-    key: &str,
-    text: &str,
-) -> Result<PutOutcome, MigrationError> {
-    match target.get(key).await? {
-        Some(cur) if cur == text => Ok(PutOutcome::Unchanged),
-        _ => {
-            target.put(key, text).await?;
-            Ok(PutOutcome::Written)
-        }
-    }
+    manifest: &Manifest,
+) -> Result<(), MigrationError> {
+    let raw = serde_json::to_string(manifest).map_err(StoreError::Serde)?;
+    Ok(target.put(MIGRATION_MANIFEST_KEY, &raw).await?)
 }
 
-async fn secure_put_if_changed(
-    secure: &dyn SecureStore,
-    key: &str,
-    text: &str,
-) -> Result<PutOutcome, MigrationError> {
-    match secure.get(key).await? {
-        Some(cur) if cur == text => Ok(PutOutcome::Unchanged),
-        _ => {
-            secure.put(key, text).await?;
-            Ok(PutOutcome::Written)
-        }
+/// Get-or-create the manifest salt in the SecureStore (never in kv:
+/// salted hashes stop a leaked kv file from brute-forcing short
+/// secrets such as PINs).
+async fn migration_salt(secure: &dyn SecureStore) -> Result<Vec<u8>, MigrationError> {
+    if let Some(existing) = secure.get(MIGRATION_SALT_KEY).await? {
+        return Ok(existing.into_bytes());
     }
+    static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos() as u64)
+        .unwrap_or(0);
+    let seed = format!(
+        "ruvio-migration-salt:{}:{}:{}",
+        nanos,
+        std::process::id(),
+        COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    );
+    let h1 = fnv1a64(seed.as_bytes());
+    let h2 = fnv1a64(format!("{seed}:{h1}").as_bytes());
+    let salt = format!("{h1:016x}{h2:016x}");
+    secure.put(MIGRATION_SALT_KEY, &salt).await?;
+    Ok(salt.into_bytes())
 }
 
-/// Import one parsed store document. Returns
-/// (destination_writes, unchanged_skips, secret_keys). Writes are
-/// overwrite-if-different (changed source values win on rerun);
-/// identical values are skipped. Extracted nested/URL secrets are
-/// written to the SecureStore before their kv entry.
-async fn import_store_doc(
+/// One planned destination write (kv xor SecureStore). Plans are built
+/// purely from the parsed source document, then applied with manifest
+/// reconciliation (see module docs).
+enum PlannedWrite {
+    Kv { key: String, text: String },
+    Secure { key: String, text: String },
+}
+
+fn build_plan(
     doc: &BTreeMap<String, serde_json::Value>,
     prefix: &str,
     secure_all: bool,
-    target: &dyn KeyValueStore,
-    secure: &dyn SecureStore,
-) -> Result<(usize, usize, usize), MigrationError> {
-    let (mut imported, mut skipped, mut secrets) = (0usize, 0usize, 0usize);
+) -> Vec<PlannedWrite> {
+    let mut ops = Vec::new();
     for (key, value) in doc {
         let text = value_to_text(value);
         if secure_all || is_secret_key(key) {
-            secrets += 1;
-            match secure_put_if_changed(secure, key, &text).await? {
-                PutOutcome::Written => imported += 1,
-                PutOutcome::Unchanged => skipped += 1,
-            }
+            ops.push(PlannedWrite::Secure { key: key.clone(), text });
         } else {
             let (kv_text, found) = sanitize_value_text(&text);
-            for (suffix, secret_text) in &found {
-                secrets += 1;
-                let derived = format!("{key}#{suffix}");
-                match secure_put_if_changed(secure, &derived, secret_text).await? {
-                    PutOutcome::Written => imported += 1,
-                    PutOutcome::Unchanged => skipped += 1,
-                }
+            for (suffix, secret_text) in found {
+                ops.push(PlannedWrite::Secure {
+                    key: format!("{key}#{suffix}"),
+                    text: secret_text,
+                });
             }
-            let rust_key = format!("{prefix}{key}");
-            match kv_put_if_changed(target, &rust_key, &kv_text).await? {
-                PutOutcome::Written => imported += 1,
-                PutOutcome::Unchanged => skipped += 1,
+            ops.push(PlannedWrite::Kv {
+                key: format!("{prefix}{key}"),
+                text: kv_text,
+            });
+        }
+    }
+    ops
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DestClass {
+    Absent,
+    /// Present and matches the manifested hash: migration-owned.
+    Owned,
+    /// Present but differs from the manifest: Ruvio edited it.
+    Dirty,
+    /// Present but never manifested: pre-existing / Ruvio-created.
+    Foreign,
+}
+
+fn classify(current: Option<&str>, manifested: Option<&String>, salt: &[u8]) -> DestClass {
+    match current {
+        None => DestClass::Absent,
+        Some(cur) => match manifested {
+            None => DestClass::Foreign,
+            Some(h) if hash_text(salt, cur) == *h => DestClass::Owned,
+            Some(_) => DestClass::Dirty,
+        },
+    }
+}
+
+/// Apply one store's plan with reconciliation:
+/// 1. persist merged manifest plan-first (crash-safe),
+/// 2. delete manifested keys vanished from the source (unless dirty),
+/// 3. write absent/owned-different entries; never overwrite dirty or
+///    foreign entries; secrets before their kv entry (plan order),
+/// 4. persist the final manifest entry.
+/// Returns (destination_writes, unchanged_or_preserved_skips, secret_ops).
+async fn apply_store_plan(
+    store_name: &str,
+    plan: Vec<PlannedWrite>,
+    target: &dyn KeyValueStore,
+    secure: &dyn SecureStore,
+    manifest: &mut Manifest,
+    salt: &[u8],
+) -> Result<(usize, usize, usize), MigrationError> {
+    let old = manifest.stores.get(store_name).cloned().unwrap_or_default();
+
+    let mut plan_kv: BTreeMap<String, String> = BTreeMap::new();
+    let mut plan_secure: BTreeMap<String, String> = BTreeMap::new();
+    for op in &plan {
+        match op {
+            PlannedWrite::Kv { key, text } => {
+                plan_kv.insert(key.clone(), hash_text(salt, text));
+            }
+            PlannedWrite::Secure { key, text } => {
+                plan_secure.insert(key.clone(), hash_text(salt, text));
             }
         }
     }
-    Ok((imported, skipped, secrets))
+
+    // Classify current destination entries for planned keys.
+    let mut dirty_kv: HashSet<String> = HashSet::new();
+    let mut foreign_kv: HashSet<String> = HashSet::new();
+    for k in plan_kv.keys() {
+        let cur = target.get(k).await?;
+        match classify(cur.as_deref(), old.kv.get(k), salt) {
+            DestClass::Dirty => {
+                dirty_kv.insert(k.clone());
+            }
+            DestClass::Foreign => {
+                foreign_kv.insert(k.clone());
+            }
+            _ => {}
+        }
+    }
+    let mut dirty_secure: HashSet<String> = HashSet::new();
+    let mut foreign_secure: HashSet<String> = HashSet::new();
+    for k in plan_secure.keys() {
+        let cur = secure.get(k).await?;
+        match classify(cur.as_deref(), old.secure.get(k), salt) {
+            DestClass::Dirty => {
+                dirty_secure.insert(k.clone());
+            }
+            DestClass::Foreign => {
+                foreign_secure.insert(k.clone());
+            }
+            _ => {}
+        }
+    }
+
+    // (1) Plan-first manifest persist: add new manifested hashes,
+    // keep old hashes for existing keys (dirty detection baseline).
+    let mut merged = old.clone();
+    for (k, h) in &plan_kv {
+        if !merged.kv.contains_key(k) && !foreign_kv.contains(k) {
+            merged.kv.insert(k.clone(), h.clone());
+        }
+    }
+    for (k, h) in &plan_secure {
+        if !merged.secure.contains_key(k) && !foreign_secure.contains(k) {
+            merged.secure.insert(k.clone(), h.clone());
+        }
+    }
+    manifest.stores.insert(store_name.to_string(), merged);
+    save_manifest(target, manifest).await?;
+
+    // (2) Deletions: manifested keys no longer in the source plan.
+    for k in old.kv.keys() {
+        if plan_kv.contains_key(k) {
+            continue;
+        }
+        let cur = target.get(k).await?;
+        if classify(cur.as_deref(), old.kv.get(k), salt) != DestClass::Dirty {
+            target.remove(k).await?;
+        }
+        // Dirty: Ruvio edited it — preserve (dropped from final manifest).
+    }
+    for k in old.secure.keys() {
+        if plan_secure.contains_key(k) {
+            continue;
+        }
+        let cur = secure.get(k).await?;
+        if classify(cur.as_deref(), old.secure.get(k), salt) != DestClass::Dirty {
+            secure.remove(k).await?;
+        }
+    }
+
+    // (3) Writes in plan order (secrets precede their kv entry).
+    let (mut written, mut skipped, mut secret_ops) = (0usize, 0usize, 0usize);
+    for op in &plan {
+        let (is_secure, key, text) = match op {
+            PlannedWrite::Kv { key, text } => (false, key, text),
+            PlannedWrite::Secure { key, text } => (true, key, text),
+        };
+        if is_secure {
+            secret_ops += 1;
+        }
+        let (cur, class) = if is_secure {
+            let cur = secure.get(key).await?;
+            let class = classify(cur.as_deref(), old.secure.get(key), salt);
+            (cur, class)
+        } else {
+            let cur = target.get(key).await?;
+            let class = classify(cur.as_deref(), old.kv.get(key), salt);
+            (cur, class)
+        };
+        match class {
+            DestClass::Absent => {
+                if is_secure {
+                    secure.put(key, text).await?;
+                } else {
+                    target.put(key, text).await?;
+                }
+                written += 1;
+            }
+            DestClass::Owned => {
+                if cur.as_deref() == Some(text.as_str()) {
+                    skipped += 1;
+                } else {
+                    if is_secure {
+                        secure.put(key, text).await?;
+                    } else {
+                        target.put(key, text).await?;
+                    }
+                    written += 1;
+                }
+            }
+            // Dirty (Ruvio-edited) or Foreign (never manifested):
+            // preserve exactly as-is.
+            DestClass::Dirty | DestClass::Foreign => skipped += 1,
+        }
+    }
+
+    // (4) Final manifest entry: written/owned keys get plan hashes,
+    // dirty keys keep their old hash (still detectable), foreign and
+    // preserved-dirty-deleted keys are not manifested.
+    let mut fin = StoreManifest::default();
+    for (k, h) in &plan_kv {
+        if foreign_kv.contains(k) {
+            continue;
+        }
+        let entry_hash = if dirty_kv.contains(k) {
+            old.kv.get(k).cloned().unwrap_or_else(|| h.clone())
+        } else {
+            h.clone()
+        };
+        fin.kv.insert(k.clone(), entry_hash);
+    }
+    for (k, h) in &plan_secure {
+        if foreign_secure.contains(k) {
+            continue;
+        }
+        let entry_hash = if dirty_secure.contains(k) {
+            old.secure.get(k).cloned().unwrap_or_else(|| h.clone())
+        } else {
+            h.clone()
+        };
+        fin.secure.insert(k.clone(), entry_hash);
+    }
+    manifest.stores.insert(store_name.to_string(), fin);
+    save_manifest(target, manifest).await?;
+
+    Ok((written, skipped, secret_ops))
 }
 
-async fn fail(
-    target: &dyn KeyValueStore,
-    err: MigrationError,
-) -> MigrationError {
+async fn fail(target: &dyn KeyValueStore, err: MigrationError) -> MigrationError {
     let _ = write_migration_state(
         target,
         &MigrationState::Failed { error: err.to_string() },
@@ -567,9 +897,10 @@ async fn fail(
 }
 
 /// Migrate every `<store>.json` document in `legacy_dir` (plus an
-/// optional `ruvio-kv.json`) into `target`/`secure`. Idempotent:
-/// existing keys are skipped, so re-running after an interruption
-/// resumes where the previous run stopped. Legacy files are read-only.
+/// optional `ruvio-kv.json`) into `target`/`secure`. Reconciliation
+/// semantics (module docs): resumable, deletes source-vanished keys
+/// that are still migration-owned, never overwrites/deletes
+/// Ruvio-edited or Ruvio-created entries. Legacy files are read-only.
 ///
 /// State transitions persisted in `target`:
 /// `incomplete(<mapped stores>)` before the first write, updated as
@@ -635,30 +966,33 @@ pub async fn import_legacy_dir(
     write_migration_state(target, &MigrationState::Incomplete { pending: pending_names })
         .await?;
 
+    let mut manifest = load_manifest(target).await?;
+    let salt = migration_salt(secure).await?;
+
     let mut remaining: Vec<String> = planned.iter().map(|p| p.name.clone()).collect();
     for store in &planned {
         let raw = match tokio::fs::read_to_string(&store.path).await {
             Ok(raw) => raw,
             Err(e) => return Err(fail(target, MigrationError::Io(e)).await),
         };
-        let doc: BTreeMap<String, serde_json::Value> =
-            match serde_json::from_str(&raw) {
-                Ok(doc) => doc,
-                Err(e) => {
-                    tracing::warn!(store = %store.name, error = %e, "corrupt legacy store");
-                    return Err(fail(
-                        target,
-                        MigrationError::CorruptStore {
-                            store: store.name.clone(),
-                            reason: e.to_string(),
-                        },
-                    )
-                    .await)
-                }
-            };
-        match import_store_doc(&doc, &store.prefix, store.secure_all, target, secure).await {
-            Ok((imported, skipped, secrets)) => {
-                report.store_counts.insert(store.name.clone(), imported);
+        let doc: BTreeMap<String, serde_json::Value> = match serde_json::from_str(&raw) {
+            Ok(doc) => doc,
+            Err(e) => {
+                tracing::warn!(store = %store.name, error = %e, "corrupt legacy store");
+                return Err(fail(
+                    target,
+                    MigrationError::CorruptStore {
+                        store: store.name.clone(),
+                        reason: e.to_string(),
+                    },
+                )
+                .await);
+            }
+        };
+        let plan = build_plan(&doc, &store.prefix, store.secure_all);
+        match apply_store_plan(&store.name, plan, target, secure, &mut manifest, &salt).await {
+            Ok((written, skipped, secrets)) => {
+                report.store_counts.insert(store.name.clone(), written);
                 report.skipped_existing += skipped;
                 report.secret_keys += secrets;
             }
@@ -695,7 +1029,8 @@ pub async fn import_legacy_dir(
 /// flat map of already-prefixed keys) into `target`. This is the
 /// JSON-store→SQLite entry (design amendments, D7): the same code path
 /// as [`import_legacy_dir`], one store, identity prefix. Secret-
-/// classified keys still route to `secure` (G2).
+/// classified keys still route to `secure` (G2), with the same
+/// manifest reconciliation as directory imports.
 pub async fn import_ruvio_kv_file(
     source: &Path,
     target: &dyn KeyValueStore,
@@ -713,6 +1048,7 @@ pub async fn import_ruvio_kv_file(
     let doc: BTreeMap<String, serde_json::Value> = match serde_json::from_str(&raw) {
         Ok(doc) => doc,
         Err(e) => {
+            tracing::warn!(store = %RUVIO_KV_STORE, error = %e, "corrupt legacy store");
             return Err(fail(
                 target,
                 MigrationError::CorruptStore {
@@ -720,11 +1056,14 @@ pub async fn import_ruvio_kv_file(
                     reason: e.to_string(),
                 },
             )
-            .await)
+            .await);
         }
     };
-    let (imported, skipped, secrets) =
-        match import_store_doc(&doc, "", false, target, secure).await {
+    let mut manifest = load_manifest(target).await?;
+    let salt = migration_salt(secure).await?;
+    let plan = build_plan(&doc, "", false);
+    let (written, skipped, secrets) =
+        match apply_store_plan(RUVIO_KV_STORE, plan, target, secure, &mut manifest, &salt).await {
             Ok(v) => v,
             Err(e) => return Err(fail(target, e).await),
         };
@@ -736,7 +1075,7 @@ pub async fn import_ruvio_kv_file(
     );
     Ok(MigrationReport {
         complete: true,
-        store_counts: BTreeMap::from([(RUVIO_KV_STORE.to_string(), imported)]),
+        store_counts: BTreeMap::from([(RUVIO_KV_STORE.to_string(), written)]),
         secret_keys: secrets,
         skipped_existing: skipped,
         unmapped_stores: Vec::new(),

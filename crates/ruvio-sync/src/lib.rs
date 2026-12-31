@@ -106,7 +106,15 @@ impl SupabaseSyncClient {
     /// previous app run still applies after a restart.
     async fn gate(&self) -> Result<()> {
         if let Some(store) = &self.migration_store {
-            ruvio_storage::assert_sync_allowed(store.as_ref(), self.legacy_data_present).await.map_err(|e| {
+            ruvio_storage::assert_sync_allowed(
+                store.as_ref(),
+                // iOS: UserDefaults legacy data cannot be detected from
+                // core (no files to scan; needs the FFI bridge), so iOS
+                // sync is blocked until a migration completes (__migration_state__ = complete).
+                self.legacy_data_present || cfg!(target_os = "ios"),
+            )
+            .await
+            .map_err(|e| {
                 anyhow::Error::new(SyncError::MigrationBlocked(e.to_string()))
             })?;
         }

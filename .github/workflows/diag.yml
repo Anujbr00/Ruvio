@@ -1,0 +1,66 @@
+name: diag-temp
+
+# TEMPORARY diagnostics capture (storage hardening round 2).
+# Remove this workflow + diag.txt once done.
+
+on:
+  push:
+    paths-ignore:
+      - "diag.txt"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: diag-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: diag-check-storage3
+
+      - name: Capture cargo output
+        run: |
+          {
+            echo "===== check storage sync config app net subtitles ====="
+            cargo check -p ruvio-storage -p ruvio-sync -p ruvio-config -p ruvio-app -p ruvio-net -p ruvio-subtitles --all-targets --keep-going 2>&1
+          } | sed -e 's/\x1b\[[0-9;]*m//g' | grep -E "^(error|warning: unused)" -A 8 > diag.txt || true
+          echo "===== test storage sync config app net =====" >> diag.txt
+          cargo test -p ruvio-storage -p ruvio-sync -p ruvio-config -p ruvio-app -p ruvio-net 2>&1 | sed -e 's/\x1b\[[0-9;]*m//g' | grep -E "^test result|^running|^error|FAILED|panicked" >> diag.txt || true
+          wc -l diag.txt
+          head -80 diag.txt
+
+      - name: Commit diag back
+        run: |
+          git config user.name "diag-bot"
+          git config user.email "diag-bot@users.noreply.github.com"
+          git add diag.txt
+          if git diff --cached --quiet; then
+            echo "no diag changes"
+            exit 0
+          fi
+          git commit -q -m "TEMP diag capture (remove)"
+          for i in 1 2 3; do
+            if git push -q origin "HEAD:refs/heads/${{ github.ref_name }}"; then
+              break
+            fi
+            git fetch -q origin "${{ github.ref_name }}"
+            git rebase -X theirs FETCH_HEAD || { git rebase --abort; exit 1; }
+          done
