@@ -104,6 +104,7 @@ fn subtitle_string_value(
         Some(v) => v,
     };
     let text = match value {
+        serde_json::Value::Null => return Ok(None),
         serde_json::Value::String(s) => s.clone(),
         serde_json::Value::Number(n) => n.to_string(),
         serde_json::Value::Bool(b) => b.to_string(),
