@@ -261,11 +261,17 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
         }
         // __host_crypto_digest(algo, bytes[]) -> hex. The JS polyfill normalizes
         // strings/ArrayBuffers/TypedArrays to a plain byte array before calling.
-        // All listed algorithms are real implementations; unknown names fall
-        // back to SHA-256 for compatibility.
+        // All listed algorithms are real implementations; unknown names are
+        // rejected with an error.
         {
             let f = Function::new(ctx.clone(), Async(move |algo: String, bytes: Vec<u8>| {
-                async move { crypto_digest_hex(&algo, &bytes) }
+                async move {
+                    crypto_digest_hex(&algo, &bytes).map_err(|message| rquickjs::Error::IntoJs {
+                        from: "crypto_digest_hex",
+                        to: "JS string",
+                        message: Some(message),
+                    })
+                }
             }))?;
             ctx.globals().set("__host_crypto_digest", f)?;
         }
@@ -420,9 +426,9 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
 
 /// Real host digest backing the `crypto.subtle.digest` polyfill below:
 /// hex-encoded MD5/SHA-1/SHA-2. Names are normalized like the polyfill
-/// passes them ("SHA-1" -> "sha1"); unknown names fall back to SHA-256
-/// for compatibility with existing scraper JS.
-fn crypto_digest_hex(algo: &str, bytes: &[u8]) -> String {
+/// passes them ("SHA-1" -> "sha1"); unknown names are an error
+/// (WebCrypto-style rejection), never a silent fallback.
+fn crypto_digest_hex(algo: &str, bytes: &[u8]) -> Result<String, String> {
     use sha2::Digest as _;
     fn hex(digest: &[u8]) -> String {
         digest.iter().map(|b| format!("{b:02x}")).collect()
@@ -433,12 +439,15 @@ fn crypto_digest_hex(algo: &str, bytes: &[u8]) -> String {
         .filter(|c| c.is_ascii_alphanumeric())
         .collect();
     match normalized.as_str() {
-        "md5" => format!("{:x}", md5::compute(bytes)),
-        "sha1" => hex(&sha1::Sha1::digest(bytes).to_vec()),
-        "sha224" => hex(&sha2::Sha224::digest(bytes).to_vec()),
-        "sha384" => hex(&sha2::Sha384::digest(bytes).to_vec()),
-        "sha512" => hex(&sha2::Sha512::digest(bytes).to_vec()),
-        _ => hex(&sha2::Sha256::digest(bytes).to_vec()),
+        "md5" => Ok(format!("{:x}", md5::compute(bytes))),
+        "sha1" => Ok(hex(&sha1::Sha1::digest(bytes).to_vec())),
+        "sha224" => Ok(hex(&sha2::Sha224::digest(bytes).to_vec())),
+        "sha256" => Ok(hex(&sha2::Sha256::digest(bytes).to_vec())),
+        "sha384" => Ok(hex(&sha2::Sha384::digest(bytes).to_vec())),
+        "sha512" => Ok(hex(&sha2::Sha512::digest(bytes).to_vec())),
+        _ => Err(format!(
+            "Unsupported digest algorithm: {algo} (supported: MD5, SHA-1, SHA-224, SHA-256, SHA-384, SHA-512)"
+        )),
     }
 }
 
@@ -593,6 +602,10 @@ if (typeof crypto === 'undefined' || !crypto.subtle) {
   };
   globalThis.crypto.subtle = globalThis.crypto.subtle || {};
   globalThis.crypto.subtle.digest = async function(algo, data) {
+    var normalizedAlgo = String(algo).toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (["md5", "sha1", "sha224", "sha256", "sha384", "sha512"].indexOf(normalizedAlgo) === -1) {
+      throw new TypeError("Unsupported digest algorithm: " + algo);
+    }
     var bytes = [];
     try {
       if (typeof data === 'string') bytes = Array.from(new TextEncoder().encode(data));
@@ -641,40 +654,84 @@ pub const SETTINGS_CALL_JS: &str = r#"
 "#;
 #[cfg(test)]
 mod digest_tests {
-    use super::crypto_digest_hex;
+    use super::{crypto_digest_hex, execute_scraper, ScraperCall};
+
+    fn digest(algo: &str, data: &[u8]) -> String {
+        crypto_digest_hex(algo, data).expect("supported algorithm")
+    }
 
     #[test]
     fn md5_known_vectors() {
-        assert_eq!(crypto_digest_hex("md5", b""), "d41d8cd98f00b204e9800998ecf8427e");
-        assert_eq!(crypto_digest_hex("md5", b"abc"), "900150983cd24fb0d6963f7d28e17f72");
-        assert_eq!(crypto_digest_hex("md5", b"The quick brown fox jumps over the lazy dog"), "9e107d9d372bb6826bd81d3542a419d6");
-        assert_eq!(crypto_digest_hex("md5", b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"), "8215ef0796a20bcaaae116d3876c664a");
-        assert_eq!(crypto_digest_hex("md5", b"abcdefghijklmnopqrstuvwxyz"), "c3fcd3d76192e4007dfb496cca67e13b");
+        assert_eq!(digest("md5", b""), "d41d8cd98f00b204e9800998ecf8427e");
+        assert_eq!(digest("md5", b"abc"), "900150983cd24fb0d6963f7d28e17f72");
+        assert_eq!(digest("md5", b"The quick brown fox jumps over the lazy dog"), "9e107d9d372bb6826bd81d3542a419d6");
+        assert_eq!(digest("md5", b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"), "8215ef0796a20bcaaae116d3876c664a");
+        assert_eq!(digest("md5", b"abcdefghijklmnopqrstuvwxyz"), "c3fcd3d76192e4007dfb496cca67e13b");
     }
 
     #[test]
     fn sha1_known_vectors() {
-        assert_eq!(crypto_digest_hex("sha1", b""), "da39a3ee5e6b4b0d3255bfef95601890afd80709");
-        assert_eq!(crypto_digest_hex("sha1", b"abc"), "a9993e364706816aba3e25717850c26c9cd0d89d");
-        assert_eq!(crypto_digest_hex("sha1", b"The quick brown fox jumps over the lazy dog"), "2fd4e1c67a2d28fced849ee1bb76e7391b93eb12");
-        assert_eq!(crypto_digest_hex("sha1", b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"), "84983e441c3bd26ebaae4aa1f95129e5e54670f1");
-        assert_eq!(crypto_digest_hex("sha1", b"abcdefghijklmnopqrstuvwxyz"), "32d10c7b8cf96570ca04ce37f2a19d84240d3a89");
+        assert_eq!(digest("sha1", b""), "da39a3ee5e6b4b0d3255bfef95601890afd80709");
+        assert_eq!(digest("sha1", b"abc"), "a9993e364706816aba3e25717850c26c9cd0d89d");
+        assert_eq!(digest("sha1", b"The quick brown fox jumps over the lazy dog"), "2fd4e1c67a2d28fced849ee1bb76e7391b93eb12");
+        assert_eq!(digest("sha1", b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"), "84983e441c3bd26ebaae4aa1f95129e5e54670f1");
+        assert_eq!(digest("sha1", b"abcdefghijklmnopqrstuvwxyz"), "32d10c7b8cf96570ca04ce37f2a19d84240d3a89");
     }
 
     #[test]
     fn sha2_known_vectors() {
-        assert_eq!(crypto_digest_hex("sha224", b"abc"), "23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7");
-        assert_eq!(crypto_digest_hex("sha256", b"abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
-        assert_eq!(crypto_digest_hex("sha384", b"abc"), "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7");
-        assert_eq!(crypto_digest_hex("sha512", b"abc"), "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f");
+        assert_eq!(digest("sha224", b"abc"), "23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7");
+        assert_eq!(digest("sha256", b"abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        assert_eq!(digest("sha384", b"abc"), "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7");
+        assert_eq!(digest("sha512", b"abc"), "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f");
     }
 
     #[test]
-    fn algo_name_normalization_and_fallback() {
-        assert_eq!(crypto_digest_hex("SHA-1", b"abc"), crypto_digest_hex("sha1", b"abc"));
-        assert_eq!(crypto_digest_hex("MD5", b"abc"), crypto_digest_hex("md5", b"abc"));
-        assert_eq!(crypto_digest_hex("SHA-256", b"abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
-        // Unknown names keep the historical SHA-256 fallback.
-        assert_eq!(crypto_digest_hex("sha3-256", b"abc"), crypto_digest_hex("sha256", b"abc"));
+    fn algo_name_normalization() {
+        assert_eq!(digest("SHA-1", b"abc"), digest("sha1", b"abc"));
+        assert_eq!(digest("MD5", b"abc"), digest("md5", b"abc"));
+        assert_eq!(digest("SHA-256", b"abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    }
+
+    #[test]
+    fn unknown_algorithm_is_an_error() {
+        let err = crypto_digest_hex("SHA-999", b"abc").unwrap_err();
+        assert!(err.contains("SHA-999"), "unexpected error: {err}");
+        assert!(crypto_digest_hex("sha3-256", b"abc").is_err());
+        assert!(crypto_digest_hex("", b"abc").is_err());
+    }
+
+    #[tokio::test]
+    async fn crypto_subtle_digest_end_to_end() {
+        let call = ScraperCall {
+            code: r#"
+globalThis.getStreams = async function() {
+  function toHex(buf) {
+    return Array.from(new Uint8Array(buf)).map(function(b) { return b.toString(16).padStart(2, '0'); }).join('');
+  }
+  var sha1 = toHex(await crypto.subtle.digest('SHA-1', 'abc'));
+  var md5 = toHex(await crypto.subtle.digest('MD5', 'abc'));
+  var sha256 = toHex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('abc')));
+  var unknownFailed = false;
+  try {
+    await crypto.subtle.digest('SHA-999', 'abc');
+  } catch (e) {
+    unknownFailed = true;
+  }
+  return [{ title: 'T', url: 'https://x/v.mkv', quality: sha1 + '|' + md5 + '|' + sha256 + '|' + unknownFailed }]];
+};
+"#.to_string(),
+            tmdb_id: "1".to_string(),
+            media_type: "movie".to_string(),
+            season: None,
+            episode: None,
+            scraper_id: "digest-test".to_string(),
+            scraper_settings_json: "{}".to_string(),
+            tmdb_api_key: None,
+            respect_search_pause: false,
+        };
+        let results = execute_scraper(call).await.unwrap();
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].quality.as_deref(), Some("a9993e364706816aba3e25717850c26c9cd0d89d|900150983cd24fb0d6963f7d28e17f72|ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad|true"));
     }
 }
