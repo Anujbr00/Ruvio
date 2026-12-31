@@ -982,3 +982,106 @@ mod tests {
         assert_eq!(video_hash_sample(&[], &[], 0), None);
     }
 }
+
+#[cfg(test)]
+mod phase1_closure_tests {
+    use super::*;
+
+    #[test]
+    fn canonical_subtitle_type_cases() {
+        assert_eq!(canonical_subtitle_type("tv"), "series");
+        assert_eq!(canonical_subtitle_type("TV"), "series");
+        assert_eq!(canonical_subtitle_type("Movie"), "movie");
+        assert_eq!(canonical_subtitle_type("SERIES"), "series");
+    }
+
+    #[test]
+    fn subtitle_sidecar_name_cases() {
+        assert_eq!(subtitle_sidecar_name("Movie.2024.mkv", "en", "srt"), "Movie.2024.en.srt");
+        assert_eq!(subtitle_sidecar_name("movie", "pt-br", "vtt"), "movie.pt-br.vtt");
+        assert_eq!(subtitle_sidecar_name("a.b.c.mp4", "es", "ass"), "a.b.c.es.ass");
+    }
+
+    #[test]
+    fn group_by_language_groups() {
+        let mk = |language: &str, id: &str| AddonSubtitle {
+            id: id.into(),
+            url: "u".into(),
+            language: language.into(),
+            display: "d".into(),
+            addon_name: "a".into(),
+            label: None,
+            title: None,
+        };
+        let subs = vec![mk("en", "1"), mk("pt-br", "2"), mk("en", "3")];
+        let grouped = group_by_language(&subs);
+        assert_eq!(grouped.len(), 2);
+        assert_eq!(grouped["en"].len(), 2);
+        assert_eq!(grouped["en"][1].id, "3");
+        assert_eq!(grouped["pt-br"][0].id, "2");
+    }
+
+    #[test]
+    fn pick_preferred_subtitle_selection() {
+        let track = |language: Option<&str>, is_forced: bool, id: &str| {
+            ruvio_player::SubtitleTrack {
+                index: 0,
+                id: id.into(),
+                label: id.into(),
+                language: language.map(|s| s.to_string()),
+                is_selected: false,
+                is_forced,
+                format_badge: None,
+            }
+        };
+        let tracks = vec![
+            track(Some("es"), false, "es"),
+            track(Some("en"), true, "en-forced"),
+            track(Some("en"), false, "en"),
+        ];
+        // Forced tracks skipped unless use_forced.
+        let picked = pick_preferred_subtitle(&tracks, "en", Some("es"), false).expect("en");
+        assert_eq!(picked.id, "en");
+        let picked = pick_preferred_subtitle(&tracks, "en", None, true).expect("en forced");
+        assert_eq!(picked.id, "en-forced");
+        // Secondary fallback.
+        let picked = pick_preferred_subtitle(&tracks, "fr", Some("es"), false).expect("es");
+        assert_eq!(picked.id, "es");
+        // No match / blank preferred with no secondary.
+        assert!(pick_preferred_subtitle(&tracks, "fr", None, false).is_none());
+        assert!(pick_preferred_subtitle(&tracks, "", None, false).is_none());
+    }
+
+    #[test]
+    fn format_timestamp_cases() {
+        use crate::format::{
+            cues_to_ass, cues_to_srt, format_timestamp_ass, format_timestamp_srt,
+            format_timestamp_vtt, SubtitleCue,
+        };
+        assert_eq!(format_timestamp_srt(3_723_456), "01:02:03,456");
+        assert_eq!(format_timestamp_vtt(3_723_456), "01:02:03.456");
+        assert_eq!(format_timestamp_ass(3_723_456), "1:02:03.45");
+        assert_eq!(format_timestamp_ass(0), "0:00:00.00");
+    }
+
+    #[test]
+    fn cues_to_srt_and_ass_cases() {
+        use crate::format::{cues_to_ass, cues_to_srt, SubtitleCue};
+        let cues = vec![
+            SubtitleCue { start_ms: 1000, end_ms: 4500, text: "Hello".into(), style: None },
+            SubtitleCue { start_ms: 5000, end_ms: 8000, text: "Wor\nld".into(), style: None },
+        ];
+        assert_eq!(
+            cues_to_srt(&cues),
+            "1\n00:00:01,000 --> 00:00:04,500\nHello\n\n2\n00:00:05,000 --> 00:00:08,000\nWor\nld\n\n"
+        );
+        let ass = cues_to_ass(&cues, "T");
+        assert!(ass.contains("Title: T"), "{ass}");
+        assert!(ass.contains("Style: Default,"), "{ass}");
+        assert!(
+            ass.contains("Dialogue: 0,0:00:01.00,0:00:04.50,Default,,0,0,0,,Hello"),
+            "{ass}"
+        );
+        assert!(ass.contains("Wor\\Nld"), "{ass}");
+    }
+}

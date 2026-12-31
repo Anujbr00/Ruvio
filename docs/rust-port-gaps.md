@@ -7,7 +7,7 @@ Realtime), auth, addons, TMDB metadata, debrid, media servers, tracking,
 profiles, sync, library, downloads, P2P (feature-gated), player *logic*
 (trait + skip/chapters), subtitles, audio-sync alignment, JS plugins,
 watch-party, trailers, updater, Usenet (Newznab + engine sidecar client),
-an app composition root (`ruvio-app`), and a phase-1 C ABI (`ruvio-ffi`).
+an app composition root (`ruvio-app`), and an FFI crate (`ruvio-ffi`, hand-written C ABI as built — see the FFI note below).
 
 **The workspace has never been compiled.** The sandbox used for the port has
 no Rust toolchain and no crates.io access, so verification so far is static:
@@ -152,15 +152,18 @@ warnings elsewhere (warnings are not denied anywhere).
   `PlayerLanguagePreferences.kt` (`resolvePreferred{Audio,Subtitle}LanguageTargets`,
   `inferForcedSubtitleTrack`, `countryToLanguageCode`,
   `resolveContentLanguage`) have no Rust counterpart yet and therefore
-  no fixtures; `sourceFilenameFromUrl` cases are excluded (closure =
-  Compose player runtime file). See `parity/README.md`.
+  no fixtures; `sourceFilenameFromUrl`/`streamPlaybackFilename` are
+  fixtured via verbatim-body shims (real file hash-recorded in
+  `parity/SOURCES.sha256`). See `parity/README.md`.
 - Direction (Ruvio build plan v3, recorded 2026-12-31): the FFI target is
   UniFFI pinned exactly `uniffi = "=0.33.0"`. Callback-free surface; async
   functions become suspend functions on the Kotlin side; events via
   `async fn next_event(timeout_ms) -> Option<CoreEvent>`; no byte buffers,
   no player session across the boundary; one error enum mapped to a
-  Kotlin sealed class. Not implemented yet — the C ABI above remains the
-  phase-1 surface until the UI phase.
+  Kotlin sealed class (plan "FFI" section). Not implemented yet. The
+  FFI surface that exists today is the hand-written C ABI in
+  `ruvio-ffi`, built in Phase 1; the plan specifies UniFFI instead of a
+  C ABI, so the C ABI is transitional, not plan-mandated.
 - `ruvio-app` wires one service graph (storage → HTTP → Supabase → auth →
   profiles, plugins repository, Usenet indexer states, TMDB, addon HTTP).
   Per-user services (debrid, servers, tracking, sync, downloads,
@@ -264,3 +267,49 @@ Static checks in the sandbox: tree-sitter parse of all 82 `.rs` files
   expected output via a manual `probe.yml` dispatch with
   `regenerate=true`; flipping only the Rust side would break the
   golden diff.
+
+## Phase 1 closure (2026-12-31)
+
+Pin verified: this tree's Kotlin sources are identical to NuvioMobile
+`e21694a` (see plan baseline). Every Phase 1 function, classified:
+
+| Function | Kotlin counterpart | Status |
+|---|---|---|
+| `normalize_language_code` | `PlayerLanguagePreferences.normalizeLanguageCode` | Kotlin-compared (parity) |
+| `language_label_for_code` | `getLanguageLabelForCode` | Kotlin-compared (parity) |
+| `is_available_language_code` | `languageLabelResForCode` over `AvailableLanguageOptions` | Kotlin-compared (parity; normalization fix) |
+| `language_matches_preference` | `languageMatchesPreference` | Kotlin-compared (parity) |
+| `canonical_subtitle_type` | `canonicalSubtitleType` (private) | Kotlin-compared (parity, indirect) + unit |
+| `addon_subtitle_requests` | `addonSubtitleRequests` | Kotlin-compared (parity) |
+| `parse_addon_subtitles` | `parseAddonSubtitles` (private) | Kotlin-compared (parity) |
+| `load_addon_subtitles` | `loadAddonSubtitles` | Partially compared (fetch/HTTP-status half untested — network IO) |
+| `pick_preferred_subtitle` | — | Rust-only (unit tested) |
+| `strip_sdh` | — (Kotlin has only the style flag) | Rust-only (unit tested) |
+| `subtitle_sidecar_name` | — | Rust-only (unit tested) |
+| `group_by_language` | — | Rust-only (unit tested) |
+| `video_hash_sample` | `OpenSubtitlesHasher.compute` (pure sampler) | Kotlin-compared (parity) |
+| downloader `download`/`download_to_file` | `SubtitlesDownloader` | Untested (network/FS IO) |
+| `parse_srt`/`parse_vtt`/`parse_ass`/`parse_ttml`/`parse_any` | `PlayerSubtitleCueParser.parse`/`parseFromText` | Kotlin-compared (parity) |
+| `parse_timestamp` | `parseTimestampMs` (private) | Kotlin-compared (indirect) + unit |
+| `detect_format` | `detectSubtitleFormat` (private) | Kotlin-compared (indirect) + unit |
+| `format_timestamp_srt`/`vtt`/`ass` | — | Rust-only (unit tested) |
+| `cues_to_srt`/`vtt`/`ass` | — | Rust-only (unit tested) |
+| `parse_manifest`/`parse_manifest_str` | `AddonManifestParser` | Kotlin-compared (probe) |
+| `parse_meta_details`/`parse_meta_preview`/`parse_catalog_response`/`parse_catalog_metas` | meta/home catalog parsers | Kotlin-compared (probe) |
+| `parse_streams` | `StreamParser` | Kotlin-compared (probe) |
+| `parse_subtitles_payload` | `JsonObject.subtitles()` (private, `StreamParser`) | Kotlin-compared (probe, indirect) |
+| `parse_runtime_minutes` | `RuntimeFormat.parseRuntimeMinutes` | Kotlin-compared (parity + probe indirect) |
+| `resolve_against_manifest` | inline in `AddonManifestParser` | Kotlin-compared (probe, indirect) + unit |
+| `addon_transport_base_url`, `encode_addon_path_segment` | `AddonTransportUrls` | Kotlin-compared (parity, indirect) + unit |
+| `build_resource_url` | `buildAddonResourceUrl` | Kotlin-compared (parity) |
+| `build_catalog_url`, `catalog_extra_params` | `buildCatalogUrl` | Kotlin-compared (parity) |
+| `installed_addon_id` | — | Rust-only (unit tested) |
+| `SubtitleRequestExtras::{to_path_segment,from_stream,from_stream_with_url}` | `SubtitleRequestExtras` + `from` | Kotlin-compared (parity) |
+| `source_filename_from_url` | `sourceFilenameFromUrl` | Kotlin-compared (parity) |
+| `stream_playback_filename` | `streamPlaybackFilename` | Kotlin-compared (parity) |
+| `ruvio-ffi` C ABI dispatch surface | — (pre-UniFFI boundary) | Rust-only (12 dispatch tests) |
+
+Remaining untested: `load_addon_subtitles` fetch half and the subtitle
+downloader — both network/FS IO with no offline fixture possible.
+Phase 2 not started.
+

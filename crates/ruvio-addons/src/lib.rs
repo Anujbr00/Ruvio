@@ -132,3 +132,14 @@ impl AddonHttpClient {
 pub fn installed_addon_id(manifest_id: &str) -> String {
     format!("addon:{manifest_id}")
 }
+
+#[cfg(test)]
+mod phase1_closure_tests {
+    use super::*;
+
+    #[test]
+    fn installed_addon_id_prefixes() {
+        assert_eq!(installed_addon_id("com.example"), "addon:com.example");
+        assert_eq!(installed_addon_id(""), "addon:");
+    }
+}

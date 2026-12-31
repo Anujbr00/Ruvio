@@ -265,6 +265,29 @@ fn extras_source_filename_parity() {
 }
 
 #[test]
+fn extras_stream_playback_filename_parity() {
+    let doc = load_fixture("extras-stream-playback-filename");
+    let Some(exp) = expected(&doc, "extras-stream-playback-filename") else { return };
+    let input = &doc["input"];
+    let cases = input["cases"].as_array().expect("input.cases");
+    let results = exp["results"].as_array().expect("expected.results");
+    assert_eq!(cases.len(), results.len());
+    for (case, want) in cases.iter().zip(results) {
+        let mut stream = StreamItem::default();
+        stream.behavior_hints = StreamBehaviorHints {
+            filename: case.get("filename").and_then(opt_str),
+            ..Default::default()
+        };
+        let url = input_str(case, "url").expect("url");
+        assert_eq!(
+            ruvio_player::stream_playback_filename(&stream, url).as_deref(),
+            want.as_str(),
+            "streamPlaybackFilename({case})"
+        );
+    }
+}
+
+#[test]
 fn extras_request_url_parity() {
     let doc = load_fixture("extras-request-url");
     let Some(exp) = expected(&doc, "extras-request-url") else { return };

@@ -1,0 +1,25 @@
+{
+  "expected": null,
+  "input": {
+    "cases": [
+      "1:30",
+      "2:05",
+      "0:45",
+      "90",
+      "45m",
+      "1h",
+      "1h 30m",
+      "75 min",
+      "abc",
+      "",
+      null,
+      " 75 ",
+      "1:60",
+      "0",
+      "90m",
+      "1.5h",
+      "PT90M"
+    ]
+  },
+  "note": "RuntimeFormat.parseRuntimeMinutes (details/RuntimeFormat.kt)."
+}

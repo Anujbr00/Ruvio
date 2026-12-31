@@ -61,3 +61,28 @@ fn catalog_url_parity() {
     }
     let _ = checked;
 }
+
+#[test]
+fn runtime_minutes_parity() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../parity/fixtures/addons/runtime-minutes.json");
+    let text = std::fs::read_to_string(&path).expect("runtime-minutes fixture");
+    let doc: Value = serde_json::from_str(&text).expect("fixture json");
+    let exp = match doc.get("expected") {
+        Some(v) if !v.is_null() => v.clone(),
+        _ => {
+            eprintln!("parity: skipping runtime-minutes (expected not captured yet)");
+            return;
+        }
+    };
+    let cases = doc["input"]["cases"].as_array().expect("input.cases");
+    let results = exp["results"].as_array().expect("expected.results");
+    assert_eq!(cases.len(), results.len());
+    for (case, want) in cases.iter().zip(results) {
+        assert_eq!(
+            ruvio_addons::meta_parser::parse_runtime_minutes(case.as_str()),
+            want.as_i64(),
+            "parseRuntimeMinutes({case})"
+        );
+    }
+}

@@ -7,6 +7,7 @@ import com.nuvio.app.features.addons.AddonsUiState
 import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.addons.ParityHttp
 import com.nuvio.app.features.catalog.buildCatalogUrl
+import com.nuvio.app.features.details.parseRuntimeMinutes
 import com.nuvio.app.features.player.AvailableLanguageOptions
 import com.nuvio.app.features.player.OpenSubtitlesHasher
 import com.nuvio.app.features.player.ParityFakeConnection
@@ -16,12 +17,14 @@ import com.nuvio.app.features.player.SubtitleRequestExtras
 import com.nuvio.app.features.player.addonSubtitleRequests
 import com.nuvio.app.features.player.buildSubtitleRequestUrl
 import com.nuvio.app.features.player.sourceFilenameFromUrl
+import com.nuvio.app.features.player.streamPlaybackFilename
 import com.nuvio.app.features.player.getLanguageLabelForCode
 import com.nuvio.app.features.player.languageLabelResForCode
 import com.nuvio.app.features.player.languageMatchesPreference
 import com.nuvio.app.features.player.loadAddonSubtitles
 import com.nuvio.app.features.player.normalizeLanguageCode
 import com.nuvio.app.features.streams.StreamBehaviorHints
+import com.nuvio.app.features.streams.StreamItem
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -75,9 +78,11 @@ private fun computeExpected(module: String, case: String, input: JsonObject): Js
     module == "subtitles" && case == "extras-from-hints" -> extrasFromHints(input)
     module == "subtitles" && case == "extras-from-hints-url" -> extrasFromHintsUrl(input)
     module == "subtitles" && case == "extras-source-filename" -> extrasSourceFilename(input)
+    module == "subtitles" && case == "extras-stream-playback-filename" -> extrasStreamPlaybackFilename(input)
     module == "subtitles" && case == "extras-request-url" -> extrasRequestUrl(input)
     module == "subtitles" && case.startsWith("addon-subtitles-") -> addonSubtitles(input)
     module == "subtitles" && case.startsWith("video-hash-") -> videoHash(input)
+    module == "addons" && case == "runtime-minutes" -> runtimeMinutes(input)
     module == "addons" && case.startsWith("catalog-url-") -> catalogUrl(input)
     else -> error("no harness handler for fixture $module/$case")
 }
@@ -200,6 +205,20 @@ private fun extrasFromHintsUrl(input: JsonObject): JsonElement {
 private fun extrasSourceFilename(input: JsonObject): JsonElement {
     val results = input["urls"]!!.jsonArray.map { el ->
         sourceFilenameFromUrl(el.strOrNull())?.let { JsonPrimitive(it) } ?: JsonNull
+    }
+    return JsonObject(mapOf("results" to JsonArray(results)))
+}
+
+private fun extrasStreamPlaybackFilename(input: JsonObject): JsonElement {
+    val results = input["cases"]!!.jsonArray.map { case ->
+        val obj = case.jsonObject
+        val stream = StreamItem(
+            addonName = "parity",
+            addonId = "parity",
+            behaviorHints = StreamBehaviorHints(filename = obj["filename"].strOrNull()),
+        )
+        val url = obj["url"]!!.jsonPrimitive.content
+        streamPlaybackFilename(stream, url)?.let { JsonPrimitive(it) } ?: JsonNull
     }
     return JsonObject(mapOf("results" to JsonArray(results)))
 }
@@ -380,7 +399,14 @@ private fun videoHash(input: JsonObject): JsonElement {
     )
 }
 
-// ---------- addons: catalog url ----------
+// ---------- addons: runtime + catalog url ----------
+
+private fun runtimeMinutes(input: JsonObject): JsonElement {
+    val results = input["cases"]!!.jsonArray.map { el ->
+        parseRuntimeMinutes(el.strOrNull())?.toLong().toJson()
+    }
+    return JsonObject(mapOf("results" to JsonArray(results)))
+}
 
 private fun catalogUrl(input: JsonObject): JsonElement {
     val url = buildCatalogUrl(

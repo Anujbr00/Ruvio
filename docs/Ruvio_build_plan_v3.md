@@ -21,13 +21,13 @@ The agent builds the core first, and the UI starts only after the core is frozen
 - Never claim anything works until `cargo check` and `cargo test` have passed on real output.
 - Do not delete features or stub code just to make a build pass. List anything disabled and why.
 
-## Measured baseline (31 Dec 2026, NuvioDesktop HEAD 2026-12-30)
+## Measured baseline (verified 2026-12-31: NuvioMobile pin e21694a)
 
-- Total Kotlin 264,417 lines. commonMain 227,690, androidMain 27,725, iosMain 9,002.
-- Compose UI inside commonMain: 74,126 lines (32.6%).
-- Portable target under this plan: 114,618 lines (43%). Floor if screen-file logic is excluded: 90,835 lines (34%).
-- Clean logic testable without Android: 84,754 lines.
-- commonTest: 46,679 lines. Parity fixtures come from here, not written fresh.
+- Pin: NuvioMobile `e21694a9e3ae60aa7192f3d899908c7dddf0ebff` ("bump version"). Verified identical: zero differing paths under `composeApp/` vs that commit, and the commit's tree matches NuvioMobile's blob-for-blob (2,541 blobs, 0 SHA differences; 4 submodule gitlinks also match). Files under `probe/` and `parity/` are harness additions, not app changes.
+- Total Kotlin (commonMain+androidMain+iosMain): 250,038 lines. commonMain 211,673 lines (961 files), androidMain 29,630 (204), iosMain 8,735 (118).
+- Other source sets: desktopMain 67 (4 files), fullCommonMain 4,185 (17), androidFull 1,004 (10), iosFull 2,181 (10). Whole tree at the pin: 1,821 `.kt` files.
+- commonTest: 46,466 lines (313 files). Parity fixtures come from here, not written fresh.
+- Superseded Desktop-baseline estimates (NuvioDesktop HEAD 2026-12-30; not re-measured for this pin): total 264,417 lines (commonMain 227,690, androidMain 27,725, iosMain 9,002), commonTest 46,679; Compose UI inside commonMain 74,126 lines (32.6%); portable target 114,618 lines (43%); floor excluding screen-file logic 90,835 (34%); clean logic testable without Android 84,754.
 - Ruvio today: 28 crates, 82 files, about 25,000 lines, never fully compiled on the host.
 - Upstream grows about 6,000 lines a week.
 
