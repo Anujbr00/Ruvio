@@ -1,0 +1,67 @@
+cargo ndk build ruvio-ffi failed; tail of android-build.log:
+    Building arm64-v8a (aarch64-linux-android)
+warning: unused workspace dependency `encoding_rs`
+  --> Cargo.toml:60:1
+   |
+60 | encoding_rs = "0.8"
+   | ^^^^^^^^^^^
+   |
+   = note: `cargo::unused_workspace_dependencies` is set to `warn` by default
+help: consider removing the workspace dependency `encoding_rs`
+warning: unused workspace dependency `hex`
+  --> Cargo.toml:55:1
+   |
+55 | hex = "0.4"
+   | ^^^
+   |
+help: consider removing the workspace dependency `hex`
+warning: unused workspace dependency `hmac`
+  --> Cargo.toml:54:1
+   |
+54 | hmac = "0.12"
+   | ^^^^
+   |
+help: consider removing the workspace dependency `hmac`
+warning: unused workspace dependency `percent-encoding`
+  --> Cargo.toml:56:1
+   |
+56 | percent-encoding = "2"
+   | ^^^^^^^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `percent-encoding`
+warning: unused workspace dependency `semver`
+  --> Cargo.toml:59:1
+   |
+59 | semver = "1"
+   | ^^^^^^
+   |
+help: consider removing the workspace dependency `semver`
+warning: unused field `repository` in `workspace.package`
+  --> Cargo.toml:38:1
+   |
+38 | repository = "https://github.com/Anujbr00/Ruvio"
+   | ^^^^^^^^^^
+   |
+   = note: `cargo::unused_workspace_package_fields` is set to `warn` by default
+help: consider removing the field `workspace.package.repository`
+warning: unused field `rust-version` in `workspace.package`
+  --> Cargo.toml:39:1
+   |
+39 | rust-version = "1.75"
+   | ^^^^^^^^^^^^
+   |
+help: consider removing the field `workspace.package.rust-version`
+warning: workspace (manifest) generated 7 warnings
+    Updating crates.io index
+error: failed to select a version for `rquickjs`.
+    ... required by package `ruvio-plugins v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-plugins)`
+versions that meet the requirements `^0.9` are: 0.9.0
+
+package `ruvio-plugins` depends on `rquickjs` with feature `async` but `rquickjs` does not have that feature.
+help: available features: allocator, array-buffer, bindgen, chrono, classes, compile-tests, default, doc-cfg, dump-atoms, dump-bytecode, dump-free, dump-gc, dump-gc-free, dump-leaks, dump-mem, dump-module-resolve, dump-objects, dump-promise, dump-read-object, dump-shapes, dyn-load, either, either-rs, full, full-async, futures, indexmap, indexmap-rs, loader, macro, parallel, phf, properties, rquickjs-macro, rust-alloc
+
+
+failed to select a version for `rquickjs` which could resolve this conflict
+note: If the build failed due to a missing target, you can run this command:
+note: 
+note:     rustup target install aarch64-linux-android
