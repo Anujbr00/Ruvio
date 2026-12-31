@@ -22,7 +22,9 @@ pub use manifest::{
     addon_transport_base_url, build_catalog_url, build_resource_url, catalog_extra_params,
     encode_addon_path_segment, parse_manifest, parse_manifest_str, resolve_against_manifest,
 };
-pub use meta_parser::{parse_meta_details, parse_meta_preview};
+pub use meta_parser::{
+    parse_catalog_metas, parse_catalog_response, parse_meta_details, parse_meta_preview,
+};
 pub use stream_parser::parse_streams;
 
 /// HTTP client for addon endpoints (no Supabase auth headers).
@@ -78,17 +80,14 @@ impl AddonHttpClient {
     ) -> Result<Vec<MetaPreview>> {
         let url = build_catalog_url(&manifest.transport_url, media_type, catalog_id, extra);
         let value = self.get_json(&url).await?;
-        Ok(parse_catalog_metas(&value))
+        parse_catalog_metas(&value)
     }
 
     /// GET /meta/{type}/{id}.json → full details.
     pub async fn fetch_meta(&self, manifest: &AddonManifest, media_type: &str, id: &str) -> Result<MetaDetails> {
         let url = build_resource_url(&manifest.transport_url, "meta", media_type, id, None);
         let value = self.get_json(&url).await?;
-        let meta = value
-            .get("meta")
-            .ok_or_else(|| anyhow!("meta response missing `meta`"))?;
-        parse_meta_details(meta)
+        parse_meta_details(&value)
     }
 
     /// GET /stream/{type}/{id}.json → parsed streams.
@@ -126,12 +125,8 @@ impl AddonHttpClient {
     }
 }
 
-pub fn parse_catalog_metas(value: &Value) -> Vec<MetaPreview> {
-    let Some(arr) = value.get("metas").and_then(|v| v.as_array()) else {
-        return Vec::new();
-    };
-    arr.iter().filter_map(|m| m.as_object()).map(parse_meta_preview).collect()
-}
+// parse_catalog_metas / parse_catalog_response are re-exported from
+// meta_parser above (Kotlin HomeCatalogParser port).
 
 /// Addon identity used across the app for installed addons (`addon:{id}`).
 pub fn installed_addon_id(manifest_id: &str) -> String {
