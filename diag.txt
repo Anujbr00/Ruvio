@@ -1,0 +1,267 @@
+warning: unused workspace dependency `encoding_rs`
+  --> Cargo.toml:63:1
+   |
+63 | encoding_rs = "0.8"
+   | ^^^^^^^^^^^
+   |
+   = note: `cargo::unused_workspace_dependencies` is set to `warn` by default
+help: consider removing the workspace dependency `encoding_rs`
+warning: unused workspace dependency `hex`
+  --> Cargo.toml:58:1
+   |
+58 | hex = "0.4"
+   | ^^^
+   |
+help: consider removing the workspace dependency `hex`
+warning: unused workspace dependency `hmac`
+  --> Cargo.toml:57:1
+   |
+57 | hmac = "0.12"
+   | ^^^^
+   |
+help: consider removing the workspace dependency `hmac`
+warning: unused workspace dependency `percent-encoding`
+  --> Cargo.toml:59:1
+   |
+59 | percent-encoding = "2"
+   | ^^^^^^^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `percent-encoding`
+warning: unused workspace dependency `semver`
+  --> Cargo.toml:62:1
+   |
+62 | semver = "1"
+   | ^^^^^^
+   |
+help: consider removing the workspace dependency `semver`
+warning: unused field `repository` in `workspace.package`
+  --> Cargo.toml:38:1
+   |
+38 | repository = "https://github.com/Anujbr00/Ruvio"
+   | ^^^^^^^^^^
+   |
+   = note: `cargo::unused_workspace_package_fields` is set to `warn` by default
+help: consider removing the field `workspace.package.repository`
+warning: unused field `rust-version` in `workspace.package`
+  --> Cargo.toml:39:1
+   |
+39 | rust-version = "1.75"
+   | ^^^^^^^^^^^^
+   |
+help: consider removing the field `workspace.package.rust-version`
+warning: workspace (manifest) generated 7 warnings
+    Updating crates.io index
+--
+error[E0382]: use of moved value: `conn`
+  --> crates/ruvio-storage/src/sqlite_store.rs:50:54
+   |
+48 |         let conn = Connection::open(&path).map_err(|e| StoreError::Sqlite(e.to_string()))?;
+   |             ---- move occurs because `conn` has type `Connection`, which does not implement the `Copy` trait
+49 |         Self::init(conn)?;
+   |                    ---- value moved here
+50 |         Ok(Self { path: Some(path), conn: Mutex::new(conn) })
+   |                                                      ^^^^ value used here after move
+--
+error[E0382]: use of moved value: `conn`
+  --> crates/ruvio-storage/src/sqlite_store.rs:58:48
+   |
+55 |         let conn = Connection::open_in_memory()
+   |             ---- move occurs because `conn` has type `Connection`, which does not implement the `Copy` trait
+56 |             .map_err(|e| StoreError::Sqlite(e.to_string()))?;
+57 |         Self::init(conn)?;
+   |                    ---- value moved here
+58 |         Ok(Self { path: None, conn: Mutex::new(conn) })
+--
+error: could not compile `ruvio-storage` (lib) due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `ruvio-storage` (lib test) due to 2 previous errors
+===== check ruvio-sync --all-targets =====
+warning: unused workspace dependency `encoding_rs`
+  --> Cargo.toml:63:1
+   |
+63 | encoding_rs = "0.8"
+   | ^^^^^^^^^^^
+   |
+   = note: `cargo::unused_workspace_dependencies` is set to `warn` by default
+help: consider removing the workspace dependency `encoding_rs`
+warning: unused workspace dependency `hex`
+  --> Cargo.toml:58:1
+   |
+58 | hex = "0.4"
+   | ^^^
+   |
+help: consider removing the workspace dependency `hex`
+warning: unused workspace dependency `hmac`
+  --> Cargo.toml:57:1
+   |
+57 | hmac = "0.12"
+   | ^^^^
+   |
+help: consider removing the workspace dependency `hmac`
+warning: unused workspace dependency `percent-encoding`
+  --> Cargo.toml:59:1
+   |
+59 | percent-encoding = "2"
+   | ^^^^^^^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `percent-encoding`
+warning: unused workspace dependency `semver`
+  --> Cargo.toml:62:1
+   |
+62 | semver = "1"
+   | ^^^^^^
+   |
+help: consider removing the workspace dependency `semver`
+warning: unused field `repository` in `workspace.package`
+  --> Cargo.toml:38:1
+   |
+38 | repository = "https://github.com/Anujbr00/Ruvio"
+   | ^^^^^^^^^^
+   |
+   = note: `cargo::unused_workspace_package_fields` is set to `warn` by default
+help: consider removing the field `workspace.package.repository`
+warning: unused field `rust-version` in `workspace.package`
+  --> Cargo.toml:39:1
+   |
+39 | rust-version = "1.75"
+   | ^^^^^^^^^^^^
+   |
+help: consider removing the field `workspace.package.rust-version`
+warning: workspace (manifest) generated 7 warnings
+ Downloading crates ...
+--
+error[E0382]: use of moved value: `conn`
+  --> crates/ruvio-storage/src/sqlite_store.rs:50:54
+   |
+48 |         let conn = Connection::open(&path).map_err(|e| StoreError::Sqlite(e.to_string()))?;
+   |             ---- move occurs because `conn` has type `Connection`, which does not implement the `Copy` trait
+49 |         Self::init(conn)?;
+   |                    ---- value moved here
+50 |         Ok(Self { path: Some(path), conn: Mutex::new(conn) })
+   |                                                      ^^^^ value used here after move
+--
+error[E0382]: use of moved value: `conn`
+  --> crates/ruvio-storage/src/sqlite_store.rs:58:48
+   |
+55 |         let conn = Connection::open_in_memory()
+   |             ---- move occurs because `conn` has type `Connection`, which does not implement the `Copy` trait
+56 |             .map_err(|e| StoreError::Sqlite(e.to_string()))?;
+57 |         Self::init(conn)?;
+   |                    ---- value moved here
+58 |         Ok(Self { path: None, conn: Mutex::new(conn) })
+--
+error: could not compile `ruvio-storage` (lib) due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+    Checking ruvio-supabase v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-supabase)
+===== check ruvio-app ruvio-subtitles ruvio-net --all-targets =====
+warning: unused workspace dependency `encoding_rs`
+  --> Cargo.toml:63:1
+   |
+63 | encoding_rs = "0.8"
+   | ^^^^^^^^^^^
+   |
+   = note: `cargo::unused_workspace_dependencies` is set to `warn` by default
+help: consider removing the workspace dependency `encoding_rs`
+warning: unused workspace dependency `hex`
+  --> Cargo.toml:58:1
+   |
+58 | hex = "0.4"
+   | ^^^
+   |
+help: consider removing the workspace dependency `hex`
+warning: unused workspace dependency `hmac`
+  --> Cargo.toml:57:1
+   |
+57 | hmac = "0.12"
+   | ^^^^
+   |
+help: consider removing the workspace dependency `hmac`
+warning: unused workspace dependency `percent-encoding`
+  --> Cargo.toml:59:1
+   |
+59 | percent-encoding = "2"
+   | ^^^^^^^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `percent-encoding`
+warning: unused workspace dependency `semver`
+  --> Cargo.toml:62:1
+   |
+62 | semver = "1"
+   | ^^^^^^
+   |
+help: consider removing the workspace dependency `semver`
+warning: unused field `repository` in `workspace.package`
+  --> Cargo.toml:38:1
+   |
+38 | repository = "https://github.com/Anujbr00/Ruvio"
+   | ^^^^^^^^^^
+   |
+   = note: `cargo::unused_workspace_package_fields` is set to `warn` by default
+help: consider removing the field `workspace.package.repository`
+warning: unused field `rust-version` in `workspace.package`
+  --> Cargo.toml:39:1
+   |
+39 | rust-version = "1.75"
+   | ^^^^^^^^^^^^
+   |
+help: consider removing the field `workspace.package.rust-version`
+warning: workspace (manifest) generated 7 warnings
+ Downloading crates ...
+--
+warning: unused import: `bail`
+ --> crates/ruvio-addons/src/manifest.rs:5:22
+  |
+5 | use anyhow::{anyhow, bail, Result};
+  |                      ^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+    Checking ruvio-player v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-player)
+--
+error[E0382]: use of moved value: `conn`
+  --> crates/ruvio-storage/src/sqlite_store.rs:50:54
+   |
+48 |         let conn = Connection::open(&path).map_err(|e| StoreError::Sqlite(e.to_string()))?;
+   |             ---- move occurs because `conn` has type `Connection`, which does not implement the `Copy` trait
+49 |         Self::init(conn)?;
+   |                    ---- value moved here
+50 |         Ok(Self { path: Some(path), conn: Mutex::new(conn) })
+   |                                                      ^^^^ value used here after move
+--
+error[E0382]: use of moved value: `conn`
+  --> crates/ruvio-storage/src/sqlite_store.rs:58:48
+   |
+55 |         let conn = Connection::open_in_memory()
+   |             ---- move occurs because `conn` has type `Connection`, which does not implement the `Copy` trait
+56 |             .map_err(|e| StoreError::Sqlite(e.to_string()))?;
+57 |         Self::init(conn)?;
+   |                    ---- value moved here
+58 |         Ok(Self { path: None, conn: Mutex::new(conn) })
+--
+error: could not compile `ruvio-storage` (lib) due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+    Checking byteorder v1.5.1
+   Compiling relative-path v1.9.3
+   Compiling unicode-segmentation v1.14.0
+    Checking cssparser v0.34.0
+    Checking fxhash v0.2.1
+   Compiling proc-macro-crate v3.5.0
+   Compiling convert_case v0.6.0
+--
+warning: unused imports: `SubtitleCue`, `cues_to_ass`, and `cues_to_srt`
+    --> crates/ruvio-subtitles/src/lib.rs:1093:13
+     |
+1093 |             cues_to_ass, cues_to_srt, format_timestamp_ass, format_timestamp_srt,
+     |             ^^^^^^^^^^^  ^^^^^^^^^^^
+1094 |             format_timestamp_vtt, SubtitleCue,
+     |                                   ^^^^^^^^^^^
+     |
+     = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+===== test ruvio-storage =====
+error[E0382]: use of moved value: `conn`
+error[E0382]: use of moved value: `conn`
+error: could not compile `ruvio-storage` (lib) due to 2 previous errors
+===== test ruvio-sync =====
+error[E0382]: use of moved value: `conn`
+error[E0382]: use of moved value: `conn`
+error: could not compile `ruvio-storage` (lib) due to 2 previous errors
