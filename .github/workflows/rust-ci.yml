@@ -50,6 +50,56 @@ jobs:
       - name: cargo check --workspace --all-targets --keep-going
         run: cargo check --workspace --all-targets --keep-going
 
+  test:
+    name: cargo test --workspace --no-fail-fast
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build (test)
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: phase0-test
+
+      # Native libraries needed to link the eframe/winit desktop shell tests.
+      - name: Install native libraries (eframe/winit)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libx11-dev libxcursor-dev libxrandr-dev libxi-dev \
+            libxkbcommon-dev libwayland-dev libegl1-mesa-dev
+
+      - name: cargo test --workspace --no-fail-fast
+        id: cargo-test
+        run: |
+          set -o pipefail
+          cargo test --workspace --no-fail-fast 2>&1 | tee test.log
+
+      # Temporary triage aid (Phase 0.5): publish the failure log to
+      # ci-logs/test.log.txt on this branch so it can be read back via
+      # git. Removed before merge per build plan v3 rule 7. The test
+      # output contains no secrets (offline unit tests only).
+      - name: Publish test log to ci-logs
+        if: failure()
+        run: |
+          mkdir -p "$RUNNER_TEMP/ci-logs"
+          sed 's/\x1b\[[0-9;]*m//g' test.log > "$RUNNER_TEMP/test-clean.log" || true
+          { echo "cargo test --workspace --no-fail-fast failed"; echo '--- test result summaries ---'; grep '^test result:' "$RUNNER_TEMP/test-clean.log" || true; echo '--- FAILED lines ---'; grep 'FAILED' "$RUNNER_TEMP/test-clean.log" || true; echo '--- failures blocks ---'; grep -A 300 '^failures:$' "$RUNNER_TEMP/test-clean.log" || true; echo '--- tail ---'; tail -n 4000 "$RUNNER_TEMP/test-clean.log"; } > "$RUNNER_TEMP/ci-logs/test.log.txt"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -qB ci-publish "origin/${GITHUB_REF_NAME}"
+          mkdir -p ci-logs
+          cp "$RUNNER_TEMP/ci-logs/test.log.txt" ci-logs/test.log.txt
+          git add ci-logs/test.log.txt
+          git commit -q -m "ci: test log [skip ci]"
+          git push -q origin "ci-publish:${GITHUB_REF_NAME}"
+
   android-ffi:
     name: cargo-ndk build ruvio-ffi (arm64-v8a)
     runs-on: ubuntu-latest
