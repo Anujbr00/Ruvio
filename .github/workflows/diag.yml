@@ -45,6 +45,8 @@ jobs:
             echo "===== ruvio-net --all-targets --features test-support ====="
             cargo check -p ruvio-net --all-targets --features test-support --keep-going 2>&1
           } | sed -e 's/\x1b\[[0-9;]*m//g' | grep -E "^(error|warning)" -A 8 > diag.txt || true
+          echo "===== cargo test -p ruvio-subtitles =====" >> diag.txt
+          cargo test -p ruvio-subtitles 2>&1 | sed -e 's/\x1b\[[0-9;]*m//g' | grep -E "^test result|^running|^error" >> diag.txt || true
           wc -l diag.txt
           head -60 diag.txt
 
