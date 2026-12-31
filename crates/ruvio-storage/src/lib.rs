@@ -54,14 +54,20 @@ pub trait KeyValueStore: Send + Sync {
     async fn clear(&self) -> StoreResult<()>;
     async fn keys(&self) -> StoreResult<Vec<String>>;
 
-    async fn get_json<T: DeserializeOwned>(&self, key: &str) -> StoreResult<Option<T>> {
+    async fn get_json<T: DeserializeOwned>(&self, key: &str) -> StoreResult<Option<T>>
+    where
+        Self: Sized,
+    {
         match self.get(key).await? {
             Some(raw_text) => Ok(Some(serde_json::from_str(&raw_text)?)),
             None => Ok(None),
         }
     }
 
-    async fn put_json<T: Serialize>(&self, key: &str, value: &T) -> StoreResult<()> {
+    async fn put_json<T: Serialize + Sync>(&self, key: &str, value: &T) -> StoreResult<()>
+    where
+        Self: Sized,
+    {
         self.put(key, &serde_json::to_string(value)?).await
     }
 }
