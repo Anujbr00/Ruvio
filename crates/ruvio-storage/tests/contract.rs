@@ -16,7 +16,7 @@ struct Sample {
     s: String,
 }
 
-async fn contract(store: &dyn KeyValueStore) {
+async fn contract<S: KeyValueStore>(store: &S) {
     // Missing key reads as None; removing a missing key is fine.
     assert_eq!(store.get("nope").await.unwrap(), None);
     store.remove("nope").await.unwrap();

@@ -17,3 +17,4 @@ thiserror.workspace = true
 [dev-dependencies]
 ruvio-net = { path = "../ruvio-net" }
 ruvio-config = { path = "../ruvio-config" }
+tokio.workspace = true

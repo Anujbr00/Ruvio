@@ -9,7 +9,7 @@ use std::sync::Arc;
 use ruvio_config::RuntimeConfigs;
 use ruvio_net::HttpCore;
 use ruvio_storage::{
-    write_migration_state, KeyValueStore, MemoryStore, MigrationState,
+    write_migration_state, MemoryStore, MigrationState,
 };
 use ruvio_supabase::SupabaseClient;
 use ruvio_sync::{SupabaseSyncClient, SyncError};
