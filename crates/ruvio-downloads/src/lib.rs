@@ -239,7 +239,8 @@ impl DownloadManager {
             tokio::fs::File::create(&part_path).await?
         };
         let mut downloaded = existing;
-        while let Some(chunk) = resp.next().await {
+        let mut stream = resp.bytes_stream();
+        while let Some(chunk) = stream.next().await {
             let chunk = match chunk {
                 Ok(c) => c,
                 Err(e) => {
