@@ -19,8 +19,8 @@ use serde_json::Value;
 use ruvio_models::*;
 
 pub use manifest::{
-    addon_transport_base_url, build_catalog_url, build_resource_url, encode_addon_path_segment,
-    parse_manifest, parse_manifest_str, resolve_against_manifest,
+    addon_transport_base_url, build_catalog_url, build_resource_url, catalog_extra_params,
+    encode_addon_path_segment, parse_manifest, parse_manifest_str, resolve_against_manifest,
 };
 pub use meta_parser::{parse_meta_details, parse_meta_preview};
 pub use stream_parser::parse_streams;

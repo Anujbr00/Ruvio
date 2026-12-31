@@ -268,12 +268,10 @@ pub fn resolve_against_manifest(value: &str, manifest_url: &str) -> String {
 // ---------- Transport URLs (AddonTransportUrls.kt) ----------
 
 pub fn addon_transport_base_url(manifest_url: &str) -> String {
-    manifest_url
-        .split('?')
-        .next()
-        .unwrap_or(manifest_url)
-        .trim_end_matches("/manifest.json")
-        .to_string()
+    // Kotlin: substringBefore("?").removeSuffix("/manifest.json") --
+    // the suffix is stripped at most once.
+    let base = manifest_url.split('?').next().unwrap_or(manifest_url);
+    base.strip_suffix("/manifest.json").unwrap_or(base).to_string()
 }
 
 /// Percent-encode one path segment (unreserved kept, everything else %XX
@@ -303,9 +301,11 @@ pub fn build_resource_url(
 ) -> String {
     let encoded_id = encode_addon_path_segment(id);
     let base_url = addon_transport_base_url(manifest_url);
+    // Kotlin: query kept only when not blank (empty or all-whitespace
+    // queries are dropped).
     let query = manifest_url
         .split_once('?')
-        .map(|(_, q)| if q.is_empty() { String::new() } else { format!("?{q}") })
+        .map(|(_, q)| if q.trim().is_empty() { String::new() } else { format!("?{q}") })
         .unwrap_or_default();
     let resource_url = match extra_path_segment {
         Some(extra) if !extra.is_empty() => format!("{base_url}/{resource}/{media_type}/{encoded_id}/{extra}.json"),
@@ -315,6 +315,13 @@ pub fn build_resource_url(
 }
 
 /// Catalog URL with Stremio `extra` query params (search/genre/skip/...).
+/// Kotlin `buildCatalogUrl` (CatalogData.kt) delegates to
+/// `buildAddonResourceUrl` with resource="catalog" and the joined
+/// `search=…&genre=…&skip=…` as the extra *path segment* (before
+/// `.json`), so the wire shape is
+/// `{base}/catalog/{type}/{id}/{extra}.json?{manifestQuery}`. Keys and
+/// values are percent-encoded with the addon path-segment encoder
+/// (space → `%20`, never `+`).
 pub fn build_catalog_url(
     manifest_url: &str,
     media_type: &str,
@@ -323,32 +330,50 @@ pub fn build_catalog_url(
 ) -> String {
     let base = addon_transport_base_url(manifest_url);
     let encoded_id = encode_addon_path_segment(catalog_id);
-    let mut url = format!("{base}/catalog/{media_type}/{encoded_id}.json");
-    let manifest_query = manifest_url.split_once('?').map(|(_, q)| q).unwrap_or("");
-    let mut params: Vec<String> = Vec::new();
-    for (k, v) in extra {
-        params.push(format!(
-            "{}={}",
-            percent_encode_query(k),
-            percent_encode_query(v)
-        ));
+    let mut url = format!("{base}/catalog/{media_type}/{encoded_id}");
+    if !extra.is_empty() {
+        let segment = extra
+            .iter()
+            .map(|(k, v)| {
+                format!(
+                    "{}={}",
+                    encode_addon_path_segment(k),
+                    encode_addon_path_segment(v)
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("&");
+        url.push('/');
+        url.push_str(&segment);
     }
-    if !params.is_empty() {
-        url.push('?');
-        url.push_str(&params.join("&"));
-        if !manifest_query.is_empty() {
-            url.push('&');
-            url.push_str(manifest_query);
-        }
-    } else if !manifest_query.is_empty() {
+    url.push_str(".json");
+    let manifest_query = manifest_url.split_once('?').map(|(_, q)| q).unwrap_or("");
+    if !manifest_query.trim().is_empty() {
         url.push('?');
         url.push_str(manifest_query);
     }
     url
 }
 
-fn percent_encode_query(value: &str) -> String {
-    encode_addon_path_segment(value).replace("%20", "+")
+/// Kotlin `buildCatalogUrl` extra-part selection: `search` then
+/// `genre` (each skipped when null/blank), then `skip` (skipped when
+/// null or ≤ 0), in that fixed order.
+pub fn catalog_extra_params(
+    search: Option<&str>,
+    genre: Option<&str>,
+    skip: Option<i64>,
+) -> Vec<(String, String)> {
+    let mut extra = Vec::new();
+    if let Some(search) = search.filter(|s| !s.trim().is_empty()) {
+        extra.push(("search".to_string(), search.to_string()));
+    }
+    if let Some(genre) = genre.filter(|s| !s.trim().is_empty()) {
+        extra.push(("genre".to_string(), genre.to_string()));
+    }
+    if let Some(skip) = skip.filter(|s| *s > 0) {
+        extra.push(("skip".to_string(), skip.to_string()));
+    }
+    extra
 }
 
 #[cfg(test)]
@@ -384,6 +409,54 @@ mod tests {
             "https://a.b/stream/movie/tt%201.json?token=x"
         );
         assert_eq!(encode_addon_path_segment("a/b:c"), "a%2Fb%3Ac");
+        // Kotlin removeSuffix strips "/manifest.json" at most once.
+        assert_eq!(
+            addon_transport_base_url("https://a.b/manifest.json/manifest.json"),
+            "https://a.b/manifest.json"
+        );
+        // Kotlin drops blank (whitespace-only) manifest queries.
+        assert_eq!(
+            build_resource_url("https://a.b/manifest.json?  ", "stream", "movie", "tt1", None),
+            "https://a.b/stream/movie/tt1.json"
+        );
+        // UTF-8 ids encode per byte.
+        assert_eq!(
+            build_resource_url("https://a.b/manifest.json", "meta", "series", "ttü", None),
+            "https://a.b/meta/series/tt%C3%BC.json"
+        );
+    }
+
+    #[test]
+    fn catalog_urls() {
+        // Kotlin shape: extra params are a path segment before .json,
+        // values percent-encoded (space -> %20, never '+').
+        let extra = catalog_extra_params(Some("a b"), Some("Drama"), Some(10));
+        assert_eq!(
+            build_catalog_url("https://a.b/manifest.json?token=x", "movie", "top", &extra),
+            "https://a.b/catalog/movie/top/search=a%20b&genre=Drama&skip=10.json?token=x"
+        );
+        // No extras: plain catalog URL plus manifest query.
+        assert_eq!(
+            build_catalog_url("https://a.b/manifest.json?token=x", "movie", "top", &[]),
+            "https://a.b/catalog/movie/top.json?token=x"
+        );
+        // Blank search/genre and non-positive skip are dropped (Kotlin
+        // buildCatalogUrl), order is search, genre, skip.
+        assert_eq!(
+            catalog_extra_params(Some("  "), Some("Drama"), Some(0)),
+            vec![("genre".to_string(), "Drama".to_string())]
+        );
+        assert_eq!(
+            catalog_extra_params(None, None, Some(-3)),
+            Vec::<(String, String)>::new()
+        );
+        assert_eq!(
+            catalog_extra_params(Some("x"), None, Some(2)),
+            vec![
+                ("search".to_string(), "x".to_string()),
+                ("skip".to_string(), "2".to_string())
+            ]
+        );
     }
 
     #[test]
