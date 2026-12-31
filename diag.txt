@@ -80,17 +80,7 @@ warning: unused imports: `SubtitleCue`, `cues_to_ass`, and `cues_to_srt`
      = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 --
 warning: `ruvio-subtitles` (lib test) generated 1 warning (run `cargo fix --lib -p ruvio-subtitles --tests` to apply 1 suggestion)
-error[E0716]: temporary value dropped while borrowed
-  --> crates/ruvio-subtitles/tests/offline.rs:67:31
-   |
-67 |       let recorded: Vec<&str> = mock
-   |  _______________________________^
-68 | |         .requests()
-   | |___________________^ creates a temporary value which is freed while still in use
-...
-71 |           .collect();
---
-error: could not compile `ruvio-subtitles` (test "offline") due to 1 previous error
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.51s
 ===== ruvio-net --all-targets --features test-support =====
 warning: unused workspace dependency `encoding_rs`
   --> Cargo.toml:62:1
@@ -145,4 +135,4 @@ warning: unused field `rust-version` in `workspace.package`
 help: consider removing the field `workspace.package.rust-version`
 warning: workspace (manifest) generated 7 warnings
     Checking ruvio-net v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-net)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.33s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.45s
