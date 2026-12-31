@@ -93,21 +93,8 @@
     [1m[94m|[0m
     [1m[94m= [0m[1mnote[0m: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
 
-[1m[33mwarning[0m: `ruvio-auth` (lib) generated 3 warnings (run `cargo fix --lib -p ruvio-auth` to apply 2 suggestions)
-[1m[33mwarning[0m: `ruvio-auth` (lib test) generated 3 warnings (3 duplicates)
-[1m[33mwarning[0m[1m: type `ServerPlaybackTargetRef` is more private than the item `StreamItem::server_target`[0m
-  [1m[94m--> [0mcrates/ruvio-models/src/stream.rs:62:5
-   [1m[94m|[0m
-[1m[94m62[0m [1m[94m|[0m     pub server_target: Option<ServerPlaybackTargetRef>,
-   [1m[94m|[0m     [1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[33mfield `StreamItem::server_target` is reachable at visibility `pub`[0m
-   [1m[94m|[0m
-[1m[92mnote[0m: but type `ServerPlaybackTargetRef` is only usable at visibility `pub(crate)`
-  [1m[94m--> [0mcrates/ruvio-models/src/stream.rs:88:1
-   [1m[94m|[0m
-[1m[94m88[0m [1m[94m|[0m pub(crate) struct ServerPlaybackTargetRef {
-   [1m[94m|[0m [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
-   [1m[94m= [0m[1mnote[0m: `#[warn(private_interfaces)]` on by default
-
+[1m[33mwarning[0m: `ruvio-auth` (lib) generated 3 warnings (1 duplicate) (run `cargo fix --lib -p ruvio-auth` to apply 2 suggestions)
+[1m[33mwarning[0m: `ruvio-auth` (lib test) generated 3 warnings (2 duplicates)
 [1m[92m   Compiling[0m ruvio-addons v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-addons)
 [1m[92m   Compiling[0m ruvio-player v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-player)
 [1m[33mwarning[0m[1m: unused import: `bail`[0m
@@ -118,12 +105,10 @@
   [1m[94m|[0m
   [1m[94m= [0m[1mnote[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-[1m[33mwarning[0m: `ruvio-models` (lib) generated 1 warning
 [1m[92m   Compiling[0m ruvio-subtitles v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-subtitles)
-[1m[92m   Compiling[0m ruvio-metadata v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-metadata)
-[1m[33mwarning[0m: `ruvio-addons` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-addons` to apply 1 suggestion)
-[1m[92m   Compiling[0m ruvio-usenet v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-usenet)
 [1m[92m   Compiling[0m ruvio-plugins v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-plugins)
+[1m[33mwarning[0m: `ruvio-addons` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-addons` to apply 1 suggestion)
+[1m[92m   Compiling[0m ruvio-profiles v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-profiles)
 [1m[33mwarning[0m[1m: unused imports: `HashMap` and `VecDeque`[0m
   [1m[94m--> [0mcrates/ruvio-plugins/src/dom.rs:15:24
    [1m[94m|[0m
@@ -132,30 +117,7 @@
    [1m[94m|[0m
    [1m[94m= [0m[1mnote[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-[1m[33mwarning[0m[1m: type `ServerPlaybackTargetRef` is more private than the item `stream::StreamItem::server_target`[0m
-  [1m[94m--> [0mcrates/ruvio-models/src/stream.rs:62:5
-   [1m[94m|[0m
-[1m[94m62[0m [1m[94m|[0m     pub server_target: Option<ServerPlaybackTargetRef>,
-   [1m[94m|[0m     [1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[33mfield `stream::StreamItem::server_target` is reachable at visibility `pub`[0m
-   [1m[94m|[0m
-[1m[92mnote[0m: but type `ServerPlaybackTargetRef` is only usable at visibility `pub(crate)`
-  [1m[94m--> [0mcrates/ruvio-models/src/stream.rs:88:1
-   [1m[94m|[0m
-[1m[94m88[0m [1m[94m|[0m pub(crate) struct ServerPlaybackTargetRef {
-   [1m[94m|[0m [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
-   [1m[94m= [0m[1mnote[0m: `#[warn(private_interfaces)]` on by default
-
-[1m[33mwarning[0m[1m: variable does not need to be mutable[0m
-   [1m[94m--> [0mcrates/ruvio-usenet/src/protocol.rs:399:13
-    [1m[94m|[0m
-[1m[94m399[0m [1m[94m|[0m     let mut set_param = |url: &mut url::Url, k: &str, v: &str| {
-    [1m[94m|[0m         [1m[94m----[0m[1m[33m^^^^^^^^^[0m
-    [1m[94m|[0m         [1m[94m|[0m
-    [1m[94m|[0m         [1m[94mhelp: remove this `mut`[0m
-    [1m[94m|[0m
-    [1m[94m= [0m[1mnote[0m: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
-
-[1m[92m   Compiling[0m ruvio-profiles v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-profiles)
+[1m[92m   Compiling[0m ruvio-usenet v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-usenet)
 [1m[33mwarning[0m[1m: method `register` is never used[0m
   [1m[94m--> [0mcrates/ruvio-plugins/src/dom.rs:76:12
    [1m[94m|[0m
@@ -196,7 +158,17 @@
 [1m[94m236[0m [1m[94m| [0m    fn prev_element_sibling(el: ElementRef[92m<'_>[0m) -> Option<ElementRef<'_>> {
     [1m[94m|[0m                                           [92m++++[0m
 
-[1m[33mwarning[0m: `ruvio-models` (lib test) generated 1 warning
+[1m[92m   Compiling[0m ruvio-metadata v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-metadata)
+[1m[33mwarning[0m[1m: variable does not need to be mutable[0m
+   [1m[94m--> [0mcrates/ruvio-usenet/src/protocol.rs:399:13
+    [1m[94m|[0m
+[1m[94m399[0m [1m[94m|[0m     let mut set_param = |url: &mut url::Url, k: &str, v: &str| {
+    [1m[94m|[0m         [1m[94m----[0m[1m[33m^^^^^^^^^[0m
+    [1m[94m|[0m         [1m[94m|[0m
+    [1m[94m|[0m         [1m[94mhelp: remove this `mut`[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mnote[0m: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
 [1m[92m   Compiling[0m ruvio-p2p v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-p2p)
 [1m[33mwarning[0m[1m: unused import: `anyhow`[0m
   [1m[94m--> [0mcrates/ruvio-p2p/src/lib.rs:12:14
@@ -243,8 +215,8 @@
 [1m[94m102[0m [1m[94m|[0m     text: &'a [u8],
     [1m[94m|[0m     [1m[33m^^^^[0m
 
-[1m[33mwarning[0m: `ruvio-p2p` (lib) generated 2 warnings (run `cargo fix --lib -p ruvio-p2p` to apply 2 suggestions)
 [1m[92m   Compiling[0m ruvio-ui v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-ui)
+[1m[33mwarning[0m: `ruvio-p2p` (lib) generated 2 warnings (run `cargo fix --lib -p ruvio-p2p` to apply 2 suggestions)
 [1m[92m   Compiling[0m ruvio-downloads v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-downloads)
 [1m[33mwarning[0m[1m: unused imports: `Deserialize` and `Serialize`[0m
   [1m[94m--> [0mcrates/ruvio-downloads/src/lib.rs:18:13
@@ -264,8 +236,8 @@
     [1m[94m|[0m
     [1m[94m= [0m[1mnote[0m: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
 
-[1m[33mwarning[0m: `ruvio-downloads` (lib) generated 2 warnings (run `cargo fix --lib -p ruvio-downloads` to apply 2 suggestions)
 [1m[92m   Compiling[0m ruvio-app v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-app)
+[1m[33mwarning[0m: `ruvio-downloads` (lib) generated 2 warnings (run `cargo fix --lib -p ruvio-downloads` to apply 2 suggestions)
 [1m[92m   Compiling[0m ruvio-audiosync v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-audiosync)
 [1m[33mwarning[0m[1m: unused import: `anyhow`[0m
   [1m[94m--> [0mcrates/ruvio-audiosync/src/vad.rs:10:14
@@ -276,6 +248,18 @@
    [1m[94m= [0m[1mnote[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
 [1m[33mwarning[0m: `ruvio-audiosync` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-audiosync` to apply 1 suggestion)
+[1m[92m   Compiling[0m ruvio-party v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-party)
+[1m[92m   Compiling[0m ruvio-library v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-library)
+[1m[92m   Compiling[0m ruvio-tracking v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-tracking)
+[1m[33mwarning[0m[1m: unused import: `anyhow`[0m
+ [1m[94m--> [0mcrates/ruvio-tracking/src/simkl.rs:5:14
+  [1m[94m|[0m
+[1m[94m5[0m [1m[94m|[0m use anyhow::{anyhow, bail, Result};
+  [1m[94m|[0m              [1m[33m^^^^^^[0m
+  [1m[94m|[0m
+  [1m[94m= [0m[1mnote[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+[1m[33mwarning[0m: `ruvio-plugins` (lib) generated 4 warnings (run `cargo fix --lib -p ruvio-plugins` to apply 3 suggestions)
 [1m[92m   Compiling[0m ruvio-trailer v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-trailer)
 [1m[92m   Compiling[0m ruvio-servers v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-servers)
 [1m[33mwarning[0m[1m: unused import: `bail`[0m
@@ -299,6 +283,8 @@
     [1m[94m|[0m [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
     [1m[94m= [0m[1mnote[0m: `#[warn(private_interfaces)]` on by default
 
+[1m[33mwarning[0m: `ruvio-usenet` (lib) generated 5 warnings (run `cargo fix --lib -p ruvio-usenet` to apply 1 suggestion)
+[1m[92m   Compiling[0m ruvio-ffi v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-ffi)
 [1m[33mwarning[0m: `ruvio-trailer` (lib) generated 1 warning
 [1m[92m   Compiling[0m ruvio-debrid v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-debrid)
 [1m[33mwarning[0m[1m: unused import: `build_magnet`[0m
@@ -309,11 +295,7 @@
    [1m[94m|[0m
    [1m[94m= [0m[1mnote[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-[1m[33mwarning[0m: `ruvio-usenet` (lib) generated 5 warnings (run `cargo fix --lib -p ruvio-usenet` to apply 1 suggestion)
 [1m[92m   Compiling[0m ruvio-updater v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-updater)
-[1m[33mwarning[0m: `ruvio-plugins` (lib) generated 4 warnings (run `cargo fix --lib -p ruvio-plugins` to apply 3 suggestions)
-[1m[92m   Compiling[0m ruvio-ffi v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-ffi)
-[1m[92m   Compiling[0m ruvio-sync v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-sync)
 [1m[33mwarning[0m[1m: fields `id` and `name` are never read[0m
    [1m[94m--> [0mcrates/ruvio-debrid/src/providers.rs:133:5
     [1m[94m|[0m
@@ -328,32 +310,21 @@
     [1m[94m= [0m[1mnote[0m: `TorBoxTorrent` has a derived impl for the trait `Debug`, but this is intentionally ignored during dead code analysis
     [1m[94m= [0m[1mnote[0m: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
 
+[1m[33mwarning[0m: `ruvio-tracking` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-tracking` to apply 1 suggestion)
+[1m[92m   Compiling[0m ruvio-sync v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-sync)
 [1m[33mwarning[0m: `ruvio-servers` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-servers` to apply 1 suggestion)
-[1m[92m   Compiling[0m ruvio-party v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-party)
-[1m[92m   Compiling[0m ruvio-library v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-library)
-[1m[92m   Compiling[0m ruvio-tracking v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-tracking)
-[1m[33mwarning[0m[1m: unused import: `anyhow`[0m
- [1m[94m--> [0mcrates/ruvio-tracking/src/simkl.rs:5:14
-  [1m[94m|[0m
-[1m[94m5[0m [1m[94m|[0m use anyhow::{anyhow, bail, Result};
-  [1m[94m|[0m              [1m[33m^^^^^^[0m
-  [1m[94m|[0m
-  [1m[94m= [0m[1mnote[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
-
 [1m[33mwarning[0m: `ruvio-debrid` (lib) generated 2 warnings (run `cargo fix --lib -p ruvio-debrid` to apply 1 suggestion)
 [1m[92m   Compiling[0m ruvio-desktop v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-desktop)
 [1m[33mwarning[0m: `ruvio-downloads` (lib test) generated 2 warnings (2 duplicates)
 [1m[33mwarning[0m: `ruvio-audiosync` (lib test) generated 1 warning (1 duplicate)
-[1m[91merror[0m[1m: type `stream::ServerPlaybackTargetRef` is private[0m
-   [1m[94m--> [0mcrates/ruvio-addons/tests/probe.rs:220:31
-    [1m[94m|[0m
-[1m[94m220[0m [1m[94m|[0m         "serverTarget": match &it.server_target {
-    [1m[94m|[0m                               [1m[91m^^^^^^^^^^^^^^^^^[0m [1m[91mprivate type[0m
-
-[1m[91merror[0m: could not compile `ruvio-addons` (test "probe") due to 1 previous error
-[1m[33mwarning[0m: build failed, waiting for other jobs to finish...
-[1m[33mwarning[0m: `ruvio-tracking` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-tracking` to apply 1 suggestion)
 [1m[33mwarning[0m: `ruvio-usenet` (lib test) generated 5 warnings (5 duplicates)
+[1m[33mwarning[0m: `ruvio-servers` (lib test) generated 1 warning (1 duplicate)
+[1m[33mwarning[0m: `ruvio-trailer` (lib test) generated 1 warning (1 duplicate)
+[1m[33mwarning[0m: `ruvio-addons` (lib test) generated 1 warning (1 duplicate)
+[1m[33mwarning[0m: `ruvio-p2p` (lib test) generated 2 warnings (2 duplicates)
+[1m[33mwarning[0m: `ruvio-plugins` (lib test) generated 4 warnings (4 duplicates)
+[1m[33mwarning[0m: `ruvio-tracking` (lib test) generated 1 warning (1 duplicate)
+[1m[33mwarning[0m: `ruvio-debrid` (lib test) generated 2 warnings (2 duplicates)
 [1m[33mwarning[0m[1m: unused dependency `thiserror`[0m
   [1m[94m--> [0mcrates/ruvio-config/Cargo.toml:13:1
    [1m[94m|[0m
@@ -431,3 +402,492 @@
    [1m[94m= [0m[1mnote[0m: `cargo::unused_dependencies` is set to `warn` by default
 [1m[96mhelp[0m: consider removing the dependency on `async-trait`
 [1m[33mwarning[0m: `ruvio-trailer` (manifest) generated 1 warning
+[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 19.83s
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/ruvio-addons/adb94b2f15c7685a/out/ruvio_addons-adb94b2f15c7685a)
+
+running 4 tests
+test manifest::tests::resolve_relative_logo ... ok
+test manifest::tests::transport_urls ... ok
+test manifest::tests::manifest_defaults_and_resources ... ok
+test stream_parser::tests::parses_direct_and_client_resolve_streams ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m tests/probe.rs (target/debug/build/ruvio-addons/a6f9699f2cc2119c/out/probe-a6f9699f2cc2119c)
+
+running 1 test
+test probe_matches_kotlin_golden ... FAILED
+
+failures:
+
+---- probe_matches_kotlin_golden stdout ----
+
+thread 'probe_matches_kotlin_golden' (3904) panicked at crates/ruvio-addons/tests/probe.rs:321:5:
+8 probe mismatch(es):
+
+m4_nulls_unknown:
+  expected {"behaviorHints":{"adult":false,"configurable":false,"configurationRequired":false,"p2p":false},"catalogs":[{"extra":[{"defaultValue":null,"isRequired":false,"name":"opt","options":["a","7"],"optionsLimit":3}],"extraRequired":[],"id":"c","name":"c","showInHome":null,"type":"movie"}],"description":"","id":"org.example.nulls","idPrefixes":["tt"],"logoUrl":null,"name":"Nulls","resources":[{"idPrefixes":["tt"],"name":"stream","types":["42","movie"]}],"transportUrl":"https://example.org/nulls.json","types":["42","movie"],"version":"1"}
+  actual   {"behaviorHints":{"adult":false,"configurable":false,"configurationRequired":false,"p2p":false},"catalogs":[{"extra":[{"defaultValue":null,"isRequired":false,"name":"opt","options":["a"],"optionsLimit":3}],"extraRequired":[],"id":"c","name":"c","showInHome":null,"type":"movie"}],"description":"","id":"org.example.nulls","idPrefixes":["tt"],"logoUrl":null,"name":"Nulls","resources":[{"idPrefixes":["tt"],"name":"stream","types":["movie"]}],"transportUrl":"https://example.org/nulls.json","types":["movie"],"version":"1"}
+
+m5_root_logo:
+  expected {"behaviorHints":{"adult":false,"configurable":false,"configurationRequired":false,"p2p":false},"catalogs":[],"description":"","id":"org.example.rootlogo","idPrefixes":[],"logoUrl":"https://example.com:8080/a/b/assets/logo.png","name":"Root Logo","resources":[],"transportUrl":"https://example.com:8080/a/b/manifest.json?x=1","types":[],"version":"1"}
+  actual   {"behaviorHints":{"adult":false,"configurable":false,"configurationRequired":false,"p2p":false},"catalogs":[],"description":"","id":"org.example.rootlogo","idPrefixes":[],"logoUrl":"https://example.com:8080/assets/logo.png","name":"Root Logo","resources":[],"transportUrl":"https://example.com:8080/a/b/manifest.json?x=1","types":[],"version":"1"}
+
+m6_protocol_relative_logo:
+  expected {"behaviorHints":{"adult":false,"configurable":false,"configurationRequired":false,"p2p":false},"catalogs":[],"description":"","id":"org.example.protorel","idPrefixes":[],"logoUrl":"https://cdn.example.com/l.png","name":"Proto Rel","resources":[],"transportUrl":"https://example.com/manifest.json","types":[],"version":"1"}
+  actual   {"behaviorHints":{"adult":false,"configurable":false,"configurationRequired":false,"p2p":false},"catalogs":[],"description":"","id":"org.example.protorel","idPrefixes":[],"logoUrl":"https:cdn.example.com/l.png","name":"Proto Rel","resources":[],"transportUrl":"https://example.com/manifest.json","types":[],"version":"1"}
+
+s1_basic:
+  expected [{"addonId":"addon:probe","addonLogo":null,"addonName":"Probe Addon","badges":[],"behaviorHints":{"bingeGroup":null,"clearKeys":null,"filename":null,"notWebReady":false,"proxyHeaders":null,"videoHash":null,"videoSize":null},"clientResolve":null,"debridCacheStatus":null,"debridResolved":false,"description":"Tít le ☃","externalSubtitles":[],"externalUrl":null,"fileIdx":2,"fileMustInclude":null,"infoHash":null,"name":"Streamy","nzbServers":[],"nzbUrl":null,"publishedAt":null,"serverTarget":null,"sourceName":null,"sources":["a.com","42","b.com"],"streamType":"movie","title":"Tít le ☃","url":"https://x/v.mkv","usenetEpisode":null,"usenetLabel":null,"usenetSeason":null,"ytId":null}]
+  actual   [{"addonId":"addon:probe","addonLogo":null,"addonName":"Probe Addon","badges":[],"behaviorHints":{"bingeGroup":null,"clearKeys":null,"filename":null,"notWebReady":false,"proxyHeaders":null,"videoHash":null,"videoSize":null},"clientResolve":null,"debridCacheStatus":null,"debridResolved":false,"description":"Tít le ☃","externalSubtitles":[],"externalUrl":null,"fileIdx":2,"fileMustInclude":null,"infoHash":null,"name":"Streamy","nzbServers":[],"nzbUrl":null,"publishedAt":null,"serverTarget":null,"sourceName":null,"sources":["a.com","b.com"],"streamType":"movie","title":"Tít le ☃","url":"https://x/v.mkv","usenetEpisode":null,"usenetLabel":null,"usenetSeason":null,"ytId":null}]
+
+s4_clientresolve:
+  expected [{"addonId":"addon:probe","addonLogo":null,"addonName":"Probe Addon","badges":[],"behaviorHints":{"bingeGroup":null,"clearKeys":null,"filename":null,"notWebReady":false,"proxyHeaders":null,"videoHash":null,"videoSize":null},"clientResolve":{"episode":3,"fileIdx":1,"filename":"movie.mkv","infoHash":"abcdef0123456789abcdef0123456789abcdef01","isCached":true,"magnetUri":"magnet:?xt=urn:btih:abc","mediaId":"tmdb:1","mediaOnlyId":"99","mediaType":"movie","season":2,"service":"realdebrid","serviceExtension":"mkv","serviceIndex":0,"sources":["tracker:udp://t.example/ann"],"stream":{"raw":{"filename":"raw.mkv","folderSize":5,"indexer":"idx","network":"net","parsed":{"audio":["Atmos"],"bitDepth":"10","channels":["5.1"],"codec":"hevc","duration":7200000,"edition":"DC","episodes":[3],"extended":true,"group":"GRP","hdr":["DV"],"languages":["en"],"network":"NF","parsedTitle":"Parsed Title","quality":"WEB-DL","rawTitle":"Raw Title","remastered":null,"resolution":"2160p","seasons":[1,2],"theatrical":false,"unrated":null,"year":2024},"size":999,"torrentName":"Raw.Torrent","tracker":"udp://tracker.example"}},"title":"CR Title","torrentName":"Torrent.Name","type":"debrid"},"debridCacheStatus":null,"debridResolved":false,"description":null,"externalSubtitles":[],"externalUrl":null,"fileIdx":null,"fileMustInclude":null,"infoHash":null,"name":null,"nzbServers":[],"nzbUrl":null,"publishedAt":null,"serverTarget":null,"sourceName":null,"sources":[],"streamType":null,"title":null,"url":null,"usenetEpisode":null,"usenetLabel":null,"usenetSeason":null,"ytId":null}]
+  actual   [{"addonId":"addon:probe","addonLogo":null,"addonName":"Probe Addon","badges":[],"behaviorHints":{"bingeGroup":null,"clearKeys":null,"filename":null,"notWebReady":false,"proxyHeaders":null,"videoHash":null,"videoSize":null},"clientResolve":{"episode":3,"fileIdx":1,"filename":"movie.mkv","infoHash":"abcdef0123456789abcdef0123456789abcdef01","isCached":true,"magnetUri":"magnet:?xt=urn:btih:abc","mediaId":"tmdb:1","mediaOnlyId":"99","mediaType":"movie","season":2,"service":"realdebrid","serviceExtension":"mkv","serviceIndex":0,"sources":["tracker:udp://t.example/ann"],"stream":{"raw":{"filename":"raw.mkv","folderSize":5,"indexer":"idx","network":"net","parsed":{"audio":["Atmos"],"bitDepth":null,"channels":["5.1"],"codec":"hevc","duration":7200000,"edition":"DC","episodes":[3],"extended":true,"group":"GRP","hdr":["DV"],"languages":["en"],"network":"NF","parsedTitle":null,"quality":"WEB-DL","rawTitle":null,"remastered":null,"resolution":"2160p","seasons":[1,2],"theatrical":false,"unrated":null,"year":2024},"size":999,"torrentName":"Raw.Torrent","tracker":"udp://tracker.example"}},"title":"CR Title","torrentName":"Torrent.Name","type":"debrid"},"debridCacheStatus":null,"debridResolved":false,"description":null,"externalSubtitles":[],"externalUrl":null,"fileIdx":null,"fileMustInclude":null,"infoHash":null,"name":null,"nzbServers":[],"nzbUrl":null,"publishedAt":null,"serverTarget":null,"sourceName":null,"sources":[],"streamType":null,"title":null,"url":null,"usenetEpisode":null,"usenetLabel":null,"usenetSeason":null,"ytId":null}]
+
+s5_proxy_headers:
+  expected [{"addonId":"addon:probe","addonLogo":null,"addonName":"Probe Addon","badges":[],"behaviorHints":{"bingeGroup":null,"clearKeys":null,"filename":null,"notWebReady":true,"proxyHeaders":{"request":{"A":"1","C":"5"},"response":null},"videoHash":null,"videoSize":null},"clientResolve":null,"debridCacheStatus":null,"debridResolved":false,"description":null,"externalSubtitles":[],"externalUrl":null,"fileIdx":null,"fileMustInclude":null,"infoHash":null,"name":null,"nzbServers":[],"nzbUrl":null,"publishedAt":null,"serverTarget":null,"sourceName":null,"sources":[],"streamType":null,"title":null,"url":"https://x/1","usenetEpisode":null,"usenetLabel":null,"usenetSeason":null,"ytId":null},{"addonId":"addon:probe","addonLogo":null,"addonName":"Probe Addon","badges":[],"behaviorHints":{"bingeGroup":null,"clearKeys":null,"filename":null,"notWebReady":false,"proxyHeaders":null,"videoHash":null,"videoSize":null},"clientResolve":null,"debridCacheStatus":null,"debridResolved":false,"description":null,"externalSubtitles":[],"externalUrl":null,"fileIdx":null,"fileMustInclude":null,"infoHash":null,"name":null,"nzbServers":[],"nzbUrl":null,"publishedAt":null,"serverTarget":null,"sourceName":null,"sources":[],"streamType":null,"title":null,"url":"https://x/2","usenetEpisode":null,"usenetLabel":null,"usenetSeason":null,"ytId":null}]
+  actual   [{"addonId":"addon:probe","addonLogo":null,"addonName":"Probe Addon","badges":[],"behaviorHints":{"bingeGroup":null,"clearKeys":null,"filename":null,"notWebReady":true,"proxyHeaders":{"request":{"A":"1"},"response":null},"videoHash":null,"videoSize":null},"clientResolve":null,"debridCacheStatus":null,"debridResolved":false,"description":null,"externalSubtitles":[],"externalUrl":null,"fileIdx":null,"fileMustInclude":null,"infoHash":null,"name":null,"nzbServers":[],"nzbUrl":null,"publishedAt":null,"serverTarget":null,"sourceName":null,"sources":[],"streamType":null,"title":null,"url":"https://x/1","usenetEpisode":null,"usenetLabel":null,"usenetSeason":null,"ytId":null},{"addonId":"addon:probe","addonLogo":null,"addonName":"Probe Addon","badges":[],"behaviorHints":{"bingeGroup":null,"clearKeys":null,"filename":null,"notWebReady":false,"proxyHeaders":null,"videoHash":null,"videoSize":null},"clientResolve":null,"debridCacheStatus":null,"debridResolved":false,"description":null,"externalSubtitles":[],"externalUrl":null,"fileIdx":null,"fileMustInclude":null,"infoHash":null,"name":null,"nzbServers":[],"nzbUrl":null,"publishedAt":null,"serverTarget":null,"sourceName":null,"sources":[],"streamType":null,"title":null,"url":"https://x/2","usenetEpisode":null,"usenetLabel":null,"usenetSeason":null,"ytId":null}]
+
+s6_clearkeys:
+  expected [{"addonId":"addon:probe","addonLogo":null,"addonName":"Probe Addon","badges":[],"behaviorHints":{"bingeGroup":null,"clearKeys":"00112233445566778899aabbccddeeff:ffeeddccbbaa99887766554433221100","filename":null,"notWebReady":false,"proxyHeaders":null,"videoHash":null,"videoSize":null},"clientResolve":null,"debridCacheStatus":null,"debridResolved":false,"description":null,"externalSubtitles":[],"externalUrl":null,"fileIdx":null,"fileMustInclude":null,"infoHash":null,"name":null,"nzbServers":[],"nzbUrl":null,"publishedAt":null,"serverTarget":null,"sourceName":null,"sources":[],"streamType":null,"title":null,"url":"https://x/ck1","usenetEpisode":null,"usenetLabel":null,"usenetSeason":null,"ytId":null},{"addonId":"addon:probe","addonLogo":null,"addonName":"Probe Addon","badges":[],"behaviorHints":{"bingeGroup":null,"clearKeys":"000102030405060708090a0b0c0d0e0f:000102030405060708090a0b0c0d0e0f","filename":null,"notWebReady":false,"proxyHeaders":null,"videoHash":null,"videoSize":null},"clientResolve":null,"debridCacheStatus":null,"debridResolved":false,"description":null,"externalSubtitles":[],"externalUrl":null,"fileIdx":null,"fileMustInclude":null,"infoHash":null,"name":null,"nzbServers":[],"nzbUrl":null,"publishedAt":null,"serverTarget":null,"sourceName":null,"sources":[],"streamType":null,"title":null,"url":"https://x/ck2","usenetEpisode":null,"usenetLabel":null,"usenetSeason":null,"ytId":null},{"addonId":"addon:probe","addonLogo":null,"addonName":"Probe Addon","badges":[],"behaviorHints":{"bingeGroup":null,"clearKeys":"000102030405060708090a0b0c0d0e0f:000102030405060708090a0b0c0d0e0f","filename":null,"notWebReady":false,"proxyHeaders":null,"videoHash":null,"videoSize":null},"clientResolve":null,"debridCacheStatus":null,"debridResolved":false,"description":null,"externalSubtitles":[],"externalUrl":null,"fileIdx":null,"fileMustInclude":null,"infoHash":null,"name":null,"nzbServers":[],"nzbUrl":null,"publishedAt":null,"serverTarget":null,"sourceName":null,"sources":[],"streamType":null,"title":null,"url":"https://x/ck3","usenetEpisode":null,"usenetLabel":null,"usenetSeason":null,"ytId":null}]
+  actual   [{"addonId":"addon:probe","addonLogo":null,"addonName":"Probe Addon","badges":[],"behaviorHints":{"bingeGroup":null,"clearKeys":"00112233-4455-6677-8899-aabbccddeeff:FFEEDDCCBBAA99887766554433221100","filename":null,"notWebReady":false,"proxyHeaders":null,"videoHash":null,"videoSize":null},"clientResolve":null,"debridCacheStatus":null,"debridResolved":false,"description":null,"externalSubtitles":[],"externalUrl":null,"fileIdx":null,"fileMustInclude":null,"infoHash":null,"name":null,"nzbServers":[],"nzbUrl":null,"publishedAt":null,"serverTarget":null,"sourceName":null,"sources":[],"streamType":null,"title":null,"url":"https://x/ck1","usenetEpisode":null,"usenetLabel":null,"usenetSeason":null,"ytId":null},{"addonId":"addon:probe","addonLogo":null,"addonName":"Probe Addon","badges":[],"behaviorHints":{"bingeGroup":null,"clearKeys":null,"filename":null,"notWebReady":false,"proxyHeaders":null,"videoHash":null,"videoSize":null},"clientResolve":null,"debridCacheStatus":null,"debridResolved":false,"description":null,"externalSubtitles":[],"externalUrl":null,"fileIdx":null,"fileMustInclude":null,"infoHash":null,"name":null,"nzbServers":[],"nzbUrl":null,"publishedAt":null,"serverTarget":null,"sourceName":null,"sources":[],"streamType":null,"title":null,"url":"https://x/ck2","usenetEpisode":null,"usenetLabel":null,"usenetSeason":null,"ytId":null},{"addonId":"addon:probe","addonLogo":null,"addonName":"Probe Addon","badges":[],"behaviorHints":{"bingeGroup":null,"clearKeys":"000102030405060708090a0b0c0d0e0f:AAECAwQFBgcICQoLDA0ODw;not-a-pair","filename":null,"notWebReady":false,"proxyHeaders":null,"videoHash":null,"videoSize":null},"clientResolve":null,"debridCacheStatus":null,"debridResolved":false,"description":null,"externalSubtitles":[],"externalUrl":null,"fileIdx":null,"fileMustInclude":null,"infoHash":null,"name":null,"nzbServers":[],"nzbUrl":null,"publishedAt":null,"serverTarget":null,"sourceName":null,"sources":[],"streamType":null,"title":null,"url":"https://x/ck3","usenetEpisode":null,"usenetLabel":null,"usenetSeason":null,"ytId":null}]
+
+s8_edge:
+  expected [{"addonId":"addon:probe","addonLogo":"https://example.com/logo.png","addonName":"Probe Addon","badges":[],"behaviorHints":{"bingeGroup":null,"clearKeys":null,"filename":null,"notWebReady":false,"proxyHeaders":null,"videoHash":null,"videoSize":null},"clientResolve":null,"debridCacheStatus":null,"debridResolved":false,"description":null,"externalSubtitles":[],"externalUrl":null,"fileIdx":null,"fileMustInclude":"pack","infoHash":null,"name":null,"nzbServers":["news.example.com","9"],"nzbUrl":"https://nzb.example/x.nzb","publishedAt":null,"serverTarget":null,"sourceName":null,"sources":[],"streamType":null,"title":null,"url":null,"usenetEpisode":null,"usenetLabel":null,"usenetSeason":null,"ytId":null}]
+  actual   [{"addonId":"addon:probe","addonLogo":"https://example.com/logo.png","addonName":"Probe Addon","badges":[],"behaviorHints":{"bingeGroup":null,"clearKeys":null,"filename":null,"notWebReady":false,"proxyHeaders":null,"videoHash":null,"videoSize":null},"clientResolve":null,"debridCacheStatus":null,"debridResolved":false,"description":null,"externalSubtitles":[],"externalUrl":null,"fileIdx":null,"fileMustInclude":"pack","infoHash":null,"name":null,"nzbServers":["news.example.com"],"nzbUrl":"https://nzb.example/x.nzb","publishedAt":null,"serverTarget":null,"sourceName":null,"sources":[],"streamType":null,"title":null,"url":null,"usenetEpisode":null,"usenetLabel":null,"usenetSeason":null,"ytId":null}]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    probe_matches_kotlin_golden
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+[1m[91merror[0m: test failed, to rerun pass `-p ruvio-addons --test probe`
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/ruvio-app/196d0094fd0ab1de/out/ruvio_app-196d0094fd0ab1de)
+
+running 1 test
+test tests::in_memory_app_opens ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/ruvio-audiosync/bb3c97aa090f6698/out/ruvio_audiosync-bb3c97aa090f6698)
+
+running 4 tests
+test align::tests::timeline_from_cues ... ok
+test align::tests::zero_offset_when_aligned ... ok
+test vad::tests::energy_vad_detects_tone_bursts ... ok
+test tests::finds_shifted_offset ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/ruvio-auth/5aa882d5358a962d/out/ruvio_auth-5aa882d5358a962d)
+
+running 2 tests
+test device_link::tests::code_formatting ... ok
+test device_link::tests::device_name_formatting ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/ruvio-config/818a5d8cbeb35f5e/out/ruvio_config-818a5d8cbeb35f5e)
+
+running 2 tests
+test tests::fallback_rewrites_primary_prefix ... ok
+test tests::private_hosts_are_not_public ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/ruvio-debrid/801f5c08a9ed1925/out/ruvio_debrid-801f5c08a9ed1925)
+
+running 1 test
+test formatter::tests::template_expansion ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/main.rs (target/debug/build/ruvio-desktop/e4612441346b0b2b/out/ruvio_desktop-e4612441346b0b2b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/ruvio-downloads/ce4c57bfd599a410/out/ruvio_downloads-ce4c57bfd599a410)
+
+running 1 test
+test tests::partial_path_naming ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/ruvio-ffi/a3c10b5f90e4da20/out/ruvio_ffi-a3c10b5f90e4da20)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/ruvio-library/89ec3ea854172230/out/ruvio_library-89ec3ea854172230)
+
+running 3 tests
+test tests::compact_timestamp_decodes ... ok
+test tests::continue_watching_filters_completed ... ok
+test tests::next_episode_skips_watched_and_specials ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/ruvio-metadata/9f91fe73c30f15d8/out/ruvio_metadata-9f91fe73c30f15d8)
+
+running 1 test
+test tests::url_building ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/ruvio-models/677829fe3eef3c65/out/ruvio_models-677829fe3eef3c65)
+
+running 5 tests
+test party::tests::code_normalization ... ok
+test party::tests::shareable_url_rules ... ok
+test party::tests::playback_wire_names ... ok
+test stream::tests::magnet_is_not_playable_direct ... ok
+test stream::tests::torrent_scheme_file_idx ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/ruvio-net/91bacea8d705d8b3/out/ruvio_net-91bacea8d705d8b3)
+
+running 3 tests
+test tests::cooldown_rules ... ok
+test tests::safe_retry_rules ... ok
+test tests::retry_after_parsing ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/ruvio-p2p/e28289df7dbf95f2/out/ruvio_p2p-e28289df7dbf95f2)
+
+running 2 tests
+test tests::cache_capacity_rules ... ok
+test tests::magnet_from_stream ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/ruvio-party/0d943ceebf735a1a/out/ruvio_party-0d943ceebf735a1a)
+
+running 5 tests
+test sync::tests::correction_thresholds ... ok
+test sync::tests::reported_gap_rounds_to_steps ... ok
+test tests::chat_dedupes_by_client_id ... ok
+test sync::tests::expected_position_advances_with_rate ... ok
+test tests::clock_keeps_best_sample ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/ruvio-player/0b7725d9d63e58f8/out/ruvio_player-0b7725d9d63e58f8)
+
+running 7 tests
+test matroska::tests::parses_chapters_from_synthetic_ebml ... ok
+test matroska::tests::rejects_non_ebml ... ok
+test skip::tests::classifies_chapters ... ok
+test skip::tests::rejects_scene_named_chapters ... ok
+test tests::chapter_normalization ... ok
+test tests::launch_store_caps_at_eight ... ok
+test tests::subtitle_extras_segment ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/ruvio-plugins/6f0eb9078e7b07ea/out/ruvio_plugins-6f0eb9078e7b07ea)
+
+running 16 tests
+test runtime::digest_tests::algo_name_normalization ... ok
+test runtime::digest_tests::md5_known_vectors ... ok
+test runtime::digest_tests::sha1_known_vectors ... ok
+test runtime::digest_tests::unknown_algorithm_is_an_error ... ok
+test runtime::digest_tests::sha2_known_vectors ... ok
+test runtime::digest_tests::crypto_subtle_digest_end_to_end ... ok
+test runtime::teardown_tests::host_fn_in_top_level_const_tears_down ... ok
+test runtime::teardown_tests::host_fn_on_object_prototype_tears_down ... ok
+test runtime::teardown_tests::host_fn_nonconfigurable_global_tears_down ... ok
+test runtime::teardown_tests::rejecting_scraper_tears_down ... ok
+test runtime::teardown_tests::throwing_scraper_tears_down ... ok
+test runtime::teardown_tests::top_level_throw_tears_down ... ok
+test tests::parses_results_with_object_url ... ok
+test runtime::teardown_tests::pending_timer_tears_down ... ok
+test runtime::teardown_tests::pending_promise_tears_down_on_timeout ... ok
+test runtime::teardown_tests::timeout_with_awaited_timer_tears_down ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.54s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/ruvio-profiles/4287ea1576d10f2d/out/ruvio_profiles-4287ea1576d10f2d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/ruvio-servers/454e5165ef1eb3ac/out/ruvio_servers-454e5165ef1eb3ac)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/ruvio-storage/b34aa42f44d7fa01/out/ruvio_storage-b34aa42f44d7fa01)
+
+running 1 test
+test tests::memory_store_roundtrip_and_cleaner ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/ruvio-subtitles/552f2414266a725d/out/ruvio_subtitles-552f2414266a725d)
+
+running 7 tests
+test format::tests::detects_formats ... ok
+test format::tests::parses_ass_dialogue ... ok
+test format::tests::parses_srt ... ok
+test format::tests::round_trips ... ok
+test tests::language_normalization ... ok
+test tests::parses_addon_subtitles ... ok
+test tests::sdh_stripping ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/ruvio-supabase/00f673ff7200e6e6/out/ruvio_supabase-00f673ff7200e6e6)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/ruvio-sync/0d54cec6e78be20d/out/ruvio_sync-0d54cec6e78be20d)
+
+running 1 test
+test engine::tests::merge_prefers_newer ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/ruvio-tracking/d45bdb31c148a91b/out/ruvio_tracking-d45bdb31c148a91b)
+
+running 1 test
+test simkl::tests::pkce_material_shape ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/ruvio-trailer/cdafb17d02568d5e/out/ruvio_trailer-cdafb17d02568d5e)
+
+running 4 tests
+test tests::candidate_sort_order ... ok
+test tests::sn_host_replacement ... ok
+test tests::hls_best_variant ... ok
+test tests::extracts_ids ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/ruvio-ui/f5c42e8e68e29783/out/ruvio_ui-f5c42e8e68e29783)
+
+running 12 tests
+test format::tests::formats ... ok
+test nav::tests::tab_names_round_trip ... ok
+test state::tests::downloads_prefers_library_tab ... ok
+test nav::tests::route_chrome_rules ... ok
+test state::tests::single_top_dedupes ... ok
+test state::tests::stacks_preserved_across_tabs ... ok
+test theme::tests::amoled_forces_black_background ... ok
+test theme::tests::breakpoints_classify ... ok
+test theme::tests::palettes_match_kotlin_hex ... ok
+test viewmodel::tests::card_from_preview ... ok
+test viewmodel::tests::continue_watching_fraction_and_remaining ... ok
+test viewmodel::tests::detail_meta_line ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/ruvio-updater/862fdaff9fdc8cd1/out/ruvio_updater-862fdaff9fdc8cd1)
+
+running 3 tests
+test tests::semver_ordering_with_prerelease ... ok
+test tests::abi_preference ... ok
+test tests::stable_channel_skips_prereleases ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/ruvio-usenet/ceac0a328c79b2e8/out/ruvio_usenet-ceac0a328c79b2e8)
+
+running 18 tests
+test languages::tests::code_normalization ... ok
+test protocol::tests::error_documents_map ... ok
+test dates::tests::epoch_counts ... ok
+test dates::tests::rfc1123_dates ... ok
+test protocol::tests::parses_caps ... ok
+test protocol::tests::search_url_id_params ... ok
+test sidecar::tests::ports_classify ... ok
+test sidecar::tests::stream_url_encoding ... ok
+test sources::tests::provider_server_url ... ok
+test urls::tests::canonicalizes ... ok
+test urls::tests::endpoint_joining ... ok
+test protocol::tests::parses_search_results ... ok
+test xml::tests::cdata_and_entities ... ok
+test xml::tests::parses_rss_with_namespaced_attrs ... ok
+test xml::tests::rejects_doctype ... ok
+test languages::tests::title_scan_finds_languages ... ok
+test urls::tests::validates_hosts ... ok
+test protocol::tests::matches_episode_titles ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+[1m[92m   Doc-tests[0m ruvio_addons
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m ruvio_app
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m ruvio_audiosync
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m ruvio_auth
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m ruvio_config
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m ruvio_debrid
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m ruvio_downloads
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m ruvio_ffi
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m ruvio_library
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m ruvio_metadata
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m ruvio_models
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m ruvio_net
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m ruvio_p2p
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m ruvio_party
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m ruvio_player
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m ruvio_plugins
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m ruvio_profiles
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m ruvio_servers
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m ruvio_storage
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m ruvio_subtitles
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m ruvio_supabase
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m ruvio_sync
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m ruvio_tracking
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m ruvio_trailer
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m ruvio_ui
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m ruvio_updater
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m ruvio_usenet
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[91merror[0m: 1 target failed:
+    `-p ruvio-addons --test probe`
