@@ -1,13 +1,14 @@
 name: Rust workspace CI
 
 # Phase 0 compile gate (build plan v3): cargo check --workspace
-# --all-targets --keep-going until green, then frozen/tagged. No
-# cargo test in this phase (Phase 0.5). The Android job cross-builds
-# ruvio-ffi for arm64-v8a only.
+# --all-targets --keep-going (green, tagged phase0-compile-green).
+# Phase 0.5: cargo test --workspace --no-fail-fast job; all offline
+# tests pass, none ignored. The Android job cross-builds ruvio-ffi
+# for arm64-v8a only.
 #
-# Note: failure logs are read from the Actions UI / gh CLI. (An
-# earlier ci-logs commit-back mechanism was removed at the Phase 0
-# freeze per plan v3 rule 7.)
+# Note: failure logs are read from the Actions UI / gh CLI. (A
+# temporary ci-logs commit-back mechanism used for triage was
+# removed again per plan v3 rule 7.)
 
 on:
   push:
@@ -54,8 +55,6 @@ jobs:
     name: cargo test --workspace --no-fail-fast
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -80,25 +79,6 @@ jobs:
         run: |
           set -o pipefail
           cargo test --workspace --no-fail-fast 2>&1 | tee test.log
-
-      # Temporary triage aid (Phase 0.5): publish the failure log to
-      # ci-logs/test.log.txt on this branch so it can be read back via
-      # git. Removed before merge per build plan v3 rule 7. The test
-      # output contains no secrets (offline unit tests only).
-      - name: Publish test log to ci-logs
-        if: failure()
-        run: |
-          mkdir -p "$RUNNER_TEMP/ci-logs"
-          sed 's/\x1b\[[0-9;]*m//g' test.log > "$RUNNER_TEMP/test-clean.log" || true
-          { echo "cargo test --workspace --no-fail-fast failed"; echo '--- test result summaries ---'; grep '^test result:' "$RUNNER_TEMP/test-clean.log" || true; echo '--- FAILED lines ---'; grep 'FAILED' "$RUNNER_TEMP/test-clean.log" || true; echo '--- failures blocks ---'; grep -A 300 '^failures:$' "$RUNNER_TEMP/test-clean.log" || true; echo '--- tail ---'; tail -n 4000 "$RUNNER_TEMP/test-clean.log"; } > "$RUNNER_TEMP/ci-logs/test.log.txt"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -qB ci-publish "origin/${GITHUB_REF_NAME}"
-          mkdir -p ci-logs
-          cp "$RUNNER_TEMP/ci-logs/test.log.txt" ci-logs/test.log.txt
-          git add ci-logs/test.log.txt
-          git commit -q -m "ci: test log [skip ci]"
-          git push -q origin "ci-publish:${GITHUB_REF_NAME}"
 
   android-ffi:
     name: cargo-ndk build ruvio-ffi (arm64-v8a)
