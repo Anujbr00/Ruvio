@@ -261,20 +261,11 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
         }
         // __host_crypto_digest(algo, bytes[]) -> hex. The JS polyfill normalizes
         // strings/ArrayBuffers/TypedArrays to a plain byte array before calling.
-        // SHA-224/256/384/512 are real; SHA-1/MD5 fall back to SHA-256 (see gaps doc).
+        // All listed algorithms are real implementations; unknown names fall
+        // back to SHA-256 for compatibility.
         {
             let f = Function::new(ctx.clone(), Async(move |algo: String, bytes: Vec<u8>| {
-                async move {
-                    use sha2::Digest as _;
-                    let normalized: String = algo.to_ascii_lowercase().chars().filter(|c| c.is_ascii_alphanumeric()).collect();
-                    let digest: Vec<u8> = match normalized.as_str() {
-                        "sha224" => sha2::Sha224::digest(&bytes).to_vec(),
-                        "sha384" => sha2::Sha384::digest(&bytes).to_vec(),
-                        "sha512" => sha2::Sha512::digest(&bytes).to_vec(),
-                        _ => sha2::Sha256::digest(&bytes).to_vec(),
-                    };
-                    digest.iter().map(|b| format!("{b:02x}")).collect::<String>()
-                }
+                async move { crypto_digest_hex(&algo, &bytes) }
             }))?;
             ctx.globals().set("__host_crypto_digest", f)?;
         }
@@ -427,9 +418,33 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
     Ok(result)
 }
 
+/// Real host digest backing the `crypto.subtle.digest` polyfill below:
+/// hex-encoded MD5/SHA-1/SHA-2. Names are normalized like the polyfill
+/// passes them ("SHA-1" -> "sha1"); unknown names fall back to SHA-256
+/// for compatibility with existing scraper JS.
+fn crypto_digest_hex(algo: &str, bytes: &[u8]) -> String {
+    use sha2::Digest as _;
+    fn hex(digest: &[u8]) -> String {
+        digest.iter().map(|b| format!("{b:02x}")).collect()
+    }
+    let normalized: String = algo
+        .to_ascii_lowercase()
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect();
+    match normalized.as_str() {
+        "md5" => format!("{:x}", md5::compute(bytes)),
+        "sha1" => hex(&sha1::Sha1::digest(bytes).to_vec()),
+        "sha224" => hex(&sha2::Sha224::digest(bytes).to_vec()),
+        "sha384" => hex(&sha2::Sha384::digest(bytes).to_vec()),
+        "sha512" => hex(&sha2::Sha512::digest(bytes).to_vec()),
+        _ => hex(&sha2::Sha256::digest(bytes).to_vec()),
+    }
+}
+
 /// Minimal web polyfill for QuickJS (mirrors JsBindings.kt): timers backed
 /// by the runtime's promise loop, fetch bridged by the host (see below),
-/// URL, crypto.subtle digest stub, TextEncoder/Decoder, btoa/atob.
+/// URL, crypto.subtle digest, TextEncoder/Decoder, btoa/atob.
 pub const POLYFILL_JS: &str = r#"
 if (typeof console === 'undefined') { globalThis.console = { log:function(){}, error:function(){}, warn:function(){}, info:function(){}, debug:function(){} }; }
 globalThis.SCRAPER_ID = __get_scraper_id();
@@ -624,3 +639,42 @@ pub const SETTINGS_CALL_JS: &str = r#"
   }
 })();
 "#;
+#[cfg(test)]
+mod digest_tests {
+    use super::crypto_digest_hex;
+
+    #[test]
+    fn md5_known_vectors() {
+        assert_eq!(crypto_digest_hex("md5", b""), "d41d8cd98f00b204e9800998ecf8427e");
+        assert_eq!(crypto_digest_hex("md5", b"abc"), "900150983cd24fb0d6963f7d28e17f72");
+        assert_eq!(crypto_digest_hex("md5", b"The quick brown fox jumps over the lazy dog"), "9e107d9d372bb6826bd81d3542a419d6");
+        assert_eq!(crypto_digest_hex("md5", b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"), "8215ef0796a20bcaaae116d3876c664a");
+        assert_eq!(crypto_digest_hex("md5", b"abcdefghijklmnopqrstuvwxyz"), "c3fcd3d76192e4007dfb496cca67e13b");
+    }
+
+    #[test]
+    fn sha1_known_vectors() {
+        assert_eq!(crypto_digest_hex("sha1", b""), "da39a3ee5e6b4b0d3255bfef95601890afd80709");
+        assert_eq!(crypto_digest_hex("sha1", b"abc"), "a9993e364706816aba3e25717850c26c9cd0d89d");
+        assert_eq!(crypto_digest_hex("sha1", b"The quick brown fox jumps over the lazy dog"), "2fd4e1c67a2d28fced849ee1bb76e7391b93eb12");
+        assert_eq!(crypto_digest_hex("sha1", b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"), "84983e441c3bd26ebaae4aa1f95129e5e54670f1");
+        assert_eq!(crypto_digest_hex("sha1", b"abcdefghijklmnopqrstuvwxyz"), "32d10c7b8cf96570ca04ce37f2a19d84240d3a89");
+    }
+
+    #[test]
+    fn sha2_known_vectors() {
+        assert_eq!(crypto_digest_hex("sha224", b"abc"), "23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7");
+        assert_eq!(crypto_digest_hex("sha256", b"abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        assert_eq!(crypto_digest_hex("sha384", b"abc"), "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7");
+        assert_eq!(crypto_digest_hex("sha512", b"abc"), "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f");
+    }
+
+    #[test]
+    fn algo_name_normalization_and_fallback() {
+        assert_eq!(crypto_digest_hex("SHA-1", b"abc"), crypto_digest_hex("sha1", b"abc"));
+        assert_eq!(crypto_digest_hex("MD5", b"abc"), crypto_digest_hex("md5", b"abc"));
+        assert_eq!(crypto_digest_hex("SHA-256", b"abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        // Unknown names keep the historical SHA-256 fallback.
+        assert_eq!(crypto_digest_hex("sha3-256", b"abc"), crypto_digest_hex("sha256", b"abc"));
+    }
+}

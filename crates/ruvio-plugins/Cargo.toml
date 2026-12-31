@@ -22,6 +22,8 @@ tokio.workspace = true
 chrono.workspace = true
 base64.workspace = true
 sha2.workspace = true
+sha1.workspace = true
+md5.workspace = true
 ruvio-models = { path = "../ruvio-models" }
 ruvio-storage = { path = "../ruvio-storage" }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "gzip"] }
