@@ -126,13 +126,6 @@ async fn run_scraper_inner(call: ScraperCall) -> Result<Vec<PluginRuntimeResult>
 }
 
 #[cfg(feature = "js")]
-fn teardown_marker(msg: &str) {
-    use std::io::Write as _;
-    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open("/tmp/teardown.log") {
-        let _ = writeln!(f, "{msg}");
-    }
-}
-
 async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<String> {
     use rquickjs::function::Async;
     use rquickjs::{async_with, AsyncContext, AsyncRuntime, Function, Promise};
@@ -425,7 +418,6 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
         let trampoline = if settings_mode { SETTINGS_CALL_JS } else { CALL_JS };
         let promise: Promise = ctx.eval(trampoline)?;
         let _: () = promise.into_future().await?;
-        teardown_marker("promise-done");
         Ok::<(), rquickjs::Error>(())
     })
     .await
@@ -450,9 +442,7 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
     // context frees its pending slot, run_gc collects unreachable cycles,
     // and only then is the runtime freed. This runs even when the JS
     // block above failed (js_result is propagated afterwards).
-    teardown_marker("before-idle");
     runtime.idle().await;
-    teardown_marker("after-idle");
     // Break JS<->Rust reference cycles before dropping the context: the
     // host Function objects stored in globals capture Ctx clones
     // (JS_DupContext), so while they are reachable from globals the
@@ -470,21 +460,16 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
         Ok::<(), rquickjs::Error>(())
     })
     .await;
-    teardown_marker("after-clear");
     drop(context);
-    teardown_marker("after-drop-context");
     runtime.run_gc().await;
     runtime.run_gc().await;
-    teardown_marker("after-run-gc");
     drop(runtime);
-    teardown_marker("after-drop-runtime");
 
     let result = captured
         .lock()
         .unwrap()
         .take()
         .unwrap_or_else(|| "[]".to_string());
-    teardown_marker("js-result-propagated");
     js_result?;
     Ok(result)
 }
@@ -768,7 +753,6 @@ mod digest_tests {
 
     #[tokio::test]
     async fn crypto_subtle_digest_end_to_end() {
-        super::teardown_marker("e2e-start");
         let call = ScraperCall {
             code: r#"
 globalThis.getStreams = async function() {
@@ -797,7 +781,6 @@ globalThis.getStreams = async function() {
             respect_search_pause: false,
         };
         let results = execute_scraper(call).await.unwrap();
-        super::teardown_marker("e2e-returned");
         assert_eq!(results.len(), 1);
         assert_eq!(results[0].quality.as_deref(), Some("a9993e364706816aba3e25717850c26c9cd0d89d|900150983cd24fb0d6963f7d28e17f72|ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad|true"));
     }
