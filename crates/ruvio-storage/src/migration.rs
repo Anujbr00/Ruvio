@@ -721,7 +721,7 @@ pub(crate) async fn clear_tombstones(
     let mut manifest = load_manifest(inner).await?;
     let mut changed = false;
     for entry in manifest.stores.values_mut() {
-        if entry.deleted_kv.remove(dest_key).is_some() {
+        if entry.deleted_kv.remove(dest_key) {
             changed = true;
         }
         let source = dest_key.strip_prefix(entry.prefix.as_str()).unwrap_or(dest_key);
