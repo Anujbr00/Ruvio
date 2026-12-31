@@ -1,20 +1,27 @@
 name: probe-capture
 
-# Option (b), read-only by default: run the verbatim Kotlin parsers under a
-# standalone kotlinc (with the shims in probe/harness/shims/) over the
-# committed synthetic inputs and FAIL if the generated output differs from
-# the committed probe/expected/ files (or if the recorded source hashes
-# drift). The job never writes to the branch in verify mode.
+# Option (b): on every push and pull request, run the verbatim Kotlin
+# parsers under a standalone kotlinc (with the shims in
+# probe/harness/shims/) over the committed synthetic inputs and FAIL if
+# the generated output differs from the committed probe/expected/ files
+# or if the current Kotlin sources' SHA-256 hashes differ from
+# probe/expected/SOURCES.sha256. Verify mode never writes to the branch.
 # Regeneration happens only via manual dispatch with regenerate=true,
 # which bot-commits fresh expected output. See probe/README.md.
 
 on:
+  push:
+  pull_request:
   workflow_dispatch:
     inputs:
       regenerate:
         description: "Commit freshly generated expected output to probe/expected/"
         type: boolean
         default: false
+
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: false
 
 # Only the manual-regenerate publish step writes; verify mode is read-only
 # in effect (no step pushes unless regenerate=true).
