@@ -454,7 +454,7 @@ mod tests {
                 {"title":"no source here"}
             ]
         });
-        let streams = parse_streams(&payload, "Addon", "addon:x", None);
+        let streams = parse_streams(&payload, "Addon", "addon:x", None).unwrap();
         assert_eq!(streams.len(), 2);
         assert_eq!(streams[0].playable_direct_url().as_deref(), Some("https://cdn.example/v.mp4"));
         assert!(streams[0].behavior_hints.not_web_ready);
