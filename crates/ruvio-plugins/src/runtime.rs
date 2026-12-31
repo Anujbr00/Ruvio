@@ -414,15 +414,27 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
         }
 
         teardown_marker("before-evals");
-        ctx.eval::<(), _>(POLYFILL_JS)?;
-        ctx.eval::<(), _>(super::dom::CHEERIO_JS)?;
+        match ctx.eval::<(), _>(POLYFILL_JS) {
+            Ok(()) => teardown_marker("eval-polyfill-ok"),
+            Err(e) => { teardown_marker(&format!("eval-polyfill-err: {e:?}")); return Err(e); }
+        }
+        match ctx.eval::<(), _>(super::dom::CHEERIO_JS) {
+            Ok(()) => teardown_marker("eval-cheerio-ok"),
+            Err(e) => { teardown_marker(&format!("eval-cheerio-err: {e:?}")); return Err(e); }
+        }
         let wrapped = wrap_plugin_module(&call.code);
-        ctx.eval::<(), _>(wrapped.as_str())?;
+        match ctx.eval::<(), _>(wrapped.as_str()) {
+            Ok(()) => teardown_marker("eval-wrapped-ok"),
+            Err(e) => { teardown_marker(&format!("eval-wrapped-err: {e:?}")); return Err(e); }
+        }
         let trampoline = if settings_mode { SETTINGS_CALL_JS } else { CALL_JS };
         teardown_marker("before-eval-trampoline");
         let promise: Promise = ctx.eval(trampoline)?;
-        let _: () = promise.into_future().await?;
-        teardown_marker("promise-done");
+        teardown_marker("trampoline-evaled");
+        match promise.into_future().await {
+            Ok(()) => teardown_marker("promise-done"),
+            Err(e) => { teardown_marker(&format!("promise-err: {e:?}")); return Err(e); }
+        }
         Ok::<(), rquickjs::Error>(())
     })
     .await
