@@ -1,7 +1,7 @@
 //! Subtitles pipeline.
 //!
 //! Ports: `AddonSubtitleLoader.kt` (addon subtitle requests + parsing),
-//! `SubtitleUtils.kt` (language codes), `SubtitlesDownloader.kt` (fetch),
+//! `PlayerLanguagePreferences.kt` (language codes), `SubtitlesDownloader.kt` (fetch),
 //! SDH stripping (player style `strip_sdh`), OpenSubtitles video hash
 //! (classic size + LE-word-sum sampled hash), plus SRT/VTT/ASS
 //! conversion helpers the player needs for downloader/external subs.
@@ -47,7 +47,7 @@ pub fn addon_subtitle_requests(
     video_id: &str,
     extras: Option<&ruvio_player::SubtitleRequestExtras>,
 ) -> Vec<SubtitleAddonRequest> {
-    if video_id.starts_with("server:") {
+    if video_id.starts_with("srv1:") {
         return Vec::new(); // ServerItemRef.isServerId guard
     }
     let request_type = canonical_subtitle_type(media_type);
@@ -91,6 +91,32 @@ pub struct AddonSubtitle {
     pub title: Option<String>,
 }
 
+/// Kotlin `JsonObject.stringValue`: primitive content (numbers/booleans by
+/// lexeme), trimmed and blank-filtered; None for missing/null. `Err(())`
+/// mirrors `jsonPrimitive` throwing on object/array values; the caller
+/// (loadAddonSubtitles) catches that and yields an empty list.
+fn subtitle_string_value(
+    obj: &serde_json::Map<String, serde_json::Value>,
+    name: &str,
+) -> Result<Option<String>, ()> {
+    let value = match obj.get(name) {
+        None | Some(serde_json::Value::Null) => return Ok(None),
+        Some(v) => v,
+    };
+    let text = match value {
+        serde_json::Value::String(s) => s.clone(),
+        serde_json::Value::Number(n) => n.to_string(),
+        serde_json::Value::Bool(b) => b.to_string(),
+        serde_json::Value::Object(_) | serde_json::Value::Array(_) => return Err(()),
+    };
+    let trimmed = text.trim();
+    Ok(if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed.to_string())
+    })
+}
+
 pub fn parse_addon_subtitles(value: &serde_json::Value, request: &SubtitleAddonRequest) -> Vec<AddonSubtitle> {
     let Some(arr) = value.get("subtitles").and_then(|v| v.as_array()) else {
         return Vec::new();
@@ -98,29 +124,45 @@ pub fn parse_addon_subtitles(value: &serde_json::Value, request: &SubtitleAddonR
     let mut out = Vec::new();
     for (index, element) in arr.iter().enumerate() {
         let Some(obj) = element.as_object() else { continue };
-        let get = |names: &[&str]| -> Option<String> {
-            names.iter().find_map(|n| obj.get(*n).and_then(|v| v.as_str()).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()))
+        let url = match subtitle_string_value(obj, "url") {
+            Ok(Some(u)) => u,
+            Ok(None) => continue,
+            Err(()) => return Vec::new(),
         };
-        let Some(url) = get(&["url"]) else { continue };
-        let language_raw = get(&["lang", "language", "languageCode", "locale", "label"]).unwrap_or_else(|| "unknown".into());
-        let addon_id = get(&["id"]);
-        let normalized = normalize_language_code(&language_raw).unwrap_or_else(|| language_raw.clone());
-        let label = addon_id.clone().filter(|id| id != &language_raw && id != &out_url(&url));
+        let mut language: Option<String> = None;
+        for field in ["lang", "language", "languageCode", "locale", "label"] {
+            match subtitle_string_value(obj, field) {
+                Ok(Some(v)) => {
+                    language = Some(v);
+                    break;
+                }
+                Ok(None) => {}
+                Err(()) => return Vec::new(),
+            }
+        }
+        let language = language.unwrap_or_else(|| "unknown".to_string());
+        let addon_provided_id = match subtitle_string_value(obj, "id") {
+            Ok(v) => v,
+            Err(()) => return Vec::new(),
+        };
+        let title = match subtitle_string_value(obj, "label") {
+            Ok(v) => v,
+            Err(()) => return Vec::new(),
+        };
+        let label = addon_provided_id
+            .clone()
+            .filter(|id| id != &language && id != &url);
         out.push(AddonSubtitle {
-            id: addon_id.clone().unwrap_or_else(|| format!("{}_{index}", request.addon_id)),
+            id: addon_provided_id.unwrap_or_else(|| format!("{}_{index}", request.addon_id)),
             url,
-            language: normalized,
-            display: format!("{} — {}", language_label_for_code(&language_raw), request.addon_name),
+            language: normalize_language_code(&language).unwrap_or_else(|| language.clone()),
+            display: format!("{} ({})", language_label_for_code(&language), request.addon_name),
             addon_name: request.addon_name.clone(),
             label,
-            title: get(&["label"]),
+            title,
         });
     }
     out
-}
-
-fn out_url(url: &str) -> String {
-    url.to_string()
 }
 
 /// Fetch all addon subtitle lists concurrently (10s per-request timeout,
@@ -153,108 +195,517 @@ pub async fn load_addon_subtitles(requests: &[SubtitleAddonRequest]) -> Vec<Addo
     out
 }
 
-// ---------- Language codes (SubtitleUtils.kt ports) ----------
+// ---------- Language codes (PlayerLanguagePreferences.kt ports) ----------
 
-/// Normalize a language string to a BCP-47-ish code where recognized.
-/// Returns None for "unknown"/unrecognized (caller keeps the raw value).
-pub fn normalize_language_code(raw: &str) -> Option<String> {
-    let lower = raw.trim().to_ascii_lowercase();
-    if lower.is_empty() || lower == "unknown" {
-        return None;
-    }
-    if let Some(code) = language_name_to_code(&lower) {
-        return Some(code.to_string());
-    }
-    // Already a code: 2-3 letters, optionally with region.
-    let base = lower.split(['-', '_']).next().unwrap_or("");
-    if (2..=3).contains(&base.len()) && base.chars().all(|c| c.is_ascii_alphabetic()) {
-        return Some(lower.replace('_', "-"));
-    }
-    None
+fn whitespace_run_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"[ \t\n\x0B\f\r]+").unwrap())
 }
 
-pub fn language_label_for_code(code: &str) -> String {
-    let base = code.trim().to_ascii_lowercase();
-    match base.as_str() {
-        "en" | "eng" | "english" => "English".into(),
-        "es" | "spa" | "spanish" => "Spanish".into(),
-        "fr" | "fra" | "fre" | "french" => "French".into(),
-        "de" | "deu" | "ger" | "german" => "German".into(),
-        "it" | "ita" | "italian" => "Italian".into(),
-        "pt" | "por" | "portuguese" => "Portuguese".into(),
-        "ru" | "rus" | "russian" => "Russian".into(),
-        "ja" | "jpn" | "japanese" => "Japanese".into(),
-        "ko" | "kor" | "korean" => "Korean".into(),
-        "zh" | "chi" | "zho" | "chinese" => "Chinese".into(),
-        "hi" | "hin" | "hindi" => "Hindi".into(),
-        "ar" | "ara" | "arabic" => "Arabic".into(),
-        "nl" | "dut" | "nld" | "dutch" => "Dutch".into(),
-        "sv" | "swe" | "swedish" => "Swedish".into(),
-        "no" | "nor" | "norwegian" => "Norwegian".into(),
-        "da" | "dan" | "danish" => "Danish".into(),
-        "fi" | "fin" | "finnish" => "Finnish".into(),
-        "pl" | "pol" | "polish" => "Polish".into(),
-        "tr" | "tur" | "turkish" => "Turkish".into(),
-        "und" => "Unknown".into(),
-        other => {
-            let mut chars = other.chars();
-            match chars.next() {
-                Some(first) => first.to_ascii_uppercase().to_string() + chars.as_str(),
-                None => "Unknown".into(),
+/// `normalizeLanguageCode`: trim, `_`->`-`, lowercase; blank -> None.
+/// Portuguese/Spanish regional variants, code/name alias tables,
+/// longest-first contained-name match, then primary/suffix recombination.
+/// Unrecognized non-blank input returns its primary form (never None).
+pub fn normalize_language_code(language: &str) -> Option<String> {
+    let raw = language.trim().replace('_', "-").to_lowercase();
+    if raw.is_empty() {
+        return None;
+    }
+    let tokenized = whitespace_run_re()
+        .replace_all(&raw.replace('-', " ").replace('.', " ").replace('/', " "), " ")
+        .trim()
+        .to_string();
+    let contains_any = |values: &[&str]| values.iter().any(|v| tokenized.contains(v));
+
+    if contains_any(&["portuguese", "portugues"]) {
+        return Some(
+            if contains_any(&[
+                "brazil", "brasil", "brazilian", "brasileiro", "pt br", "ptbr", "pob", "(br)",
+            ]) {
+                "pt-br"
+            } else {
+                "pt"
+            }
+            .to_string(),
+        );
+    }
+    if contains_any(&["spanish", "espanol", "castellano"]) {
+        return Some(
+            if contains_any(&[
+                "latin", "latino", "latinoamerica", "latinoamericano", "lat am", "latam",
+                "es 419", "es419", "(419)",
+            ]) {
+                "es-419"
+            } else {
+                "es"
+            }
+            .to_string(),
+        );
+    }
+    if let Some(alias) = language_code_alias(&raw) {
+        return Some(alias.replace('_', "-").to_lowercase());
+    }
+    if let Some(alias) = language_name_alias(&tokenized) {
+        return Some(alias.to_string());
+    }
+    if tokenized.contains(' ') {
+        for (name, code) in LANGUAGE_NAME_ALIASES_LONGEST_FIRST {
+            if tokenized.starts_with(&format!("{name} "))
+                || tokenized.ends_with(&format!(" {name}"))
+                || tokenized.contains(&format!(" {name} "))
+            {
+                return Some(code.to_string());
             }
         }
     }
+
+    let primary = raw.split('-').next().unwrap_or("");
+    let primary_alias =
+        language_code_alias(primary).map(|a| a.replace('_', "-").to_lowercase());
+    let suffix = raw.split_once('-').map(|(_, s)| s).unwrap_or("");
+    if suffix.chars().all(|c| c.is_whitespace()) {
+        Some(primary_alias.unwrap_or_else(|| primary.to_string()))
+    } else if let Some(alias) = &primary_alias {
+        if alias.contains('-') {
+            Some(alias.clone())
+        } else {
+            Some(format!("{alias}-{suffix}"))
+        }
+    } else {
+        Some(format!("{primary}-{suffix}"))
+    }
 }
 
-fn language_name_to_code(lower: &str) -> Option<&'static str> {
-    Some(match lower {
-        "english" => "en",
-        "spanish" => "es",
-        "french" => "fr",
-        "german" => "de",
-        "italian" => "it",
-        "portuguese" => "pt",
-        "russian" => "ru",
-        "japanese" => "ja",
-        "korean" => "ko",
-        "chinese" => "zh",
-        "hindi" => "hi",
-        "arabic" => "ar",
-        "dutch" => "nl",
-        "swedish" => "sv",
-        "norwegian" => "no",
-        "danish" => "da",
-        "finnish" => "fi",
-        "polish" => "pl",
-        "turkish" => "tr",
+/// `getLanguageLabelForCode` with the default (English) string resources.
+pub fn language_label_for_code(code: &str) -> String {
+    if code.trim().is_empty() || code.eq_ignore_ascii_case("none") {
+        return "None".to_string();
+    }
+    if code.eq_ignore_ascii_case("forced") {
+        return "Forced".to_string();
+    }
+    if code.eq_ignore_ascii_case("default") {
+        return "Default (media file)".to_string();
+    }
+    if code.eq_ignore_ascii_case("device") {
+        return "Device language".to_string();
+    }
+    if code.eq_ignore_ascii_case("original") {
+        return "Original language".to_string();
+    }
+    language_label_for_normalized(code).unwrap_or_else(|| "Unknown".to_string())
+}
+
+fn language_label_for_normalized(code: &str) -> Option<String> {
+    let normalized = normalize_language_code(code)?;
+    LANGUAGE_LABELS
+        .iter()
+        .find(|(known, _)| *known == normalized)
+        .map(|(_, label)| label.to_string())
+}
+
+/// True when `code` is a normalized AvailableLanguageOptions code
+/// (Kotlin NewznabLanguages' known set).
+pub fn is_available_language_code(code: &str) -> bool {
+    LANGUAGE_LABELS.iter().any(|(known, _)| *known == code)
+}
+
+/// `languageMatchesPreference`: normalized equality, or equal primary
+/// subtag of the normalized forms.
+pub fn language_matches_preference(track_language: Option<&str>, target: &str) -> bool {
+    let (Some(track), Some(goal)) = (
+        track_language.and_then(normalize_language_code),
+        normalize_language_code(target),
+    ) else {
+        return false;
+    };
+    track == goal
+        || track.split('-').next().unwrap_or("") == goal.split('-').next().unwrap_or("")
+}
+
+/// LanguageCodeAliases (PlayerLanguagePreferences.kt), verbatim.
+fn language_code_alias(key: &str) -> Option<&'static str> {
+    Some(match key {
+        "pt-pt" => "pt",
+        "pt_br" => "pt-BR",
+        "pt-br" => "pt-BR",
+        "br" => "pt-BR",
+        "pob" => "pt-BR",
+        "eng" => "en",
+        "spa" => "es",
+        "es-419" => "es-419",
+        "es_419" => "es-419",
+        "es-la" => "es-419",
+        "es-lat" => "es-419",
+        "fra" => "fr",
+        "fre" => "fr",
+        "deu" => "de",
+        "ger" => "de",
+        "ita" => "it",
+        "por" => "pt",
+        "rus" => "ru",
+        "jpn" => "ja",
+        "kor" => "ko",
+        "zho" => "zh",
+        "chi" => "zh",
+        "zht" => "zh-TW",
+        "zhs" => "zh-CN",
+        "chi-tw" => "zh-TW",
+        "chi-cn" => "zh-CN",
+        "zh-tw" => "zh-TW",
+        "zh_tw" => "zh-TW",
+        "zh-cn" => "zh-CN",
+        "zh_cn" => "zh-CN",
+        "ara" => "ar",
+        "hin" => "hi",
+        "nld" => "nl",
+        "dut" => "nl",
+        "pol" => "pl",
+        "swe" => "sv",
+        "nor" => "no",
+        "dan" => "da",
+        "fin" => "fi",
+        "tur" => "tr",
+        "ell" => "el",
+        "gre" => "el",
+        "heb" => "he",
+        "tha" => "th",
+        "vie" => "vi",
+        "ind" => "id",
+        "msa" => "ms",
+        "may" => "ms",
+        "ces" => "cs",
+        "cze" => "cs",
+        "hun" => "hu",
+        "ron" => "ro",
+        "rum" => "ro",
+        "ukr" => "uk",
+        "bul" => "bg",
+        "hrv" => "hr",
+        "srp" => "sr",
+        "slk" => "sk",
+        "slo" => "sk",
+        "slv" => "sl",
+        "cat" => "ca",
+        "alb" => "sq",
+        "sqi" => "sq",
+        "bos" => "bs",
+        "mac" => "mk",
+        "mkd" => "mk",
+        "lav" => "lv",
+        "lit" => "lt",
+        "est" => "et",
+        "isl" => "is",
+        "ice" => "is",
+        "glg" => "gl",
+        "baq" => "eu",
+        "eus" => "eu",
+        "wel" => "cy",
+        "cym" => "cy",
+        "gle" => "ga",
+        "ben" => "bn",
+        "tam" => "ta",
+        "tel" => "te",
+        "mal" => "ml",
+        "kan" => "kn",
+        "mar" => "mr",
+        "pan" => "pa",
+        "guj" => "gu",
+        "urd" => "ur",
+        "fas" => "fa",
+        "per" => "fa",
+        "amh" => "am",
+        "swa" => "sw",
+        "zul" => "zu",
+        "afr" => "af",
+        "mlt" => "mt",
+        "bel" => "be",
+        "geo" => "ka",
+        "kat" => "ka",
+        "arm" => "hy",
+        "hye" => "hy",
+        "aze" => "az",
+        "kaz" => "kk",
+        "uzb" => "uz",
+        "mon" => "mn",
+        "khm" => "km",
+        "lao" => "lo",
+        "mya" => "my",
+        "bur" => "my",
+        "sin" => "si",
+        "nep" => "ne",
+        "tgl" => "tl",
+        "fil" => "tl",
         _ => return None,
     })
 }
 
-/// Preferred-language ordering for auto-selection: user preference first,
-/// then embedded order. `forced` tracks match the forced preference.
+/// LanguageNameAliases (PlayerLanguagePreferences.kt), verbatim.
+fn language_name_alias(key: &str) -> Option<&'static str> {
+    Some(match key {
+        "afrikaans" => "af",
+        "albanian" => "sq",
+        "amharic" => "am",
+        "arabic" => "ar",
+        "armenian" => "hy",
+        "azerbaijani" => "az",
+        "basque" => "eu",
+        "belarusian" => "be",
+        "bengali" => "bn",
+        "bosnian" => "bs",
+        "bulgarian" => "bg",
+        "burmese" => "my",
+        "catalan" => "ca",
+        "chinese" => "zh",
+        "mandarin" => "zh",
+        "croatian" => "hr",
+        "czech" => "cs",
+        "danish" => "da",
+        "dutch" => "nl",
+        "english" => "en",
+        "estonian" => "et",
+        "filipino" => "tl",
+        "finnish" => "fi",
+        "french" => "fr",
+        "galician" => "gl",
+        "georgian" => "ka",
+        "german" => "de",
+        "greek" => "el",
+        "gujarati" => "gu",
+        "hebrew" => "he",
+        "hindi" => "hi",
+        "hungarian" => "hu",
+        "icelandic" => "is",
+        "indonesian" => "id",
+        "irish" => "ga",
+        "italian" => "it",
+        "japanese" => "ja",
+        "kannada" => "kn",
+        "kazakh" => "kk",
+        "khmer" => "km",
+        "korean" => "ko",
+        "lao" => "lo",
+        "latvian" => "lv",
+        "lithuanian" => "lt",
+        "macedonian" => "mk",
+        "malay" => "ms",
+        "malayalam" => "ml",
+        "maltese" => "mt",
+        "marathi" => "mr",
+        "mongolian" => "mn",
+        "nepali" => "ne",
+        "norwegian" => "no",
+        "persian" => "fa",
+        "polish" => "pl",
+        "punjabi" => "pa",
+        "romanian" => "ro",
+        "russian" => "ru",
+        "serbian" => "sr",
+        "sinhala" => "si",
+        "slovak" => "sk",
+        "slovenian" => "sl",
+        "swahili" => "sw",
+        "swedish" => "sv",
+        "tamil" => "ta",
+        "telugu" => "te",
+        "thai" => "th",
+        "turkish" => "tr",
+        "ukrainian" => "uk",
+        "urdu" => "ur",
+        "uzbek" => "uz",
+        "vietnamese" => "vi",
+        "welsh" => "cy",
+        "zulu" => "zu",
+        _ => return None,
+    })
+}
+
+/// LanguageNameAliases sorted longest-first (stable), as
+/// LanguageNameAliasesLongestFirst.
+const LANGUAGE_NAME_ALIASES_LONGEST_FIRST: &[(&str, &str)] = &[
+    ("azerbaijani", "az"),
+    ("belarusian", "be"),
+    ("indonesian", "id"),
+    ("lithuanian", "lt"),
+    ("macedonian", "mk"),
+    ("vietnamese", "vi"),
+    ("afrikaans", "af"),
+    ("bulgarian", "bg"),
+    ("hungarian", "hu"),
+    ("icelandic", "is"),
+    ("malayalam", "ml"),
+    ("mongolian", "mn"),
+    ("norwegian", "no"),
+    ("slovenian", "sl"),
+    ("ukrainian", "uk"),
+    ("albanian", "sq"),
+    ("armenian", "hy"),
+    ("mandarin", "zh"),
+    ("croatian", "hr"),
+    ("estonian", "et"),
+    ("filipino", "tl"),
+    ("galician", "gl"),
+    ("georgian", "ka"),
+    ("gujarati", "gu"),
+    ("japanese", "ja"),
+    ("romanian", "ro"),
+    ("amharic", "am"),
+    ("bengali", "bn"),
+    ("bosnian", "bs"),
+    ("burmese", "my"),
+    ("catalan", "ca"),
+    ("chinese", "zh"),
+    ("english", "en"),
+    ("finnish", "fi"),
+    ("italian", "it"),
+    ("kannada", "kn"),
+    ("latvian", "lv"),
+    ("maltese", "mt"),
+    ("marathi", "mr"),
+    ("persian", "fa"),
+    ("punjabi", "pa"),
+    ("russian", "ru"),
+    ("serbian", "sr"),
+    ("sinhala", "si"),
+    ("swahili", "sw"),
+    ("swedish", "sv"),
+    ("turkish", "tr"),
+    ("arabic", "ar"),
+    ("basque", "eu"),
+    ("danish", "da"),
+    ("french", "fr"),
+    ("german", "de"),
+    ("hebrew", "he"),
+    ("kazakh", "kk"),
+    ("korean", "ko"),
+    ("nepali", "ne"),
+    ("polish", "pl"),
+    ("slovak", "sk"),
+    ("telugu", "te"),
+    ("czech", "cs"),
+    ("dutch", "nl"),
+    ("greek", "el"),
+    ("hindi", "hi"),
+    ("irish", "ga"),
+    ("khmer", "km"),
+    ("malay", "ms"),
+    ("tamil", "ta"),
+    ("uzbek", "uz"),
+    ("welsh", "cy"),
+    ("thai", "th"),
+    ("urdu", "ur"),
+    ("zulu", "zu"),
+    ("lao", "lo"),
+];
+
+/// (normalized code, English label) pairs built from
+/// AvailableLanguageOptions the way LanguageLabelResByNormalizedCode
+/// does (first option wins per normalized code), with
+/// values/strings.xml texts.
+const LANGUAGE_LABELS: &[(&str, &str)] = &[
+    ("af", "Afrikaans"),
+    ("sq", "Albanian"),
+    ("am", "Amharic"),
+    ("ar", "Arabic"),
+    ("hy", "Armenian"),
+    ("az", "Azerbaijani"),
+    ("eu", "Basque"),
+    ("be", "Belarusian"),
+    ("bn", "Bengali"),
+    ("bs", "Bosnian"),
+    ("bg", "Bulgarian"),
+    ("my", "Burmese"),
+    ("ca", "Catalan"),
+    ("zh", "Chinese"),
+    ("zh-cn", "Chinese (Simplified)"),
+    ("zh-tw", "Chinese (Traditional)"),
+    ("hr", "Croatian"),
+    ("cs", "Czech"),
+    ("da", "Danish"),
+    ("nl", "Dutch"),
+    ("en", "English"),
+    ("et", "Estonian"),
+    ("tl", "Filipino"),
+    ("fi", "Finnish"),
+    ("fr", "French"),
+    ("gl", "Galician"),
+    ("ka", "Georgian"),
+    ("de", "German"),
+    ("el", "Greek"),
+    ("gu", "Gujarati"),
+    ("he", "Hebrew"),
+    ("hi", "Hindi"),
+    ("hu", "Hungarian"),
+    ("is", "Icelandic"),
+    ("id", "Indonesian"),
+    ("ga", "Irish"),
+    ("it", "Italian"),
+    ("ja", "Japanese"),
+    ("kn", "Kannada"),
+    ("kk", "Kazakh"),
+    ("km", "Khmer"),
+    ("ko", "Korean"),
+    ("lo", "Lao"),
+    ("lv", "Latvian"),
+    ("lt", "Lithuanian"),
+    ("mk", "Macedonian"),
+    ("ms", "Malay"),
+    ("ml", "Malayalam"),
+    ("mt", "Maltese"),
+    ("mr", "Marathi"),
+    ("mn", "Mongolian"),
+    ("ne", "Nepali"),
+    ("no", "Norwegian"),
+    ("pa", "Punjabi"),
+    ("fa", "Persian"),
+    ("pl", "Polish"),
+    ("pt", "Portuguese (Portugal)"),
+    ("pt-br", "Portuguese (Brazil)"),
+    ("ro", "Romanian"),
+    ("ru", "Russian"),
+    ("sr", "Serbian"),
+    ("si", "Sinhala"),
+    ("sk", "Slovak"),
+    ("sl", "Slovenian"),
+    ("es", "Spanish"),
+    ("es-419", "Spanish (Latin America)"),
+    ("sw", "Swahili"),
+    ("sv", "Swedish"),
+    ("ta", "Tamil"),
+    ("te", "Telugu"),
+    ("th", "Thai"),
+    ("tr", "Turkish"),
+    ("uk", "Ukrainian"),
+    ("ur", "Urdu"),
+    ("uz", "Uzbek"),
+    ("vi", "Vietnamese"),
+    ("cy", "Welsh"),
+    ("zu", "Zulu"),
+];
+
+/// Preferred-language ordering for auto-selection: first track matching
+/// the preferred language (forced tracks only when `use_forced`), else
+/// the secondary language, else None.
 pub fn pick_preferred_subtitle<'a>(
     tracks: &'a [ruvio_player::SubtitleTrack],
     preferred: &str,
     secondary: Option<&str>,
     use_forced: bool,
 ) -> Option<&'a ruvio_player::SubtitleTrack> {
-    let matches = |track: &ruvio_player::SubtitleTrack, code: &str| -> bool {
-        let lang = track.language.as_deref().unwrap_or("");
-        normalize_language_code(lang).as_deref() == Some(code) || lang.eq_ignore_ascii_case(code)
+    let find = |target: &str| {
+        tracks.iter().find(|t| {
+            language_matches_preference(t.language.as_deref(), target)
+                && (!t.is_forced || use_forced)
+        })
     };
-    let pref = preferred.trim().to_ascii_lowercase();
-    if !pref.is_empty() {
-        if let Some(t) = tracks.iter().find(|t| matches(t, &pref) && (!t.is_forced || use_forced)) {
-            return Some(t);
+    if !preferred.trim().is_empty() {
+        if let Some(track) = find(preferred) {
+            return Some(track);
         }
     }
-    if let Some(sec) = secondary {
-        let sec = sec.trim().to_ascii_lowercase();
-        if !sec.is_empty() {
-            if let Some(t) = tracks.iter().find(|t| matches(t, &sec) && (!t.is_forced || use_forced)) {
-                return Some(t);
-            }
+    if let Some(secondary) = secondary {
+        if let Some(track) = find(secondary) {
+            return Some(track);
         }
     }
     None
@@ -397,7 +848,101 @@ mod tests {
     fn language_normalization() {
         assert_eq!(normalize_language_code("English").as_deref(), Some("en"));
         assert_eq!(normalize_language_code("pt-BR").as_deref(), Some("pt-br"));
-        assert_eq!(normalize_language_code("unknown"), None);
+        assert_eq!(normalize_language_code("unknown").as_deref(), Some("unknown"));
+    }
+
+    #[test]
+    fn language_normalization_kotlin_semantics() {
+        assert_eq!(normalize_language_code("").as_deref(), None);
+        assert_eq!(normalize_language_code("  ").as_deref(), None);
+        assert_eq!(normalize_language_code("Portuguese (Brazil)").as_deref(), Some("pt-br"));
+        assert_eq!(normalize_language_code("Brazilian Portuguese").as_deref(), Some("pt-br"));
+        assert_eq!(normalize_language_code("Portuguese").as_deref(), Some("pt"));
+        assert_eq!(normalize_language_code("Spanish (Latin America)").as_deref(), Some("es-419"));
+        assert_eq!(normalize_language_code("Spanish").as_deref(), Some("es"));
+        assert_eq!(normalize_language_code("ger").as_deref(), Some("de"));
+        assert_eq!(normalize_language_code("eng").as_deref(), Some("en"));
+        assert_eq!(normalize_language_code("EN_us").as_deref(), Some("en-us"));
+        assert_eq!(normalize_language_code("zh_TW").as_deref(), Some("zh-tw"));
+        assert_eq!(normalize_language_code("pt-pt").as_deref(), Some("pt"));
+        assert_eq!(normalize_language_code("American English").as_deref(), Some("en"));
+        assert_eq!(normalize_language_code("klingon").as_deref(), Some("klingon"));
+    }
+
+    #[test]
+    fn language_labels_kotlin_semantics() {
+        assert_eq!(language_label_for_code("en"), "English");
+        assert_eq!(language_label_for_code("uk"), "Ukrainian");
+        assert_eq!(language_label_for_code("unknown"), "Unknown");
+        assert_eq!(language_label_for_code("xx"), "Unknown");
+        assert_eq!(language_label_for_code(""), "None");
+        assert_eq!(language_label_for_code("none"), "None");
+        assert_eq!(language_label_for_code("forced"), "Forced");
+        assert_eq!(language_label_for_code("default"), "Default (media file)");
+        assert_eq!(language_label_for_code("device"), "Device language");
+        assert_eq!(language_label_for_code("original"), "Original language");
+        assert_eq!(language_label_for_code("pt-br"), "Portuguese (Brazil)");
+    }
+
+    #[test]
+    fn parse_addon_subtitles_kotlin_semantics() {
+        let request = SubtitleAddonRequest { url: "x".into(), addon_id: "os".into(), addon_name: "OpenSubtitles".into() };
+        let value = serde_json::json!({
+            "subtitles": [
+                {"id": "en1", "url": "https://x/en.srt", "lang": "English"},
+                {"url": "https://x/fr.srt"},
+                {"url": 123, "lang": "de"},
+                {"id": "m1", "url": "https://x/pt.srt", "label": "Portuguese (Brazil)"}
+            ]
+        });
+        let parsed = parse_addon_subtitles(&value, &request);
+        assert_eq!(parsed.len(), 4);
+        assert_eq!(parsed[0].display, "English (OpenSubtitles)");
+        assert_eq!(parsed[0].label.as_deref(), Some("en1"));
+        assert_eq!(parsed[0].title, None);
+        assert_eq!(parsed[1].language, "unknown");
+        assert_eq!(parsed[1].display, "Unknown (OpenSubtitles)");
+        assert_eq!(parsed[1].id, "os_1");
+        // Numeric url coerces by lexeme (Kotlin jsonPrimitive content).
+        assert_eq!(parsed[2].url, "123");
+        assert_eq!(parsed[2].language, "de");
+        assert_eq!(parsed[3].language, "pt-br");
+        assert_eq!(parsed[3].title.as_deref(), Some("Portuguese (Brazil)"));
+        assert_eq!(parsed[3].label.as_deref(), Some("m1"));
+        assert_eq!(parsed[3].display, "Portuguese (Brazil) (OpenSubtitles)");
+    }
+
+    #[test]
+    fn parse_addon_subtitles_non_primitive_aborts() {
+        let request = SubtitleAddonRequest { url: "x".into(), addon_id: "os".into(), addon_name: "A".into() };
+        let value = serde_json::json!({
+            "subtitles": [
+                {"url": "https://x/en.srt", "lang": "en"},
+                {"url": {"bad": 1}, "lang": "de"}
+            ]
+        });
+        // Kotlin jsonPrimitive throws on the object url -> whole list empty.
+        assert!(parse_addon_subtitles(&value, &request).is_empty());
+    }
+
+    #[test]
+    fn subtitle_requests_skip_server_items() {
+        let manifest: ruvio_models::AddonManifest = serde_json::from_value(serde_json::json!({
+            "id": "a1", "name": "A", "version": "1.0.0", "transport_url": "https://a.test/manifest.json",
+            "resources": [{"name": "subtitles", "types": ["movie"]}]
+        }))
+        .unwrap();
+        let addon = ruvio_models::ManagedAddon {
+            manifest_url: "https://a.test/manifest.json".into(),
+            manifest: Some(manifest),
+            user_set_name: None,
+            enabled: true,
+            is_refreshing: false,
+            error_message: None,
+        };
+        // ServerItemRef prefix is "srv1:" (ServerModels.kt).
+        assert!(addon_subtitle_requests(&[addon.clone()], "movie", "srv1:item", None).is_empty());
+        assert_eq!(addon_subtitle_requests(&[addon], "movie", "tt123", None).len(), 1);
     }
 
     #[test]

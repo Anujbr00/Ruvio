@@ -45,8 +45,9 @@ pub fn code(label: &str) -> Option<String> {
 }
 
 fn is_known(code: &str) -> bool {
-    // The subtitle language catalogue the player offers (ISO codes).
-    ruvio_subtitles::normalize_language_code(code).is_some()
+    // Kotlin NewznabLanguages: the known set is the AvailableLanguageOptions
+    // codes (normalized); the release-tag extras below are also accepted.
+    ruvio_subtitles::is_available_language_code(code)
         || ["multi", "dual", "dubbed", "original", "zh-cn", "zh-tw"].contains(&code)
 }
 
