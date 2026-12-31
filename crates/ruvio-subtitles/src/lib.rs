@@ -106,7 +106,7 @@ pub fn parse_addon_subtitles(value: &serde_json::Value, request: &SubtitleAddonR
         let language_raw = get(&["lang", "language", "languageCode", "locale", "label"]).unwrap_or_else(|| "unknown".into());
         let addon_id = get(&["id"]);
         let normalized = normalize_language_code(&language_raw).unwrap_or_else(|| language_raw.clone());
-        let label = addon_id.filter(|id| id != &language_raw && id != &out_url(&url));
+        let label = addon_id.clone().filter(|id| id != &language_raw && id != &out_url(&url));
         out.push(AddonSubtitle {
             id: addon_id.clone().unwrap_or_else(|| format!("{}_{index}", request.addon_id)),
             url,
