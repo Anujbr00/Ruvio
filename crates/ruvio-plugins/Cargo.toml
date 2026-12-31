@@ -26,5 +26,5 @@ ruvio-models = { path = "../ruvio-models" }
 ruvio-storage = { path = "../ruvio-storage" }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "gzip"] }
 
-rquickjs = { version = "0.9", optional = true, features = ["bindgen", "macro", "async"] }
+rquickjs = { version = "0.9", optional = true, features = ["bindgen", "macro", "futures"] }
 scraper = { version = "0.22", optional = true }
