@@ -25,7 +25,7 @@ pub use align::{compute_best_offset, AutoSyncResult, SpeechTimeline};
 pub use vad::{VadEngine, VadKind};
 
 use anyhow::Result;
-use ruvio_subtitles::format::parse_any;
+use ruvio_subtitles::format::{parse_any, SubtitleCue};
 
 /// Full pipeline: subtitle cues → speech timeline, audio activity →
 /// correlate → offset (ms) to shift subtitles by.

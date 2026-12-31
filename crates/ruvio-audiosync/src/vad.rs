@@ -197,7 +197,7 @@ pub fn threshold_segments(samples: &[(i64, f32)]) -> Vec<SpeechSegment> {
             }
         }
     }
-    if let Some(seg) = current {
+    if let Some(mut seg) = current {
         seg.end_ms = prev_end + 32;
         if seg.end_ms - seg.start_ms >= MIN_SPEECH_MS {
             segments.push(seg);
