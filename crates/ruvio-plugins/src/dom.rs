@@ -65,7 +65,7 @@ mod inner {
             while self.order.len() > MAX_CACHED_DOCUMENTS {
                 if let Some(evicted) = self.order.pop_front() {
                     self.docs.remove(&evicted);
-                    self.elements.retain(|k, (d, _)| d != &evicted);
+                    self.elements.retain(|_, (d, _)| d != &evicted);
                     let _ = &evicted;
                 } else {
                     break;
@@ -75,6 +75,10 @@ mod inner {
 
         fn register(&mut self, doc_id: &str, kind: &str, el: ElementRef) -> String {
             let path = element_path(el);
+            self.register_path(doc_id, kind, path)
+        }
+
+        fn register_path(&mut self, doc_id: &str, kind: &str, path: Vec<usize>) -> String {
             let id = format!("{}:{}:{}", doc_id, kind, path.iter().map(|i| i.to_string()).collect::<Vec<_>>().join("-"));
             self.elements.insert(id.clone(), (doc_id.to_string(), path));
             id
@@ -89,17 +93,23 @@ mod inner {
 
         /// `__cheerio_select(doc_id, selector) -> "[\"id\",...]"`
         pub fn select_json(&mut self, doc_id: &str, selector: &str) -> String {
-            let Some(doc) = self.docs.get(doc_id) else { return "[]".to_string() };
-            let els: Vec<ElementRef> = query_all(doc, selector);
-            let ids: Vec<String> = els.iter().map(|el| self.register(doc_id, "sel", *el)).collect();
+            let paths: Vec<Vec<usize>> = {
+                let Some(doc) = self.docs.get(doc_id) else { return "[]".to_string() };
+                let els: Vec<ElementRef> = query_all(doc, selector);
+                els.iter().map(|el| element_path(*el)).collect()
+            };
+            let ids: Vec<String> = paths.into_iter().map(|p| self.register_path(doc_id, "sel", p)).collect();
             ids_json(&ids)
         }
 
         /// `__cheerio_find(doc_id, element_id, selector) -> "[\"id\",...]"`
         pub fn find_json(&mut self, doc_id: &str, element_id: &str, selector: &str) -> String {
-            let Some((_, root)) = self.resolve(element_id) else { return "[]".to_string() };
-            let els: Vec<ElementRef> = query_descendants(root, selector);
-            let ids: Vec<String> = els.iter().map(|el| self.register(doc_id, "find", *el)).collect();
+            let paths: Vec<Vec<usize>> = {
+                let Some((_, root)) = self.resolve(element_id) else { return "[]".to_string() };
+                let els: Vec<ElementRef> = query_descendants(root, selector);
+                els.iter().map(|el| element_path(*el)).collect()
+            };
+            let ids: Vec<String> = paths.into_iter().map(|p| self.register_path(doc_id, "find", p)).collect();
             ids_json(&ids)
         }
 
@@ -148,18 +158,24 @@ mod inner {
 
         /// `__cheerio_next(doc_id, element_id)` — "__NONE__" when no sibling.
         pub fn next_id(&mut self, doc_id: &str, element_id: &str) -> String {
-            let Some((_, el)) = self.resolve(element_id) else { return "__NONE__".to_string() };
-            match next_element_sibling(el) {
-                Some(next) => self.register(doc_id, "next", next),
+            let path: Option<Vec<usize>> = {
+                let Some((_, el)) = self.resolve(element_id) else { return "__NONE__".to_string() };
+                next_element_sibling(el).map(element_path)
+            };
+            match path {
+                Some(p) => self.register_path(doc_id, "next", p),
                 None => "__NONE__".to_string(),
             }
         }
 
         /// `__cheerio_prev(doc_id, element_id)`
         pub fn prev_id(&mut self, doc_id: &str, element_id: &str) -> String {
-            let Some((_, el)) = self.resolve(element_id) else { return "__NONE__".to_string() };
-            match prev_element_sibling(el) {
-                Some(prev) => self.register(doc_id, "prev", prev),
+            let path: Option<Vec<usize>> = {
+                let Some((_, el)) = self.resolve(element_id) else { return "__NONE__".to_string() };
+                prev_element_sibling(el).map(element_path)
+            };
+            match path {
+                Some(p) => self.register_path(doc_id, "prev", p),
                 None => "__NONE__".to_string(),
             }
         }

@@ -11,7 +11,7 @@
 //! wrapped module, async call trampoline. `fetch()` in JS bridges back to
 //! Rust (reqwest) through an async host function honoring the timeout.
 
-use anyhow::{anyhow, bail, Result};
+use anyhow::{anyhow, Result};
 use serde_json::json;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -169,6 +169,11 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
             .unwrap_or_default(),
     });
 
+    // The async_with! macro move-captures the body environment; pass
+    // references to the shared Arcs so they stay usable after the block.
+    let timers_ref = &timers;
+    let captured_ref = &captured;
+
     async_with!(context => |ctx| {
         // __get_scraper_id
         {
@@ -196,7 +201,7 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
         }
         // __capture_result
         {
-            let cap = captured.clone();
+            let cap = captured_ref.clone();
             let f = Function::new(ctx.clone(), Async(move |text: String| {
                 let cap = cap.clone();
                 async move {
@@ -277,7 +282,7 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
         // that owns the context), then fires __fire_timer on the captured
         // Ctx. Cancellation is cooperative via shared AtomicBool flags.
         {
-            let timers_set = timers.clone();
+            let timers_set = timers_ref.clone();
             let ctx_set = ctx.clone();
             let f = Function::new(ctx.clone(), Async(move |id: i64, delay: i64| {
                 let timers = timers_set.clone();
@@ -297,7 +302,7 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
             }))?;
             ctx.globals().set("__host_set_timeout", f)?;
 
-            let timers_clear = timers.clone();
+            let timers_clear = timers_ref.clone();
             let f = Function::new(ctx.clone(), Async(move |id: i64| {
                 let timers = timers_clear.clone();
                 async move {
@@ -309,7 +314,7 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
             }))?;
             ctx.globals().set("__host_clear_timeout", f)?;
 
-            let timers_int = timers.clone();
+            let timers_int = timers_ref.clone();
             let ctx_int = ctx.clone();
             let f = Function::new(ctx.clone(), Async(move |id: i64, delay: i64| {
                 let timers = timers_int.clone();
@@ -414,11 +419,12 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
         let _ = &mut state.next_id;
     }
 
-    Ok(captured
+    let result = captured
         .lock()
         .unwrap()
         .take()
-        .unwrap_or_else(|| "[]".to_string()))
+        .unwrap_or_else(|| "[]".to_string());
+    Ok(result)
 }
 
 /// Minimal web polyfill for QuickJS (mirrors JsBindings.kt): timers backed
