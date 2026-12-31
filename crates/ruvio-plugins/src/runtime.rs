@@ -440,19 +440,28 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
     // without clearing them the GC objects outlive the context and
     // JS_FreeRuntime aborts on a non-empty gc_obj_list. Clearing the
     // host globals makes the cycles unreachable; run_gc collects them.
+    teardown_marker("before-clear");
     let _ = async_with!(context => |ctx| {
-        let _ = ctx.eval::<(), _>("for (const k of Object.keys(globalThis)) { if (k.startsWith('__')) { delete globalThis[k]; } }");
+        match ctx.eval::<(), _>("for (const k of Object.keys(globalThis)) { if (k.startsWith('__')) { delete globalThis[k]; } }") {
+            Ok(()) => teardown_marker("clear-ok"),
+            Err(e) => teardown_marker(&format!("clear-err: {e:?}")),
+        }
         Ok::<(), rquickjs::Error>(())
     })
     .await;
+    teardown_marker("after-clear");
     // Drain every remaining job/future (stray promise reactions, aborted
     // timers) so no JS objects outlive the runtime, then drop in order:
     // context frees its pending slot, run_gc collects unreachable cycles,
     // and only then is the runtime freed.
     runtime.idle().await;
+    teardown_marker("after-idle");
     drop(context);
+    teardown_marker("after-drop-context");
     runtime.run_gc().await;
+    teardown_marker("after-run-gc");
     drop(runtime);
+    teardown_marker("after-drop-runtime");
 
     let result = captured
         .lock()
@@ -466,6 +475,13 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
 /// hex-encoded MD5/SHA-1/SHA-2. Names are normalized like the polyfill
 /// passes them ("SHA-1" -> "sha1"); unknown names are an error
 /// (WebCrypto-style rejection), never a silent fallback.
+fn teardown_marker(msg: &str) {
+    use std::io::Write as _;
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open("/tmp/teardown.log") {
+        let _ = writeln!(f, "{msg}");
+    }
+}
+
 fn crypto_digest_hex(algo: &str, bytes: &[u8]) -> Result<String, String> {
     use sha2::Digest as _;
     fn hex(digest: &[u8]) -> String {
@@ -769,6 +785,7 @@ globalThis.getStreams = async function() {
             respect_search_pause: false,
         };
         let results = execute_scraper(call).await.unwrap();
+        teardown_marker("e2e-returned");
         assert_eq!(results.len(), 1);
         assert_eq!(results[0].quality.as_deref(), Some("a9993e364706816aba3e25717850c26c9cd0d89d|900150983cd24fb0d6963f7d28e17f72|ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad|true"));
     }

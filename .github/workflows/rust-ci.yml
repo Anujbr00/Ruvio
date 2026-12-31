@@ -111,7 +111,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/ci-logs"
           sed 's/\x1b\[[0-9;]*m//g' test.log > "$RUNNER_TEMP/test-clean.log" || true
-          { echo "cargo test failed"; echo '--- summaries ---'; grep '^test result:' "$RUNNER_TEMP/test-clean.log" || true; echo '--- failures ---'; grep -A 120 '^failures:$' "$RUNNER_TEMP/test-clean.log" || true; echo '--- tail ---'; tail -n 2500 "$RUNNER_TEMP/test-clean.log"; } > "$RUNNER_TEMP/ci-logs/test.log.txt"
+          { echo "cargo test failed"; echo '--- summaries ---'; grep '^test result:' "$RUNNER_TEMP/test-clean.log" || true; echo '--- failures ---'; grep -A 120 '^failures:$' "$RUNNER_TEMP/test-clean.log" || true; echo '--- teardown markers ---'; cat /tmp/teardown.log 2>/dev/null || true; echo '--- tail ---'; tail -n 2500 "$RUNNER_TEMP/test-clean.log"; } > "$RUNNER_TEMP/ci-logs/test.log.txt"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -qB ci-publish "origin/${GITHUB_REF_NAME}"
