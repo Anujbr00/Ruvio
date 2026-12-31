@@ -52,29 +52,38 @@ help: consider removing the field `workspace.package.rust-version`
 warning: workspace (manifest) generated 7 warnings
     Updating crates.io index
 --
-error[E0382]: use of moved value: `conn`
-  --> crates/ruvio-storage/src/sqlite_store.rs:50:54
+error: the `put_json` method cannot be invoked on a trait object
+  --> crates/ruvio-storage/tests/contract.rs:71:11
    |
-48 |         let conn = Connection::open(&path).map_err(|e| StoreError::Sqlite(e.to_string()))?;
-   |             ---- move occurs because `conn` has type `Connection`, which does not implement the `Copy` trait
-49 |         Self::init(conn)?;
-   |                    ---- value moved here
-50 |         Ok(Self { path: Some(path), conn: Mutex::new(conn) })
-   |                                                      ^^^^ value used here after move
---
-error[E0382]: use of moved value: `conn`
-  --> crates/ruvio-storage/src/sqlite_store.rs:58:48
+71 |     store.put_json("sample", &sample).await.unwrap();
+   |           ^^^^^^^^
    |
-55 |         let conn = Connection::open_in_memory()
-   |             ---- move occurs because `conn` has type `Connection`, which does not implement the `Copy` trait
-56 |             .map_err(|e| StoreError::Sqlite(e.to_string()))?;
-57 |         Self::init(conn)?;
-   |                    ---- value moved here
-58 |         Ok(Self { path: None, conn: Mutex::new(conn) })
+  ::: crates/ruvio-storage/src/lib.rs:89:15
+   |
+89 |         Self: Sized,
 --
-error: could not compile `ruvio-storage` (lib) due to 2 previous errors
+error: the `get_json` method cannot be invoked on a trait object
+  --> crates/ruvio-storage/tests/contract.rs:72:22
+   |
+72 |     assert_eq!(store.get_json::<Sample>("sample").await.unwrap(), Some(sample));
+   |                      ^^^^^^^^
+   |
+  ::: crates/ruvio-storage/src/lib.rs:79:15
+   |
+79 |         Self: Sized,
+--
+error: the `get_json` method cannot be invoked on a trait object
+  --> crates/ruvio-storage/tests/contract.rs:73:22
+   |
+73 |     assert_eq!(store.get_json::<Sample>("missing").await.unwrap(), None);
+   |                      ^^^^^^^^
+   |
+  ::: crates/ruvio-storage/src/lib.rs:79:15
+   |
+79 |         Self: Sized,
+--
+error: could not compile `ruvio-storage` (test "contract") due to 3 previous errors
 warning: build failed, waiting for other jobs to finish...
-error: could not compile `ruvio-storage` (lib test) due to 2 previous errors
 ===== check ruvio-sync --all-targets =====
 warning: unused workspace dependency `encoding_rs`
   --> Cargo.toml:63:1
@@ -128,31 +137,31 @@ warning: unused field `rust-version` in `workspace.package`
    |
 help: consider removing the field `workspace.package.rust-version`
 warning: workspace (manifest) generated 7 warnings
- Downloading crates ...
+    Checking ruvio-config v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-config)
 --
-error[E0382]: use of moved value: `conn`
-  --> crates/ruvio-storage/src/sqlite_store.rs:50:54
+error[E0433]: cannot find module or crate `tokio` in this scope
+  --> crates/ruvio-sync/tests/gate.rs:64:3
    |
-48 |         let conn = Connection::open(&path).map_err(|e| StoreError::Sqlite(e.to_string()))?;
-   |             ---- move occurs because `conn` has type `Connection`, which does not implement the `Copy` trait
-49 |         Self::init(conn)?;
-   |                    ---- value moved here
-50 |         Ok(Self { path: Some(path), conn: Mutex::new(conn) })
-   |                                                      ^^^^ value used here after move
---
-error[E0382]: use of moved value: `conn`
-  --> crates/ruvio-storage/src/sqlite_store.rs:58:48
+64 | #[tokio::test]
+   |   ^^^^^ use of unresolved module or unlinked crate `tokio`
+
+error[E0433]: cannot find module or crate `tokio` in this scope
+  --> crates/ruvio-sync/tests/gate.rs:25:3
    |
-55 |         let conn = Connection::open_in_memory()
-   |             ---- move occurs because `conn` has type `Connection`, which does not implement the `Copy` trait
-56 |             .map_err(|e| StoreError::Sqlite(e.to_string()))?;
-57 |         Self::init(conn)?;
-   |                    ---- value moved here
-58 |         Ok(Self { path: None, conn: Mutex::new(conn) })
+25 | #[tokio::test]
+   |   ^^^^^ use of unresolved module or unlinked crate `tokio`
+
+warning: unused import: `KeyValueStore`
+  --> crates/ruvio-sync/tests/gate.rs:12:28
+   |
+12 |     write_migration_state, KeyValueStore, MemoryStore, MigrationState,
+   |                            ^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+For more information about this error, try `rustc --explain E0433`.
 --
-error: could not compile `ruvio-storage` (lib) due to 2 previous errors
-warning: build failed, waiting for other jobs to finish...
-    Checking ruvio-supabase v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-supabase)
+error: could not compile `ruvio-sync` (test "gate") due to 2 previous errors; 1 warning emitted
 ===== check ruvio-app ruvio-subtitles ruvio-net --all-targets =====
 warning: unused workspace dependency `encoding_rs`
   --> Cargo.toml:63:1
@@ -206,7 +215,17 @@ warning: unused field `rust-version` in `workspace.package`
    |
 help: consider removing the field `workspace.package.rust-version`
 warning: workspace (manifest) generated 7 warnings
- Downloading crates ...
+    Checking ruvio-config v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-config)
+--
+warning: unused imports: `HashMap` and `VecDeque`
+  --> crates/ruvio-plugins/src/dom.rs:15:24
+   |
+15 | use std::collections::{HashMap, VecDeque};
+   |                        ^^^^^^^  ^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+    Checking ruvio-net v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-net)
 --
 warning: unused import: `bail`
  --> crates/ruvio-addons/src/manifest.rs:5:22
@@ -216,38 +235,22 @@ warning: unused import: `bail`
   |
   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-    Checking ruvio-player v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-player)
+warning: `ruvio-plugins` (lib) generated 4 warnings (run `cargo fix --lib -p ruvio-plugins` to apply 3 suggestions)
 --
-error[E0382]: use of moved value: `conn`
-  --> crates/ruvio-storage/src/sqlite_store.rs:50:54
+warning: unused imports: `DeviceLinkExchangeResponse` and `DeviceLinkStartResponse`
+  --> crates/ruvio-auth/src/lib.rs:34:19
    |
-48 |         let conn = Connection::open(&path).map_err(|e| StoreError::Sqlite(e.to_string()))?;
-   |             ---- move occurs because `conn` has type `Connection`, which does not implement the `Copy` trait
-49 |         Self::init(conn)?;
-   |                    ---- value moved here
-50 |         Ok(Self { path: Some(path), conn: Mutex::new(conn) })
-   |                                                      ^^^^ value used here after move
---
-error[E0382]: use of moved value: `conn`
-  --> crates/ruvio-storage/src/sqlite_store.rs:58:48
+34 | use device_link::{DeviceLinkStartResponse, DeviceLinkExchangeResponse};
+   |                   ^^^^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^^^^^^^^
    |
-55 |         let conn = Connection::open_in_memory()
-   |             ---- move occurs because `conn` has type `Connection`, which does not implement the `Copy` trait
-56 |             .map_err(|e| StoreError::Sqlite(e.to_string()))?;
-57 |         Self::init(conn)?;
-   |                    ---- value moved here
-58 |         Ok(Self { path: None, conn: Mutex::new(conn) })
---
-error: could not compile `ruvio-storage` (lib) due to 2 previous errors
-warning: build failed, waiting for other jobs to finish...
-    Checking byteorder v1.5.1
-   Compiling relative-path v1.9.3
-   Compiling unicode-segmentation v1.14.0
-    Checking cssparser v0.34.0
-    Checking fxhash v0.2.1
-   Compiling proc-macro-crate v3.5.0
-   Compiling convert_case v0.6.0
---
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `std::future::Future`
+   --> crates/ruvio-auth/src/lib.rs:578:17
+    |
+578 |         pub use std::future::Future;
+    |                 ^^^^^^^^^^^^^^^^^^^
+
 warning: unused imports: `SubtitleCue`, `cues_to_ass`, and `cues_to_srt`
     --> crates/ruvio-subtitles/src/lib.rs:1093:13
      |
@@ -257,11 +260,36 @@ warning: unused imports: `SubtitleCue`, `cues_to_ass`, and `cues_to_srt`
      |                                   ^^^^^^^^^^^
      |
      = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+--
+warning: unused import: `async_trait::async_trait`
+  --> crates/ruvio-app/src/lib.rs:18:5
+   |
+18 | use async_trait::async_trait;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `tokio::sync::RwLock`
+  --> crates/ruvio-app/src/lib.rs:20:5
+   |
+20 | use tokio::sync::RwLock;
+   |     ^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `StoreResult`
+  --> crates/ruvio-app/src/lib.rs:30:73
+   |
+30 |     JsonFileStore, KeyValueStore, LocalAccountDataCleaner, SecureStore, StoreResult,
+   |                                                                         ^^^^^^^^^^^
+
+warning: `ruvio-app` (lib) generated 3 warnings (run `cargo fix --lib -p ruvio-app` to apply 3 suggestions)
+warning: `ruvio-app` (lib test) generated 3 warnings (3 duplicates)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.61s
 ===== test ruvio-storage =====
-error[E0382]: use of moved value: `conn`
-error[E0382]: use of moved value: `conn`
-error: could not compile `ruvio-storage` (lib) due to 2 previous errors
+error: the `put_json` method cannot be invoked on a trait object
+error: the `get_json` method cannot be invoked on a trait object
+error: the `get_json` method cannot be invoked on a trait object
+error: could not compile `ruvio-storage` (test "contract") due to 3 previous errors
 ===== test ruvio-sync =====
-error[E0382]: use of moved value: `conn`
-error[E0382]: use of moved value: `conn`
-error: could not compile `ruvio-storage` (lib) due to 2 previous errors
+error[E0433]: cannot find module or crate `tokio` in this scope
+error[E0433]: cannot find module or crate `tokio` in this scope
+error: could not compile `ruvio-sync` (test "gate") due to 2 previous errors; 1 warning emitted
