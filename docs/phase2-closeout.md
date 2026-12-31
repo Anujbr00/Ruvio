@@ -146,3 +146,11 @@ with reason) / **Not started**.
 UniFFI/JNI bridging, UI/shell code, Android Keystore / iOS Keychain
 implementations, typed SQL tables beyond `kv` v1, iOS UserDefaults
 migration source, HTTP/2 / connection-pool tuning. None were started.
+
+## Release blockers (recorded at Phase 3 opening)
+
+Secure OS secret storage (RB-1) and SharedPreferences extraction
+(RB-2) are recorded as **release blockers** in
+`docs/release-blockers.md`. Both were Phase 2 deferrals by
+design; neither blocks offline development, and both must be
+resolved before any public release.
