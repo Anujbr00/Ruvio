@@ -251,6 +251,9 @@ pub struct SubtitleRequestExtras {
 }
 
 impl SubtitleRequestExtras {
+    /// Kotlin `SubtitleRequestExtras.from(hints)`: present only when
+    /// the path segment would be non-empty (blank hash/filename and
+    /// non-positive size alone do not count).
     pub fn from_stream(stream: &StreamItem) -> Option<Self> {
         let hints = &stream.behavior_hints;
         let extras = Self {
@@ -258,7 +261,20 @@ impl SubtitleRequestExtras {
             video_size: hints.video_size,
             video_hash: hints.video_hash.clone(),
         };
-        (extras.filename.is_some() || extras.video_size.is_some() || extras.video_hash.is_some()).then_some(extras)
+        extras.to_path_segment().is_some().then_some(extras)
+    }
+
+    /// Kotlin `SubtitleRequestExtras.from(hints, sourceUrl)`: like
+    /// [`Self::from_stream`], but the filename falls back to the
+    /// source URL's path basename (`sourceFilenameFromUrl`).
+    pub fn from_stream_with_url(stream: &StreamItem, source_url: Option<&str>) -> Option<Self> {
+        let hints = &stream.behavior_hints;
+        let extras = Self {
+            filename: hints.filename.clone().or_else(|| source_filename_from_url(source_url)),
+            video_size: hints.video_size,
+            video_hash: hints.video_hash.clone(),
+        };
+        extras.to_path_segment().is_some().then_some(extras)
     }
 
     /// `videoHash=…&videoSize=…&filename=…` path segment for subtitle addons.
@@ -275,6 +291,27 @@ impl SubtitleRequestExtras {
         }
         (!parts.is_empty()).then(|| parts.join("&"))
     }
+}
+
+/// Kotlin `sourceFilenameFromUrl` (PlayerScreenRuntimeSourceActions):
+/// URL path basename with the query string stripped, only when
+/// non-blank and containing a `.` (looks like a file name). The
+/// segment is returned untrimmed, exactly as in Kotlin.
+pub fn source_filename_from_url(url: Option<&str>) -> Option<String> {
+    let segment = url?.split('?').next()?.rsplit('/').next()?;
+    (!segment.trim().is_empty() && segment.contains('.')).then(|| segment.to_string())
+}
+
+/// Kotlin `streamPlaybackFilename`: `behaviorHints.filename` when
+/// non-blank, otherwise the filename derived from the URL.
+pub fn stream_playback_filename(stream: &StreamItem, url: &str) -> Option<String> {
+    stream
+        .behavior_hints
+        .filename
+        .as_ref()
+        .filter(|name| !name.trim().is_empty())
+        .cloned()
+        .or_else(|| source_filename_from_url(Some(url)))
 }
 
 fn encode_segment(value: &str) -> String {
@@ -568,6 +605,81 @@ mod tests {
         assert_eq!(
             extras.to_path_segment().as_deref(),
             Some("videoHash=abc123&videoSize=123&filename=movie%20file.mkv")
+        );
+    }
+
+    #[test]
+    fn subtitle_extras_from_stream_gating_and_url_fallback() {
+        let stream_with = |hints: StreamBehaviorHints| StreamItem {
+            behavior_hints: hints,
+            ..Default::default()
+        };
+        // Kotlin from(hints) gate: segment must be non-empty.
+        let blank = stream_with(StreamBehaviorHints {
+            video_hash: Some("  ".into()),
+            video_size: Some(0),
+            filename: Some("".into()),
+            ..Default::default()
+        });
+        assert!(SubtitleRequestExtras::from_stream(&blank).is_none());
+        let sized = stream_with(StreamBehaviorHints {
+            video_size: Some(42),
+            ..Default::default()
+        });
+        assert_eq!(
+            SubtitleRequestExtras::from_stream(&sized)
+                .and_then(|e| e.to_path_segment())
+                .as_deref(),
+            Some("videoSize=42")
+        );
+        // URL fallback supplies the filename when hints lack one.
+        let plain = stream_with(StreamBehaviorHints::default());
+        let extras = SubtitleRequestExtras::from_stream_with_url(
+            &plain,
+            Some("https://cdn.example/a/movie.mkv?token=1"),
+        )
+        .expect("fallback filename should produce extras");
+        assert_eq!(extras.filename.as_deref(), Some("movie.mkv"));
+        // No '.' in basename -> no fallback (Kotlin takeIf contains '.').
+        assert!(SubtitleRequestExtras::from_stream_with_url(&plain, Some("https://x/noext")).is_none());
+        // Hints filename wins over the URL.
+        let named = stream_with(StreamBehaviorHints {
+            filename: Some("hint.mkv".into()),
+            ..Default::default()
+        });
+        let extras = SubtitleRequestExtras::from_stream_with_url(
+            &named,
+            Some("https://cdn.example/a/movie.mkv"),
+        )
+        .unwrap();
+        assert_eq!(extras.filename.as_deref(), Some("hint.mkv"));
+    }
+
+    #[test]
+    fn source_filename_and_playback_filename() {
+        assert_eq!(
+            source_filename_from_url(Some("https://x/a/b file.mp4?q=2")).as_deref(),
+            Some("b file.mp4")
+        );
+        assert_eq!(source_filename_from_url(Some("https://x/watch")), None);
+        assert_eq!(source_filename_from_url(Some("https://x/")), None);
+        assert_eq!(source_filename_from_url(None), None);
+
+        let hinted = StreamItem {
+            behavior_hints: StreamBehaviorHints {
+                filename: Some("hint.srt".into()),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        assert_eq!(
+            stream_playback_filename(&hinted, "https://x/a/movie.mkv").as_deref(),
+            Some("hint.srt")
+        );
+        let plain = StreamItem::default();
+        assert_eq!(
+            stream_playback_filename(&plain, "https://x/a/movie.mkv?t=1").as_deref(),
+            Some("movie.mkv")
         );
     }
 }
