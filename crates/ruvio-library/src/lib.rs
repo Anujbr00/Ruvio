@@ -42,8 +42,8 @@ pub fn normalize_watched_item(mut item: WatchedItem) -> WatchedItem {
 
 pub fn watched_item_type_aliases(media_type: &str) -> BTreeSet<String> {
     match media_type.trim().to_ascii_lowercase().as_str() {
-        "movie" | "film" => ["movie", "film"],
-        "series" | "show" | "tv" | "tvshow" | "anime" => ["series", "show", "tv", "tvshow", "anime"],
+        "movie" | "film" => &["movie", "film"][..],
+        "series" | "show" | "tv" | "tvshow" | "anime" => &["series", "show", "tv", "tvshow", "anime"][..],
         _ => return [media_type.trim().to_string()].into_iter().collect(),
     }
     .iter()
@@ -111,9 +111,20 @@ pub fn resume_entry_for_series<'a>(entries: &'a [WatchProgressEntry], meta_id: &
     if normalized.is_empty() {
         return None;
     }
-    let deduped: Vec<WatchProgressEntry> = newest_by_progress_key(entries).into_values().collect();
-    let mut candidates: Vec<&WatchProgressEntry> = deduped
-        .iter()
+    // Dedupe by reference (same newest-per-progress-key rule as
+    // newest_by_progress_key) so the returned entry can borrow `entries`.
+    let mut by_key: BTreeMap<String, &WatchProgressEntry> = BTreeMap::new();
+    for entry in entries {
+        let key = progress_key_of(entry);
+        match by_key.get(&key) {
+            Some(existing) if existing.last_updated_epoch_ms > entry.last_updated_epoch_ms => {}
+            _ => {
+                by_key.insert(key, entry);
+            }
+        }
+    }
+    let mut candidates: Vec<&WatchProgressEntry> = by_key
+        .into_values()
         .filter(|e| e.parent_meta_id.trim() == normalized)
         .collect();
     if candidates.is_empty() {

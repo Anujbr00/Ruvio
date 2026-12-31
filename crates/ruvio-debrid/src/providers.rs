@@ -46,14 +46,16 @@ fn form_body_from_value(value: &Value) -> String {
                 Value::Bool(b) => b.to_string(),
                 _ => return None,
             };
-            Some(format!(
-                "{}={}",
-                url::form_urlencoded::byte_serialize(k.as_bytes()),
-                url::form_urlencoded::byte_serialize(text.as_bytes())
-            ))
+            Some(form_pair(k, &text))
         })
         .collect::<Vec<_>>()
         .join("&")
+}
+
+fn form_pair(k: &str, v: &str) -> String {
+    let mut serializer = url::form_urlencoded::Serializer::new(String::new());
+    serializer.append_pair(k, v);
+    serializer.finish()
 }
 
 // ---------------- TorBox ----------------
@@ -79,7 +81,7 @@ impl TorBoxClient {
         if !query.is_empty() {
             let qs = query
                 .iter()
-                .map(|(k, v)| format!("{}={}", url::form_urlencoded::byte_serialize(k.as_bytes()), url::form_urlencoded::byte_serialize(v.as_bytes())))
+                .map(|(k, v)| form_pair(k, v))
                 .collect::<Vec<_>>()
                 .join("&");
             url.push('?');
@@ -306,13 +308,7 @@ impl PremiumizeClient {
     async fn call(&self, method: reqwest::Method, path: &str, params: &[(&str, String)]) -> Result<Value> {
         let encoded = params
             .iter()
-            .map(|(k, v)| {
-                format!(
-                    "{}={}",
-                    url::form_urlencoded::byte_serialize(k.as_bytes()),
-                    url::form_urlencoded::byte_serialize(v.as_bytes())
-                )
-            })
+            .map(|(k, v)| form_pair(k, v))
             .collect::<Vec<_>>()
             .join("&");
         let mut url = format!("{}/api/{}", self.base, path.trim_start_matches('/'));
