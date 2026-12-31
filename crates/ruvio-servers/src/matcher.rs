@@ -167,5 +167,6 @@ pub fn server_item_to_preview(item: &ServerItem) -> MetaPreview {
         imdb_rating: None,
         links: Vec::new(),
         trailers: Vec::new(),
+        ..Default::default()
     }
 }

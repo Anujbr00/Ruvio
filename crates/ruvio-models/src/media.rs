@@ -5,6 +5,8 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+use crate::StreamItem;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum PosterShape {
     #[default]
@@ -14,6 +16,9 @@ pub enum PosterShape {
 }
 
 /// Lightweight catalogue entry (home rows, catalog grids, search results).
+/// Field set mirrors Kotlin `MetaPreview` (HomeModels.kt); `background`,
+/// `links` and `trailers` are Rust-side legacy fields the Kotlin catalog
+/// parser never populates (`background` mirrors the resolved banner).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct MetaPreview {
     pub id: String,
@@ -23,21 +28,44 @@ pub struct MetaPreview {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub poster: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub banner: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub logo: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub poster_shape: Option<PosterShape>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub logo: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[serde(rename = "releaseInfo")]
     pub release_info: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "rawReleaseDate")]
+    pub raw_release_date: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub popularity: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "voteCount")]
+    pub vote_count: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "imdbRating")]
+    pub imdb_rating: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub genres: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "rawPosterUrl")]
+    pub raw_poster_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "landscapePoster")]
+    pub landscape_poster: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "rawLandscapePosterUrl")]
+    pub raw_landscape_poster_url: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[serde(rename = "imdbRating")]
-    pub imdb_rating: Option<String>,
+    pub runtime: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "ageRating")]
+    pub age_rating: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty", rename = "externalRatings")]
+    pub external_ratings: Vec<MetaExternalRating>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub links: Vec<MetaLink>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -54,7 +82,7 @@ pub struct MetaLink {
     pub external_id: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct MetaTrailer {
     pub id: String,
     pub key: String,
@@ -63,7 +91,28 @@ pub struct MetaTrailer {
     #[serde(default, skip_serializing_if = "Option::is_none", rename = "site")]
     pub site: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub size: Option<u32>,
+    pub size: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "type")]
+    pub trailer_type: Option<String>,
+    #[serde(default)]
+    pub official: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "publishedAt")]
+    pub published_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "seasonNumber")]
+    pub season_number: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "displayName")]
+    pub display_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub iso6391: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thumbnail: Option<String>,
+    #[serde(default, rename = "fromTmdb")]
+    pub from_tmdb: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// Rust-side legacy field; the Kotlin parser stores the YouTube id
+    /// in `key` instead. Kept for existing consumers, left unset by the
+    /// meta parser.
     #[serde(default, skip_serializing_if = "Option::is_none", rename = "ytId")]
     pub yt_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -73,6 +122,14 @@ pub struct MetaTrailer {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct MetaPerson {
     pub name: String,
+    /// Kotlin `role` (character played). `character`/`image`/`id` are
+    /// Rust-side legacy mirrors populated by the meta parser.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub photo: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "tmdbId")]
+    pub tmdb_id: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub character: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -87,6 +144,8 @@ pub struct MetaCompany {
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub logo: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "tmdbId")]
+    pub tmdb_id: Option<i64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -178,6 +237,10 @@ pub struct MetaDetails {
     pub videos: Vec<MetaVideo>,
 }
 
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct MetaVideo {
     pub id: String,
@@ -185,14 +248,32 @@ pub struct MetaVideo {
     pub title: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub released: Option<String>,
+    #[serde(default = "default_true")]
+    pub available: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub overview: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thumbnail: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "seasonPoster")]
+    pub season_poster: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub season: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub episode: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runtime: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rating: Option<f64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub streams: Vec<StreamItem>,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "imdbId")]
+    pub imdb_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "imdbSeason")]
+    pub imdb_season: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "imdbEpisode")]
+    pub imdb_episode: Option<i64>,
+    /// Rust-side legacy fields; the Kotlin meta parser does not
+    /// populate per-video trailers/links/rating-string.
     #[serde(default, skip_serializing_if = "Option::is_none", rename = "imdbRating")]
     pub imdb_rating: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
