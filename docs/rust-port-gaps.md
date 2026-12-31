@@ -313,3 +313,6 @@ Remaining untested: `load_addon_subtitles` fetch half and the subtitle
 downloader — both network/FS IO with no offline fixture possible.
 Phase 2 not started.
 
+Phase 2 design (traits for HTTP/storage/secrets/settings/clock/logging,
+SQLite sub-plan, offline-test plan — design only, awaiting approval):
+`docs/phase2-design.md`.
