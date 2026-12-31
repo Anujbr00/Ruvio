@@ -78,8 +78,6 @@ warning: unused import: `bail`
   |
   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-    Checking ruvio-plugins v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-plugins)
---
 warning: unused imports: `HashMap` and `VecDeque`
   --> crates/ruvio-plugins/src/dom.rs:15:24
    |
@@ -88,7 +86,7 @@ warning: unused imports: `HashMap` and `VecDeque`
    |
    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-warning: `ruvio-addons` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-addons` to apply 1 suggestion)
+    Checking ruvio-profiles v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-profiles)
 --
 warning: unused imports: `SubtitleCue`, `cues_to_ass`, and `cues_to_srt`
     --> crates/ruvio-subtitles/src/lib.rs:1093:13
@@ -132,70 +130,86 @@ warning: unused dependency `thiserror`
 help: consider removing the dependency on `thiserror`
 warning: `ruvio-config` (manifest) generated 1 warning
 ===== test storage sync config app net =====
+   |     -------------- method in this implementation
+...
+76 |         fn register(&mut self, doc_id: &str, kind: &str, el: ElementRef) -> String {
+--
+   | --------------------- associated function in this implementation
+...
+46 |     fn append_text(el: &UsenetXmlElement, out: &mut String) {
+--
+    |        ------ field in this struct
+102 |     text: &'a [u8],
+    |     ^^^^
+--
 running 4 tests
-2026-12-31T16:30:33.033077Z  INFO ruvio_app: ruvio app opening platform=desktop has_data_dir=false data_backend="json"
-test tests::init_logging_is_idempotent ... ok
-2026-12-31T16:30:33.033077Z  INFO ruvio_app: ruvio app opening platform= has_data_dir=false data_backend="json"
-test tests::logging_capture_via_local_subscriber ... ok
+2026-12-31T16:31:41.758139Z  INFO ruvio_app: ruvio app opening platform= has_data_dir=false data_backend="json"
+2026-12-31T16:31:41.758144Z  INFO ruvio_app: ruvio app opening platform=desktop has_data_dir=false data_backend="json"
 --
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
      Running unittests src/lib.rs (target/debug/build/ruvio-config/62971172566ac120/out/ruvio_config-62971172566ac120)
-
+--
 running 8 tests
 test clock::tests::manual_clock_is_usable_through_dyn ... ok
-test clock::tests::system_clock_reports_real_epoch_and_monotonic ... ok
-test tests::fallback_rewrites_primary_prefix ... ok
-test tests::feature_policy_from_env_map_distribution ... ok
+test clock::tests::manual_clock_set_and_advance ... ok
 --
 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
      Running unittests src/lib.rs (target/debug/build/ruvio-net/3c99a639cb222797/out/ruvio_net-3c99a639cb222797)
-
+--
 running 5 tests
 test http_client::redaction_tests::leaves_plain_text_and_clean_urls_unchanged ... ok
-test tests::cooldown_rules ... ok
 test http_client::redaction_tests::masks_userinfo_password_and_secret_params ... ok
-test tests::retry_after_parsing ... ok
 --
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
      Running unittests src/lib.rs (target/debug/build/ruvio-storage/c2bf89014bebf30f/out/ruvio_storage-c2bf89014bebf30f)
-
+--
 running 1 test
 test tests::memory_store_roundtrip_and_cleaner ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
      Running tests/contract.rs (target/debug/build/ruvio-storage/6bda0ee0d79cd6f5/out/contract-6bda0ee0d79cd6f5)
-
+--
 running 6 tests
 test contract_memory ... ok
-test contract_sqlite_memory ... ok
 test json_file_survives_reopen ... ok
-test sqlite_survives_reopen ... ok
 --
-test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
 
      Running tests/migration.rs (target/debug/build/ruvio-storage/81bde7413b305163/out/migration-81bde7413b305163)
-
+--
 running 14 tests
 test corrupt_source_from_start_leaves_no_partial_data ... ok
-test incomplete_state_blocks_sync_after_restart_on_both_backends ... ok
 test fresh_install_ruvio_files_are_not_legacy_and_platform_gate ... ok
-test happy_path_completes_and_routes_secrets_to_secure_store ... ok
 --
 test nested_and_url_secrets_never_reach_kv ... FAILED
-test json_store_imports_into_sqlite ... ok
 test never_imported_legacy_data_blocks_sync ... ok
 test secret_classification_uses_segments ... ok
-test partial_crash_mid_write_then_source_delete_rerun_clean ... ok
+--
 test rerun_after_completion_preserves_ruvio_edits ... FAILED
 test rerun_after_source_change_picks_up_new_values ... ok
 test source_key_deletion_and_rename_reconcile_without_touching_ruvio_data ... ok
-test unmapped_store_blocks_completeness_g3 ... ok
+--
+---- nested_and_url_secrets_never_reach_kv stdout ----
+
+thread 'nested_and_url_secrets_never_reach_kv' (3097) panicked at crates/ruvio-storage/tests/migration.rs:433:5:
+assertion `left == right` failed
+  left: Object {"api_key": String("__ruvio_secret__:api_key"), "nested_list": Array [Object {"token": String("__ruvio_secret__:nested_list.0.token")}, Object {"label": String("ok")}], "server": Object {"password": String("__ruvio_secret__:server.password"), "url": String("https://h/x?token=__ruvio_secret__:server.url:token&mode=full")}, "theme": String("dark")}
+ right: Object {"api_key": String("__ruvio_secret__:prefs#api_key"), "nested_list": Array [Object {"token": String("__ruvio_secret__:prefs#nested_list.0.token")}, Object {"label": String("ok")}], "server": Object {"password": String("__ruvio_secret__:prefs#server.password"), "url": String("https://h/x?token=__ruvio_secret__:prefs#server.url:token&mode=full")}, "theme": String("dark")}
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- rerun_after_completion_preserves_ruvio_edits stdout ----
+
+thread 'rerun_after_completion_preserves_ruvio_edits' (3103) panicked at crates/ruvio-storage/tests/migration.rs:633:5:
+assertion `left == right` failed
+  left: String("__ruvio_secret__:api_key")
+ right: String("__ruvio_secret__:prefs#api_key")
+
 
 --
-test result: FAILED. 12 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: FAILED. 12 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
 
 error: test failed, to rerun pass `-p ruvio-storage --test migration`
