@@ -1,0 +1,4 @@
+{
+  "kind": "meta",
+  "payload": "{\"id\": \"tt5\", \"type\": \"series\", \"name\": \"PosterShow\", \"app_extras\": {\"seasonPosters\": [null, \"https://img/p1.jpg\", \"https://img/p2.jpg\"]}, \"videos\": [{\"id\": \"v0\", \"title\": \"Special\", \"season\": 0, \"episode\": 1}, {\"id\": \"v1\", \"title\": \"E1\", \"season\": 1, \"episode\": 1}, {\"id\": \"v2\", \"title\": \"E2\", \"season\": 2, \"episode\": 1}, {\"title\": \"NoId\", \"season\": 1}, {\"id\": \"v3\", \"season\": 3}]}"
+}

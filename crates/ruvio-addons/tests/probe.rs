@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use ruvio_addons::{parse_manifest, parse_streams};
+use ruvio_addons::{parse_catalog_response, parse_manifest, parse_meta_details, parse_streams};
 use ruvio_models::*;
 
 /// Order-insensitive canonical rendering (object keys sorted recursively).
@@ -234,6 +234,99 @@ fn stream_value(it: &StreamItem) -> Value {
     })
 }
 
+fn of(v: &Option<f64>) -> Value {
+    v.map(|x| json!(x)).unwrap_or(Value::Null)
+}
+
+fn trailer_value(t: &MetaTrailer) -> Value {
+    json!({
+        "id": t.id, "key": t.key, "name": os(&t.name), "site": os(&t.site),
+        "size": oi(&t.size), "type": os(&t.trailer_type), "official": t.official,
+        "publishedAt": os(&t.published_at), "seasonNumber": oi(&t.season_number),
+        "displayName": os(&t.display_name), "iso6391": os(&t.iso6391),
+        "url": os(&t.url), "thumbnail": os(&t.thumbnail), "fromTmdb": t.from_tmdb,
+        "description": os(&t.description)
+    })
+}
+
+fn link_value(l: &MetaLink) -> Value {
+    json!({"name": l.name, "category": l.category, "url": os(&l.url)})
+}
+
+fn person_value(p: &MetaPerson) -> Value {
+    json!({
+        "name": p.name, "role": os(&p.role), "photo": os(&p.photo), "tmdbId": oi(&p.tmdb_id)
+    })
+}
+
+fn company_value(c: &MetaCompany) -> Value {
+    json!({"name": c.name, "logo": os(&c.logo), "tmdbId": oi(&c.tmdb_id)})
+}
+
+fn rating_value(r: &MetaExternalRating) -> Value {
+    json!({"source": r.source, "value": r.value, "isCertified": r.is_certified})
+}
+
+fn video_value(v: &MetaVideo) -> Value {
+    json!({
+        "id": v.id, "title": os(&v.title), "released": os(&v.released),
+        "available": v.available, "thumbnail": os(&v.thumbnail),
+        "seasonPoster": os(&v.season_poster), "season": oi(&v.season), "episode": oi(&v.episode),
+        "overview": os(&v.overview), "runtime": oi(&v.runtime), "rating": of(&v.rating),
+        "streams": v.streams.iter().map(stream_value).collect::<Vec<_>>(),
+        "imdbId": os(&v.imdb_id), "imdbSeason": oi(&v.imdb_season), "imdbEpisode": oi(&v.imdb_episode)
+    })
+}
+
+fn preview_value(p: &MetaPreview) -> Value {
+    json!({
+        "id": p.id, "type": p.media_type, "name": p.name,
+        "poster": os(&p.poster), "banner": os(&p.banner), "logo": os(&p.logo),
+        "posterShape": match p.poster_shape {
+            Some(PosterShape::Square) => "Square",
+            Some(PosterShape::Landscape) => "Landscape",
+            _ => "Poster",
+        },
+        "description": os(&p.description), "releaseInfo": os(&p.release_info),
+        "rawReleaseDate": os(&p.raw_release_date), "popularity": of(&p.popularity),
+        "voteCount": oi(&p.vote_count), "imdbRating": os(&p.imdb_rating),
+        "genres": p.genres, "rawPosterUrl": os(&p.raw_poster_url),
+        "landscapePoster": os(&p.landscape_poster),
+        "rawLandscapePosterUrl": os(&p.raw_landscape_poster_url),
+        "runtime": os(&p.runtime), "status": os(&p.status), "ageRating": os(&p.age_rating),
+        "language": os(&p.language),
+        "externalRatings": p.external_ratings.iter().map(rating_value).collect::<Vec<_>>()
+    })
+}
+
+fn details_value(m: &MetaDetails) -> Value {
+    json!({
+        "id": m.id, "type": m.media_type, "name": m.name,
+        "imdbId": os(&m.imdb_id), "poster": os(&m.poster), "background": os(&m.background),
+        "logo": os(&m.logo), "description": os(&m.description), "releaseInfo": os(&m.release_info),
+        "lastAirDate": os(&m.last_air_date), "status": os(&m.status),
+        "imdbRating": os(&m.imdb_rating), "ageRating": os(&m.age_rating), "runtime": os(&m.runtime),
+        "externalRatings": m.external_ratings.iter().map(rating_value).collect::<Vec<_>>(),
+        "genres": m.genres, "director": m.director, "writer": m.writer,
+        "cast": m.cast.iter().map(person_value).collect::<Vec<_>>(),
+        "productionCompanies": m.production_companies.iter().map(company_value).collect::<Vec<_>>(),
+        "networks": m.networks.iter().map(company_value).collect::<Vec<_>>(),
+        "country": os(&m.country), "awards": os(&m.awards), "language": os(&m.language),
+        "website": os(&m.website), "hasScheduledVideos": m.has_scheduled_videos,
+        "defaultVideoId": os(&m.default_video_id),
+        "moreLikeThis": m.more_like_this.iter().map(preview_value).collect::<Vec<_>>(),
+        "moreLikeThisSource": m.more_like_this_source.map(|s| json!(format!("{s:?}"))).unwrap_or(Value::Null),
+        "collectionName": os(&m.collection_name),
+        "collectionItems": m.collection_items.iter().map(preview_value).collect::<Vec<_>>(),
+        "trailers": m.trailers.iter().map(trailer_value).collect::<Vec<_>>(),
+        "links": m.links.iter().map(link_value).collect::<Vec<_>>(),
+        "seasonPosters": Value::Object(
+            m.season_posters.iter().map(|(k, v)| (k.to_string(), json!(v))).collect()
+        ),
+        "videos": m.videos.iter().map(video_value).collect::<Vec<_>>()
+    })
+}
+
 /// Compare a Rust parser error against a Kotlin `{type, message}` error.
 /// Shimmed required-string errors (`probe-shim-string#2(field)`) only
 /// pin the field name; all other messages must match verbatim (the Rust
@@ -318,6 +411,63 @@ fn probe_matches_kotlin_golden() {
                     (Ok(items), None) => {
                         let actual =
                             Value::Array(items.iter().map(stream_value).collect());
+                        if canonical(&actual) != canonical(exp_result) {
+                            failures.push(format!(
+                                "{case}:\n  expected {}\n  actual   {}",
+                                canonical(exp_result),
+                                canonical(&actual)
+                            ));
+                        }
+                    }
+                    (Err(e), Some(err)) => {
+                        if let Some(f) = error_mismatch(case, &format!("{e}"), err) {
+                            failures.push(f);
+                        }
+                    }
+                    (Ok(_), Some(_)) => {
+                        failures.push(format!("{case}: expected Kotlin error, Rust parsed OK"))
+                    }
+                    (Err(e), None) => {
+                        failures.push(format!("{case}: Rust error {e}, Kotlin parsed OK"))
+                    }
+                }
+            }
+            "meta" => {
+                match (parse_meta_details(&payload), exp_result.get("error")) {
+                    (Ok(d), None) => {
+                        let actual = details_value(&d);
+                        if canonical(&actual) != canonical(exp_result) {
+                            failures.push(format!(
+                                "{case}:\n  expected {}\n  actual   {}",
+                                canonical(exp_result),
+                                canonical(&actual)
+                            ));
+                        }
+                    }
+                    (Err(e), Some(err)) => {
+                        if let Some(f) = error_mismatch(case, &format!("{e}"), err) {
+                            failures.push(f);
+                        }
+                    }
+                    (Ok(_), Some(_)) => {
+                        failures.push(format!("{case}: expected Kotlin error, Rust parsed OK"))
+                    }
+                    (Err(e), None) => {
+                        failures.push(format!("{case}: Rust error {e}, Kotlin parsed OK"))
+                    }
+                }
+            }
+            "catalog" => {
+                let max_items = env_v
+                    .get("maxItems")
+                    .and_then(|v| v.as_u64())
+                    .map(|n| n as usize);
+                match (parse_catalog_response(&payload, max_items), exp_result.get("error")) {
+                    (Ok((items, raw_count)), None) => {
+                        let actual = json!({
+                            "items": items.iter().map(preview_value).collect::<Vec<_>>(),
+                            "rawItemCount": raw_count
+                        });
                         if canonical(&actual) != canonical(exp_result) {
                             failures.push(format!(
                                 "{case}:\n  expected {}\n  actual   {}",

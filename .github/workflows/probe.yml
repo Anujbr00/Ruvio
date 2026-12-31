@@ -58,8 +58,10 @@ jobs:
           S=composeApp/src/commonMain/kotlin/com/nuvio/app/features
           cp "$S/streams/StreamParser.kt" "$S/streams/StreamModels.kt" "$S/streams/StreamClearKeys.kt" build/src/
           cp "$S/addons/AddonManifestParser.kt" "$S/addons/AddonModels.kt" build/src/
+          cp "$S/details/MetaDetailsParser.kt" "$S/details/MetaDetailsModels.kt" "$S/details/RuntimeFormat.kt" "$S/details/SeriesSeasonSupport.kt" build/src/
+          cp "$S/home/HomeCatalogParser.kt" "$S/home/HomeModels.kt" build/src/
           cp probe/harness/shims/*.kt probe/harness/ProbeMain.kt build/src/
-          for f in streams/StreamParser.kt streams/StreamModels.kt streams/StreamClearKeys.kt addons/AddonManifestParser.kt addons/AddonModels.kt; do
+          for f in streams/StreamParser.kt streams/StreamModels.kt streams/StreamClearKeys.kt addons/AddonManifestParser.kt addons/AddonModels.kt details/MetaDetailsParser.kt details/MetaDetailsModels.kt details/RuntimeFormat.kt details/SeriesSeasonSupport.kt home/HomeCatalogParser.kt home/HomeModels.kt; do
             sha256sum "$S/$f"
           done > build/gen/SOURCES.sha256
           cat build/gen/SOURCES.sha256

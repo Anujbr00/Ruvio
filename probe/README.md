@@ -8,12 +8,15 @@ verify the Rust ports (`ruvio-addons`) field-for-field.
 1. CI copies these Kotlin sources **verbatim** from the app:
    `features/streams/StreamParser.kt`, `StreamModels.kt`,
    `StreamClearKeys.kt`, `features/addons/AddonManifestParser.kt`,
-   `AddonModels.kt` — and records their SHA-256 hashes in
-   `expected/SOURCES.sha256`.
+   `AddonModels.kt`, `features/details/MetaDetailsParser.kt`,
+   `MetaDetailsModels.kt`, `RuntimeFormat.kt`, `SeriesSeasonSupport.kt`,
+   `features/home/HomeCatalogParser.kt`, `HomeModels.kt` — and records
+   their SHA-256 hashes in `expected/SOURCES.sha256`.
 2. `harness/ProbeMain.kt` runs `AddonManifestParser.parse` /
-   `StreamParser.parse` over the committed synthetic inputs
-   (`inputs/*.json`) and writes every parsed field — including nulls and
-   defaults — to `expected/<case>.json`.
+   `StreamParser.parse` / `MetaDetailsParser.parse` /
+   `HomeCatalogParser.parseCatalogResponse` over the committed
+   synthetic inputs (`inputs/*.json`) and writes every parsed field —
+   including nulls and defaults — to `expected/<case>.json`.
 3. The Rust probe test parses the same inputs with the Rust parsers and
    diffs the canonical JSON against `expected/`.
 
@@ -41,6 +44,9 @@ of widening the shim.
 | `BUILT_IN_USENET_GROUP_ID` | `"builtin:usenet"` (verbatim from `UsenetStreams.kt:10`) | Used only by `chipGroups()`; parsers never call it. |
 | `UsenetRepository.isSupported` | `false` | Read only by `isSelectableForPlayback()`. |
 | `Res` / `StringResource` / `getString` | deterministic `"probe-shim-string#<id>(...)"` | Only builds the missing-field exception message (and a `displayTitle` fallback the harness never reads). Message text is recorded verbatim in error-case output. |
+| `Res.string.generic_trailer` / `source_embedded` (`getString` ids 3/4) | `"Trailer"` / `"Embedded"` (verbatim `values/strings.xml`) | These *do* surface as parsed values (fallback trailer name/type, embedded-stream `addonName`), so the shim resolves the real default strings — the same values the Rust port uses. |
+| `Res.string.details_runtime_*` (ids 5–7) | generic shim format | `RuntimeFormat.kt` display helpers; the parsers only call `parseRuntimeMinutes`, which never reads resources. Properties exist so the copied file compiles. |
+| `CatalogTarget` / `CatalogTargetKind` | minimal sealed interface (2 vals) / enum | `HomeModels.kt` mentions the type only as `HomeCatalogSection.target`'s type; neither parser constructs or reads one. (Real file pulls in `LibrarySortOption`.) |
 
 `kotlinx-coroutines` (`runBlocking`) and `kotlinx-serialization` are the
 real jars, pinned to the app's versions (Kotlin 2.4.10,
@@ -54,5 +60,6 @@ serialization 1.10.0, coroutines 1.10.2 — `gradle/libs.versions.toml`).
 - Inputs are committed synthetic JSON only — no live addon fetches.
   Cases cover missing/null/unknown fields, wrong-typed values, and
   Unicode text.
-- Error cases (missing required manifest fields) record the exception
-  type and message instead of a result object.
+- Error cases (missing required fields, wrong-typed values, malformed
+  roots) record the exception type and message instead of a result
+  object.

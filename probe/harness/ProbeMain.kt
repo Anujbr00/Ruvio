@@ -8,6 +8,15 @@
 // deliberately excluded -- see probe/README.md.
 import com.nuvio.app.features.addons.AddonManifest
 import com.nuvio.app.features.addons.AddonManifestParser
+import com.nuvio.app.features.details.MetaDetails
+import com.nuvio.app.features.details.MetaDetailsParser
+import com.nuvio.app.features.details.MetaExternalRating
+import com.nuvio.app.features.details.MetaLink
+import com.nuvio.app.features.details.MetaPerson
+import com.nuvio.app.features.details.MetaTrailer
+import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.home.HomeCatalogParser
+import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.streams.StreamBehaviorHints
 import com.nuvio.app.features.streams.StreamClientResolve
 import com.nuvio.app.features.streams.StreamItem
@@ -35,6 +44,11 @@ private fun jmap(v: Map<String, String>?): JsonElement =
 
 private fun JsonObject.envString(key: String): String? =
     (this[key] as? JsonPrimitive)?.contentOrNull
+
+private fun JsonObject.envInt(key: String): Int? =
+    (this[key] as? JsonPrimitive)?.contentOrNull?.toIntOrNull()
+
+private fun jdouble(v: Double?): JsonElement = v?.let { JsonPrimitive(it) } ?: JsonNull
 
 private fun manifestJson(m: AddonManifest): JsonElement = buildJsonObject {
     put("id", JsonPrimitive(m.id))
@@ -210,6 +224,136 @@ private fun streamJson(s: StreamItem): JsonElement = buildJsonObject {
     put("usenetEpisode", jint(s.usenetEpisode))
 }
 
+private fun trailerJson(t: MetaTrailer): JsonElement = buildJsonObject {
+    put("id", JsonPrimitive(t.id))
+    put("key", JsonPrimitive(t.key))
+    put("name", JsonPrimitive(t.name))
+    put("site", JsonPrimitive(t.site))
+    put("size", jint(t.size))
+    put("type", JsonPrimitive(t.type))
+    put("official", JsonPrimitive(t.official))
+    put("publishedAt", jstr(t.publishedAt))
+    put("seasonNumber", jint(t.seasonNumber))
+    put("displayName", jstr(t.displayName))
+    put("iso6391", jstr(t.iso6391))
+    put("url", jstr(t.url))
+    put("thumbnail", jstr(t.thumbnail))
+    put("fromTmdb", JsonPrimitive(t.fromTmdb))
+    put("description", jstr(t.description))
+}
+
+private fun linkJson(l: MetaLink): JsonElement = buildJsonObject {
+    put("name", JsonPrimitive(l.name))
+    put("category", JsonPrimitive(l.category))
+    put("url", JsonPrimitive(l.url))
+}
+
+private fun personJson(p: MetaPerson): JsonElement = buildJsonObject {
+    put("name", JsonPrimitive(p.name))
+    put("role", jstr(p.role))
+    put("photo", jstr(p.photo))
+    put("tmdbId", jint(p.tmdbId))
+}
+
+private fun externalRatingJson(r: MetaExternalRating): JsonElement = buildJsonObject {
+    put("source", JsonPrimitive(r.source))
+    put("value", JsonPrimitive(r.value))
+    put("isCertified", JsonPrimitive(r.isCertified))
+}
+
+private fun videoJson(v: MetaVideo): JsonElement = buildJsonObject {
+    put("id", JsonPrimitive(v.id))
+    put("title", JsonPrimitive(v.title))
+    put("released", jstr(v.released))
+    put("available", JsonPrimitive(v.available))
+    put("thumbnail", jstr(v.thumbnail))
+    put("seasonPoster", jstr(v.seasonPoster))
+    put("season", jint(v.season))
+    put("episode", jint(v.episode))
+    put("overview", jstr(v.overview))
+    put("runtime", jint(v.runtime))
+    put("rating", jdouble(v.rating))
+    put("streams", JsonArray(v.streams.map { streamJson(it) }))
+    put("imdbId", jstr(v.imdbId))
+    put("imdbSeason", jint(v.imdbSeason))
+    put("imdbEpisode", jint(v.imdbEpisode))
+}
+
+private fun previewJson(p: MetaPreview): JsonElement = buildJsonObject {
+    put("id", JsonPrimitive(p.id))
+    put("type", JsonPrimitive(p.type))
+    put("name", JsonPrimitive(p.name))
+    put("poster", jstr(p.poster))
+    put("banner", jstr(p.banner))
+    put("logo", jstr(p.logo))
+    put("posterShape", JsonPrimitive(p.posterShape.name))
+    put("description", jstr(p.description))
+    put("releaseInfo", jstr(p.releaseInfo))
+    put("rawReleaseDate", jstr(p.rawReleaseDate))
+    put("popularity", jdouble(p.popularity))
+    put("voteCount", jint(p.voteCount))
+    put("imdbRating", jstr(p.imdbRating))
+    put("genres", jstrList(p.genres))
+    put("rawPosterUrl", jstr(p.rawPosterUrl))
+    put("landscapePoster", jstr(p.landscapePoster))
+    put("rawLandscapePosterUrl", jstr(p.rawLandscapePosterUrl))
+    put("runtime", jstr(p.runtime))
+    put("status", jstr(p.status))
+    put("ageRating", jstr(p.ageRating))
+    put("language", jstr(p.language))
+    put("externalRatings", JsonArray(p.externalRatings.map { externalRatingJson(it) }))
+}
+
+private fun detailsJson(m: MetaDetails): JsonElement = buildJsonObject {
+    put("id", JsonPrimitive(m.id))
+    put("type", JsonPrimitive(m.type))
+    put("name", JsonPrimitive(m.name))
+    put("imdbId", jstr(m.imdbId))
+    put("poster", jstr(m.poster))
+    put("background", jstr(m.background))
+    put("logo", jstr(m.logo))
+    put("description", jstr(m.description))
+    put("releaseInfo", jstr(m.releaseInfo))
+    put("lastAirDate", jstr(m.lastAirDate))
+    put("status", jstr(m.status))
+    put("imdbRating", jstr(m.imdbRating))
+    put("ageRating", jstr(m.ageRating))
+    put("runtime", jstr(m.runtime))
+    put("externalRatings", JsonArray(m.externalRatings.map { externalRatingJson(it) }))
+    put("genres", jstrList(m.genres))
+    put("director", jstrList(m.director))
+    put("writer", jstrList(m.writer))
+    put("cast", JsonArray(m.cast.map { personJson(it) }))
+    put("productionCompanies", JsonArray(m.productionCompanies.map { c ->
+        buildJsonObject {
+            put("name", JsonPrimitive(c.name))
+            put("logo", jstr(c.logo))
+            put("tmdbId", jint(c.tmdbId))
+        }
+    }))
+    put("networks", JsonArray(m.networks.map { c ->
+        buildJsonObject {
+            put("name", JsonPrimitive(c.name))
+            put("logo", jstr(c.logo))
+            put("tmdbId", jint(c.tmdbId))
+        }
+    }))
+    put("country", jstr(m.country))
+    put("awards", jstr(m.awards))
+    put("language", jstr(m.language))
+    put("website", jstr(m.website))
+    put("hasScheduledVideos", JsonPrimitive(m.hasScheduledVideos))
+    put("defaultVideoId", jstr(m.defaultVideoId))
+    put("moreLikeThis", JsonArray(m.moreLikeThis.map { previewJson(it) }))
+    put("moreLikeThisSource", m.moreLikeThisSource?.let { JsonPrimitive(it.name) } ?: JsonNull)
+    put("collectionName", jstr(m.collectionName))
+    put("collectionItems", JsonArray(m.collectionItems.map { previewJson(it) }))
+    put("trailers", JsonArray(m.trailers.map { trailerJson(it) }))
+    put("links", JsonArray(m.links.map { linkJson(it) }))
+    put("seasonPosters", JsonObject(m.seasonPosters.entries.associate { (k, v) -> k.toString() to JsonPrimitive(v) }))
+    put("videos", JsonArray(m.videos.map { videoJson(it) }))
+}
+
 fun main(args: Array<String>) {
     val inDir = File(args[0])
     val outDir = File(args[1])
@@ -234,6 +378,14 @@ fun main(args: Array<String>) {
                         env.envString("addonLogo"),
                     ).map { streamJson(it) }
                 )
+                "meta" -> detailsJson(MetaDetailsParser.parse(payload))
+                "catalog" -> {
+                    val resp = HomeCatalogParser.parseCatalogResponse(payload, env.envInt("maxItems"))
+                    buildJsonObject {
+                        put("items", JsonArray(resp.items.map { previewJson(it) }))
+                        put("rawItemCount", JsonPrimitive(resp.rawItemCount))
+                    }
+                }
                 else -> error("unknown kind: $kind")
             }
         } catch (e: Exception) {
