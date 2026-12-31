@@ -14,11 +14,8 @@ on:
   push:
   workflow_dispatch:
 
-# TEMP-DIAG: contents:write so the check job can publish compiler
-# errors into rust-diag/ on failure (sandbox cannot read Actions blob
-# logs). Remove after parity bootstrap, restore contents: read.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: rust-ci-${{ github.ref }}
@@ -55,25 +52,6 @@ jobs:
         run: |
           set -o pipefail
           cargo check --workspace --all-targets --keep-going 2>&1 | tee check.log
-
-      # TEMP-DIAG (see permissions note): commit compiler errors to
-      # rust-diag/check.log for sandbox inspection. Remove after bootstrap.
-      - name: TEMP publish diag log
-        if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p rust-diag
-          { sed -e 's/\x1b\[[0-9;]*m//g' check.log | grep -E "^error" -A 8 | head -300; echo ---TAIL---; sed -e 's/\x1b\[[0-9;]*m//g' check.log | tail -20; } > rust-diag/check.log || true
-          git config user.name "ci-bot"
-          git config user.email "ci-bot@users.noreply.github.com"
-          git add rust-diag
-          if ! git diff --cached --quiet; then
-            git commit -q -m "TEMP rust diag log (remove after bootstrap)"
-            for attempt in 1 2 3; do
-              git fetch -q origin "${{ github.ref_name }}" && git rebase -X theirs FETCH_HEAD && git push -q origin "HEAD:refs/heads/${{ github.ref_name }}" && break || sleep 5
-            done
-          fi
 
   test:
     name: cargo test --workspace --no-fail-fast

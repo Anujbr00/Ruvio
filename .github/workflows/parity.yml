@@ -133,27 +133,6 @@ jobs:
             git push -q origin "HEAD:refs/heads/${{ github.ref_name }}"
           fi
 
-      # TEMP-DIAG: publish compiler/harness logs into the repo for
-      # sandbox inspection (blob-storage logs are unreachable there).
-      # Remove after parity bootstrap is green.
-      - name: TEMP publish diag logs
-        if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p parity-diag
-          cp build/build.log parity-diag/build.log 2>/dev/null || true
-          cp build/run.log parity-diag/run.log 2>/dev/null || true
-          git config user.name "ci-bot"
-          git config user.email "ci-bot@users.noreply.github.com"
-          git add parity-diag
-          if ! git diff --cached --quiet; then
-            git commit -q -m "TEMP parity diag logs (remove after bootstrap)"
-            for attempt in 1 2 3; do
-              git fetch -q origin "${{ github.ref_name }}" && git rebase -X theirs FETCH_HEAD && git push -q origin "HEAD:refs/heads/${{ github.ref_name }}" && break || sleep 5
-            done
-          fi
-
       - name: Upload parity output artifact
         if: always()
         uses: actions/upload-artifact@v4
