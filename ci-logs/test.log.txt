@@ -19,14 +19,14 @@ test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
@@ -152,6 +152,7 @@ warning: type alias `BoxFuture` is never used
     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
 
 warning: `ruvio-auth` (lib) generated 3 warnings (run `cargo fix --lib -p ruvio-auth` to apply 2 suggestions)
+warning: `ruvio-auth` (lib test) generated 3 warnings (3 duplicates)
 warning: type `ServerPlaybackTargetRef` is more private than the item `StreamItem::server_target`
   --> crates/ruvio-models/src/stream.rs:62:5
    |
@@ -165,7 +166,6 @@ note: but type `ServerPlaybackTargetRef` is only usable at visibility `pub(crate
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    = note: `#[warn(private_interfaces)]` on by default
 
-warning: `ruvio-auth` (lib test) generated 3 warnings (3 duplicates)
    Compiling ruvio-addons v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-addons)
    Compiling ruvio-player v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-player)
 warning: unused import: `bail`
@@ -182,6 +182,7 @@ warning: `ruvio-models` (lib) generated 1 warning
 warning: `ruvio-addons` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-addons` to apply 1 suggestion)
    Compiling ruvio-usenet v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-usenet)
    Compiling ruvio-metadata v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-metadata)
+   Compiling ruvio-plugins v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-plugins)
 warning: type `ServerPlaybackTargetRef` is more private than the item `stream::StreamItem::server_target`
   --> crates/ruvio-models/src/stream.rs:62:5
    |
@@ -195,7 +196,6 @@ note: but type `ServerPlaybackTargetRef` is only usable at visibility `pub(crate
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    = note: `#[warn(private_interfaces)]` on by default
 
-   Compiling ruvio-plugins v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-plugins)
 warning: unused imports: `HashMap` and `VecDeque`
   --> crates/ruvio-plugins/src/dom.rs:15:24
    |
@@ -372,8 +372,8 @@ warning: unused import: `build_magnet`
    |
    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-warning: `ruvio-servers` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-servers` to apply 1 suggestion)
    Compiling ruvio-party v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-party)
+warning: `ruvio-servers` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-servers` to apply 1 suggestion)
    Compiling ruvio-library v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-library)
 warning: fields `id` and `name` are never read
    --> crates/ruvio-debrid/src/providers.rs:133:5
@@ -409,8 +409,8 @@ warning: `ruvio-addons` (lib test) generated 1 warning (1 duplicate)
 warning: `ruvio-usenet` (lib test) generated 5 warnings (5 duplicates)
 warning: `ruvio-tracking` (lib test) generated 1 warning (1 duplicate)
 warning: `ruvio-debrid` (lib test) generated 2 warnings (2 duplicates)
-warning: `ruvio-servers` (lib test) generated 1 warning (1 duplicate)
 warning: `ruvio-plugins` (lib test) generated 4 warnings (4 duplicates)
+warning: `ruvio-servers` (lib test) generated 1 warning (1 duplicate)
 warning: unused dependency `thiserror`
   --> crates/ruvio-config/Cargo.toml:13:1
    |
@@ -488,13 +488,13 @@ warning: unused dependency `async-trait`
    = note: `cargo::unused_dependencies` is set to `warn` by default
 help: consider removing the dependency on `async-trait`
 warning: `ruvio-trailer` (manifest) generated 1 warning
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 13.13s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 21.06s
      Running unittests src/lib.rs (target/debug/build/ruvio-addons/adb94b2f15c7685a/out/ruvio_addons-adb94b2f15c7685a)
 
 running 4 tests
-test manifest::tests::transport_urls ... ok
 test manifest::tests::resolve_relative_logo ... ok
 test manifest::tests::manifest_defaults_and_resources ... ok
+test manifest::tests::transport_urls ... ok
 test stream_parser::tests::parses_direct_and_client_resolve_streams ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
@@ -510,17 +510,17 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
 running 4 tests
 test align::tests::timeline_from_cues ... ok
-test tests::finds_shifted_offset ... ok
-test vad::tests::energy_vad_detects_tone_bursts ... ok
 test align::tests::zero_offset_when_aligned ... ok
+test vad::tests::energy_vad_detects_tone_bursts ... ok
+test tests::finds_shifted_offset ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
      Running unittests src/lib.rs (target/debug/build/ruvio-auth/5aa882d5358a962d/out/ruvio_auth-5aa882d5358a962d)
 
 running 2 tests
-test device_link::tests::device_name_formatting ... ok
 test device_link::tests::code_formatting ... ok
+test device_link::tests::device_name_formatting ... ok
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
@@ -607,8 +607,8 @@ test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 running 5 tests
 test sync::tests::correction_thresholds ... ok
 test sync::tests::reported_gap_rounds_to_steps ... ok
-test sync::tests::expected_position_advances_with_rate ... ok
 test tests::chat_dedupes_by_client_id ... ok
+test sync::tests::expected_position_advances_with_rate ... ok
 test tests::clock_keeps_best_sample ... ok
 
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
@@ -617,24 +617,24 @@ test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
 running 7 tests
 test matroska::tests::parses_chapters_from_synthetic_ebml ... ok
-test skip::tests::classifies_chapters ... ok
-test matroska::tests::rejects_non_ebml ... ok
 test skip::tests::rejects_scene_named_chapters ... ok
+test skip::tests::classifies_chapters ... ok
 test tests::chapter_normalization ... ok
-test tests::subtitle_extras_segment ... ok
 test tests::launch_store_caps_at_eight ... ok
+test matroska::tests::rejects_non_ebml ... ok
+test tests::subtitle_extras_segment ... ok
 
 test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
      Running unittests src/lib.rs (target/debug/build/ruvio-plugins/9c8f7a5d2774c590/out/ruvio_plugins-9c8f7a5d2774c590)
 
 running 7 tests
+test runtime::digest_tests::algo_name_normalization ... ok
 test runtime::digest_tests::md5_known_vectors ... ok
 test runtime::digest_tests::sha1_known_vectors ... ok
-test runtime::digest_tests::algo_name_normalization ... ok
-test tests::parses_results_with_object_url ... ok
 test runtime::digest_tests::sha2_known_vectors ... ok
 test runtime::digest_tests::unknown_algorithm_is_an_error ... ok
+test tests::parses_results_with_object_url ... ok
 ruvio_plugins-9c8f7a5d2774c590: /home/runner/work/Ruvio/Ruvio/target/debug/build/rquickjs-sys/5356f47d78e1e094/out/quickjs.c:2141: JS_FreeRuntime: Assertion `list_empty(&rt->gc_obj_list)' failed.
 error: test failed, to rerun pass `-p ruvio-plugins --lib`
 
@@ -663,14 +663,14 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
 running 7 tests
 test format::tests::detects_formats ... ok
-test format::tests::parses_srt ... ok
 test format::tests::parses_ass_dialogue ... ok
+test format::tests::parses_srt ... ok
 test format::tests::round_trips ... ok
 test tests::language_normalization ... ok
 test tests::parses_addon_subtitles ... ok
 test tests::sdh_stripping ... ok
 
-test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
      Running unittests src/lib.rs (target/debug/build/ruvio-supabase/00f673ff7200e6e6/out/ruvio_supabase-00f673ff7200e6e6)
 
@@ -696,9 +696,9 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
 running 4 tests
 test tests::candidate_sort_order ... ok
-test tests::sn_host_replacement ... ok
-test tests::hls_best_variant ... ok
 test tests::extracts_ids ... ok
+test tests::hls_best_variant ... ok
+test tests::sn_host_replacement ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
@@ -706,17 +706,17 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
 running 12 tests
 test format::tests::formats ... ok
+test nav::tests::route_chrome_rules ... ok
 test nav::tests::tab_names_round_trip ... ok
 test state::tests::downloads_prefers_library_tab ... ok
 test theme::tests::amoled_forces_black_background ... ok
 test state::tests::stacks_preserved_across_tabs ... ok
-test nav::tests::route_chrome_rules ... ok
+test state::tests::single_top_dedupes ... ok
 test theme::tests::breakpoints_classify ... ok
-test viewmodel::tests::continue_watching_fraction_and_remaining ... ok
 test theme::tests::palettes_match_kotlin_hex ... ok
 test viewmodel::tests::card_from_preview ... ok
 test viewmodel::tests::detail_meta_line ... ok
-test state::tests::single_top_dedupes ... ok
+test viewmodel::tests::continue_watching_fraction_and_remaining ... ok
 
 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
@@ -727,31 +727,31 @@ test tests::abi_preference ... ok
 test tests::semver_ordering_with_prerelease ... ok
 test tests::stable_channel_skips_prereleases ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
      Running unittests src/lib.rs (target/debug/build/ruvio-usenet/ceac0a328c79b2e8/out/ruvio_usenet-ceac0a328c79b2e8)
 
 running 18 tests
 test languages::tests::code_normalization ... ok
 test protocol::tests::error_documents_map ... ok
-test dates::tests::epoch_counts ... ok
 test dates::tests::rfc1123_dates ... ok
+test dates::tests::epoch_counts ... ok
 test protocol::tests::parses_caps ... ok
 test protocol::tests::search_url_id_params ... ok
 test sidecar::tests::ports_classify ... ok
 test sidecar::tests::stream_url_encoding ... ok
 test sources::tests::provider_server_url ... ok
-test protocol::tests::parses_search_results ... ok
 test urls::tests::canonicalizes ... ok
 test urls::tests::endpoint_joining ... ok
-test xml::tests::cdata_and_entities ... ok
-test xml::tests::parses_rss_with_namespaced_attrs ... ok
-test xml::tests::rejects_doctype ... ok
+test protocol::tests::parses_search_results ... ok
 test languages::tests::title_scan_finds_languages ... ok
+test xml::tests::cdata_and_entities ... ok
+test xml::tests::rejects_doctype ... ok
+test xml::tests::parses_rss_with_namespaced_attrs ... ok
 test urls::tests::validates_hosts ... ok
 test protocol::tests::matches_episode_titles ... ok
 
-test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
 
    Doc-tests ruvio_addons
 
