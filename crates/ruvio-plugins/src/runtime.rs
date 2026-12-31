@@ -426,8 +426,8 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
         Ok::<(), rquickjs::Error>(())
     })
     .await;
-    runtime.run_gc().await;
     drop(context);
+    runtime.run_gc().await;
     drop(runtime);
 
     let result = captured
