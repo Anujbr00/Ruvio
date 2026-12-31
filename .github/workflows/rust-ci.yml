@@ -112,6 +112,7 @@ jobs:
         run: |
           mkdir -p ci-logs
           cp test.log ci-logs/test.log.txt || true
+          cat /tmp/teardown.log >> ci-logs/test.log.txt 2>/dev/null || true
           git config user.name "ci-bot"
           git config user.email "ci-bot@users.noreply.github.com"
           git add ci-logs
