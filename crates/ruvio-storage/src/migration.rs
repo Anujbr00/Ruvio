@@ -19,7 +19,24 @@
 //!
 //! Secrets (G2): keys classified as token/credential/password/PIN
 //! material — and every key of the secure-mapped stores — go to the
-//! [`SecureStore`] only, never to the kv store.
+//! [`SecureStore`] only, never to the kv store. Classification is also
+//! applied **inside values**: JSON documents are walked recursively
+//! (secret-classified object fields extracted to the SecureStore under
+//! `<key>#<path>` derived keys, dropped from the kv copy), and string
+//! leaves are scanned for URL-embedded secrets (userinfo and
+//! secret-named query parameters stripped from the kv copy, extracted
+//! values routed the same way). Secrets are written before the kv
+//! entry they were extracted from, so an interruption can never leave
+//! a secret solely in kv.
+//!
+//! Execution model: import writes directly into the destination store
+//! (resumable, skip-if-identical) instead of the §3.3 temp-DB-then-rename
+//! sketch. Justification: destinations are trait objects — including
+//! the live JSON backend (D7) — where rename semantics do not exist;
+//! the G1 gate already guarantees partial state never syncs; and
+//! resumability avoids re-reading the whole legacy corpus after an
+//! interruption. Changed source values overwrite on rerun
+//! (overwrite-if-different); identical values are skipped.
 //!
 //! Source format (Phase 2 core): one JSON document per legacy store,
 //! `<prefs_name>.json` containing a flat `{key: value}` object (string
@@ -285,8 +302,222 @@ fn value_to_text(value: &serde_json::Value) -> String {
     }
 }
 
+/// Query-parameter names treated as secret material when embedded in
+/// URL string values.
+const SECRET_URL_PARAMS: &[&str] = &[
+    "api_key", "apikey", "api-key", "token", "access_token", "refresh_token",
+    "auth", "password", "passwd", "pwd", "secret", "key", "sig",
+    "signature", "session", "session_id", "sessionid", "pin",
+    "credential", "credentials",
+];
+
+fn join_path(path: &str, segment: &str) -> String {
+    if path.is_empty() {
+        segment.to_string()
+    } else {
+        format!("{path}.{segment}")
+    }
+}
+
+fn url_suffix(path: &str, param: &str) -> String {
+    if path.is_empty() {
+        param.to_string()
+    } else {
+        format!("{path}:{param}")
+    }
+}
+
+/// Redact one URL substring: strip userinfo and secret-named query
+/// parameters, returning (cleaned_url, [(suffix, secret_text)]).
+fn redact_url(url: &str, path: &str) -> (String, Vec<(String, String)>) {
+    let mut found: Vec<(String, String)> = Vec::new();
+    let Some(scheme_end) = url.find("://").map(|i| i + 3) else {
+        return (url.to_string(), found);
+    };
+    let (scheme, rest) = url.split_at(scheme_end);
+    let (before_frag, frag) = match rest.find('#') {
+        Some(i) => (&rest[..i], Some(&rest[i..])),
+        None => (rest, None),
+    };
+    let auth_end = before_frag
+        .find(|c| c == '/' || c == '?')
+        .unwrap_or(before_frag.len());
+    let (authority, tail) = before_frag.split_at(auth_end);
+    let authority = match authority.rfind('@') {
+        Some(at) => {
+            found.push((url_suffix(path, "userinfo"), authority[..at].to_string()));
+            &authority[at + 1..]
+        }
+        None => authority,
+    };
+    let mut cleaned_tail = tail.to_string();
+    if let Some(q) = tail.find('?') {
+        let (p, query) = tail.split_at(q + 1);
+        let mut kept: Vec<&str> = Vec::new();
+        for pair in query.split('&') {
+            if pair.is_empty() {
+                continue;
+            }
+            let name = pair.split('=').next().unwrap_or("");
+            let lname = name.to_lowercase();
+            if SECRET_URL_PARAMS.contains(&lname.as_str()) {
+                let val = pair.split_once('=').map(|(_, v)| v).unwrap_or("");
+                found.push((url_suffix(path, &lname), val.to_string()));
+            } else {
+                kept.push(pair);
+            }
+        }
+        cleaned_tail = if kept.is_empty() {
+            p.trim_end_matches('?').to_string()
+        } else {
+            format!("{p}{}", kept.join("&"))
+        };
+    }
+    let mut out = format!("{scheme}{authority}{cleaned_tail}");
+    if let Some(f) = frag {
+        out.push_str(f);
+    }
+    (out, found)
+}
+
+/// Scan a string for the first URL-like span and redact embedded
+/// secrets in it. Non-URL strings pass through unchanged.
+fn redact_url_secrets(s: &str, path: &str) -> (String, Vec<(String, String)>) {
+    let Some(pos) = s.find("://") else {
+        return (s.to_string(), Vec::new());
+    };
+    let bytes = s.as_bytes();
+    let mut start = pos;
+    while start > 0
+        && (bytes[start - 1].is_ascii_alphanumeric()
+            || matches!(bytes[start - 1], b'+' | b'-' | b'.'))
+    {
+        start -= 1;
+    }
+    let mut end = pos + 3;
+    while end < s.len() {
+        let c = bytes[end] as char;
+        if c.is_whitespace() || c == '"' || c == '<' {
+            break;
+        }
+        end += 1;
+    }
+    let (cleaned, found) = redact_url(&s[start..end], path);
+    if found.is_empty() {
+        return (s.to_string(), found);
+    }
+    let mut out = String::with_capacity(s.len());
+    out.push_str(&s[..start]);
+    out.push_str(&cleaned);
+    out.push_str(&s[end..]);
+    (out, found)
+}
+
+/// Recursively sanitize a JSON value: secret-classified object fields
+/// are recorded in `found` (with `#`-relative paths) and dropped;
+/// string leaves get URL-secret redaction.
+fn sanitize_json(
+    value: &serde_json::Value,
+    path: String,
+    found: &mut Vec<(String, String)>,
+) -> serde_json::Value {
+    match value {
+        serde_json::Value::Object(map) => {
+            let mut out = serde_json::Map::new();
+            for (k, v) in map {
+                let child = join_path(&path, k);
+                if is_secret_key(k) {
+                    found.push((child, value_to_text(v)));
+                } else {
+                    out.insert(k.clone(), sanitize_json(v, child, found));
+                }
+            }
+            serde_json::Value::Object(out)
+        }
+        serde_json::Value::Array(items) => serde_json::Value::Array(
+            items
+                .iter()
+                .enumerate()
+                .map(|(i, v)| sanitize_json(v, join_path(&path, &i.to_string()), found))
+                .collect(),
+        ),
+        serde_json::Value::String(s) => {
+            let (cleaned, url_found) = redact_url_secrets(s, &path);
+            found.extend(url_found);
+            serde_json::Value::String(cleaned)
+        }
+        other => other.clone(),
+    }
+}
+
+/// Split a stored text value into (kv-safe text, extracted secrets as
+/// (path-suffix, secret_text)). Values containing no secrets come back
+/// byte-identical (verbatim fidelity for the common case).
+fn sanitize_value_text(text: &str) -> (String, Vec<(String, String)>) {
+    if let Ok(v) = serde_json::from_str::<serde_json::Value>(text) {
+        match &v {
+            serde_json::Value::Object(_) | serde_json::Value::Array(_) => {
+                let mut found = Vec::new();
+                let cleaned = sanitize_json(&v, String::new(), &mut found);
+                if found.is_empty() {
+                    (text.to_string(), found)
+                } else {
+                    (cleaned.to_string(), found)
+                }
+            }
+            serde_json::Value::String(inner) => {
+                let (cleaned, found) = redact_url_secrets(inner, "");
+                if found.is_empty() {
+                    (text.to_string(), found)
+                } else {
+                    (serde_json::Value::String(cleaned).to_string(), found)
+                }
+            }
+            _ => (text.to_string(), Vec::new()),
+        }
+    } else {
+        redact_url_secrets(text, "")
+    }
+}
+
+enum PutOutcome {
+    Written,
+    Unchanged,
+}
+
+async fn kv_put_if_changed(
+    target: &dyn KeyValueStore,
+    key: &str,
+    text: &str,
+) -> Result<PutOutcome, MigrationError> {
+    match target.get(key).await? {
+        Some(cur) if cur == text => Ok(PutOutcome::Unchanged),
+        _ => {
+            target.put(key, text).await?;
+            Ok(PutOutcome::Written)
+        }
+    }
+}
+
+async fn secure_put_if_changed(
+    secure: &dyn SecureStore,
+    key: &str,
+    text: &str,
+) -> Result<PutOutcome, MigrationError> {
+    match secure.get(key).await? {
+        Some(cur) if cur == text => Ok(PutOutcome::Unchanged),
+        _ => {
+            secure.put(key, text).await?;
+            Ok(PutOutcome::Written)
+        }
+    }
+}
+
 /// Import one parsed store document. Returns
-/// (imported, skipped_existing, secret_keys).
+/// (destination_writes, unchanged_skips, secret_keys). Writes are
+/// overwrite-if-different (changed source values win on rerun);
+/// identical values are skipped. Extracted nested/URL secrets are
+/// written to the SecureStore before their kv entry.
 async fn import_store_doc(
     doc: &BTreeMap<String, serde_json::Value>,
     prefix: &str,
@@ -299,19 +530,24 @@ async fn import_store_doc(
         let text = value_to_text(value);
         if secure_all || is_secret_key(key) {
             secrets += 1;
-            if secure.get(key).await?.is_some() {
-                skipped += 1;
-            } else {
-                secure.put(key, &text).await?;
-                imported += 1;
+            match secure_put_if_changed(secure, key, &text).await? {
+                PutOutcome::Written => imported += 1,
+                PutOutcome::Unchanged => skipped += 1,
             }
         } else {
+            let (kv_text, found) = sanitize_value_text(&text);
+            for (suffix, secret_text) in &found {
+                secrets += 1;
+                let derived = format!("{key}#{suffix}");
+                match secure_put_if_changed(secure, &derived, secret_text).await? {
+                    PutOutcome::Written => imported += 1,
+                    PutOutcome::Unchanged => skipped += 1,
+                }
+            }
             let rust_key = format!("{prefix}{key}");
-            if target.get(&rust_key).await?.is_some() {
-                skipped += 1;
-            } else {
-                target.put(&rust_key, &text).await?;
-                imported += 1;
+            match kv_put_if_changed(target, &rust_key, &kv_text).await? {
+                PutOutcome::Written => imported += 1,
+                PutOutcome::Unchanged => skipped += 1,
             }
         }
     }

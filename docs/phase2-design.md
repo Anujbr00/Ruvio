@@ -394,6 +394,27 @@ behind the `storage_backend` flag until the gates below pass.
   JSON store→SQLite) are designed and tested while `json` remains the
   default; no default switch is proposed in Phase 2.
 
+- **Importer execution model (deviation from §3.3, justified):** the
+  importer writes directly into the destination trait object
+  (resumable, overwrite-if-different) instead of §3.3's
+  temp-DB-then-rename sketch. Reasons: destinations are trait objects
+  including the live JSON backend (D7) where rename semantics do not
+  exist; G1 already guarantees partial state never syncs; resumability
+  avoids re-reading the whole legacy corpus after an interruption.
+  Changed source values win on rerun; identical values skip. Tests:
+  interrupted-then-changed-source rerun, corrupt-source, idempotent
+  rerun, legacy files byte-identical throughout. Shells that want
+  atomic file cutover can still stage a `SqliteStore` file themselves
+  and point the importer at it.
+- **Value-level secrets (G2 extended):** key classification alone leaked
+  secrets nested inside JSON values and embedded in URLs (userinfo /
+  secret query params). The importer now deep-scans values: JSON is
+  walked recursively (secret-classified fields extracted to
+  `SecureStore` under `<key>#<path>`, dropped from the kv copy) and
+  string leaves URL-redacted, before the kv write. Gate: with no
+  migration marker, sync also blocks when legacy data exists but was
+  never imported (`legacy_data_present` over the source dir).
+
 ### Kotlin constants check (cap + timeouts, cited)
 
 | Constant | Kotlin source | Value | Rust alignment |
