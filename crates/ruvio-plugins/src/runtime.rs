@@ -443,7 +443,7 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool, timeout_ms: u64
         // all here, under the lock this block already holds, so teardown
         // below always runs (cancelling an outer future would drop the
         // runtime with live JS objects).
-        let mut promise_fut = Box::pin(promise.into_future());
+        let mut promise_fut = Box::pin(promise.into_future::<()>());
         'drive: loop {
             while let Ok(id) = timer_rx.try_recv() {
                 let fire: Function = ctx.globals().get("__fire_timer")?;
