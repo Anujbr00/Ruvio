@@ -64,11 +64,8 @@ async fn loader_success_flattens_in_request_order() {
     let ids: Vec<&str> = subs.iter().map(|s| s.id.as_str()).collect();
     assert_eq!(ids, ["a1", "b1"]);
 
-    let recorded: Vec<&str> = mock
-        .requests()
-        .iter()
-        .map(|r| r.url.as_str())
-        .collect();
+    let requests = mock.requests();
+    let recorded: Vec<&str> = requests.iter().map(|r| r.url.as_str()).collect();
     assert_eq!(recorded, [a, b]);
 }
 
