@@ -19,14 +19,14 @@ test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
@@ -60,6 +60,9 @@ e2e-start
 enter
 created
 before-evals
+eval-polyfill-ok
+eval-cheerio-ok
+eval-wrapped-err: Exception
 --- tail ---
 warning: unused workspace dependency `encoding_rs`
   --> Cargo.toml:62:1
@@ -174,6 +177,7 @@ note: but type `ServerPlaybackTargetRef` is only usable at visibility `pub(crate
    = note: `#[warn(private_interfaces)]` on by default
 
    Compiling ruvio-addons v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-addons)
+   Compiling ruvio-player v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-player)
 warning: unused import: `bail`
  --> crates/ruvio-addons/src/manifest.rs:5:22
   |
@@ -182,12 +186,11 @@ warning: unused import: `bail`
   |
   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-   Compiling ruvio-player v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-player)
 warning: `ruvio-models` (lib) generated 1 warning
    Compiling ruvio-subtitles v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-subtitles)
-   Compiling ruvio-metadata v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-metadata)
-warning: `ruvio-addons` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-addons` to apply 1 suggestion)
    Compiling ruvio-plugins v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-plugins)
+warning: `ruvio-addons` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-addons` to apply 1 suggestion)
+   Compiling ruvio-usenet v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-usenet)
 warning: unused imports: `HashMap` and `VecDeque`
   --> crates/ruvio-plugins/src/dom.rs:15:24
    |
@@ -196,7 +199,6 @@ warning: unused imports: `HashMap` and `VecDeque`
    |
    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-   Compiling ruvio-usenet v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-usenet)
 warning: method `register` is never used
   --> crates/ruvio-plugins/src/dom.rs:76:12
    |
@@ -237,7 +239,6 @@ help: consistently use `'_`
 236 |     fn prev_element_sibling(el: ElementRef<'_>) -> Option<ElementRef<'_>> {
     |                                           ++++
 
-   Compiling ruvio-profiles v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-profiles)
 warning: variable does not need to be mutable
    --> crates/ruvio-usenet/src/protocol.rs:399:13
     |
@@ -248,6 +249,7 @@ warning: variable does not need to be mutable
     |
     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
 
+   Compiling ruvio-profiles v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-profiles)
 warning: constant `SEARCH_PARAMS` is never used
    --> crates/ruvio-usenet/src/protocol.rs:324:7
     |
@@ -279,6 +281,22 @@ warning: field `text` is never read
 102 |     text: &'a [u8],
     |     ^^^^
 
+warning: type `ServerPlaybackTargetRef` is more private than the item `stream::StreamItem::server_target`
+  --> crates/ruvio-models/src/stream.rs:62:5
+   |
+62 |     pub server_target: Option<ServerPlaybackTargetRef>,
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `stream::StreamItem::server_target` is reachable at visibility `pub`
+   |
+note: but type `ServerPlaybackTargetRef` is only usable at visibility `pub(crate)`
+  --> crates/ruvio-models/src/stream.rs:88:1
+   |
+88 | pub(crate) struct ServerPlaybackTargetRef {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: `#[warn(private_interfaces)]` on by default
+
+   Compiling ruvio-metadata v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-metadata)
+   Compiling ruvio-app v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-app)
+warning: `ruvio-models` (lib test) generated 1 warning
    Compiling ruvio-p2p v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-p2p)
 warning: unused import: `anyhow`
   --> crates/ruvio-p2p/src/lib.rs:12:14
@@ -294,23 +312,8 @@ warning: unused import: `std::collections::BTreeMap`
 15 | use std::collections::BTreeMap;
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-warning: type `ServerPlaybackTargetRef` is more private than the item `stream::StreamItem::server_target`
-  --> crates/ruvio-models/src/stream.rs:62:5
-   |
-62 |     pub server_target: Option<ServerPlaybackTargetRef>,
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `stream::StreamItem::server_target` is reachable at visibility `pub`
-   |
-note: but type `ServerPlaybackTargetRef` is only usable at visibility `pub(crate)`
-  --> crates/ruvio-models/src/stream.rs:88:1
-   |
-88 | pub(crate) struct ServerPlaybackTargetRef {
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-   = note: `#[warn(private_interfaces)]` on by default
-
-warning: `ruvio-p2p` (lib) generated 2 warnings (run `cargo fix --lib -p ruvio-p2p` to apply 2 suggestions)
-   Compiling ruvio-app v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-app)
-warning: `ruvio-models` (lib test) generated 1 warning
    Compiling ruvio-ui v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-ui)
+warning: `ruvio-p2p` (lib) generated 2 warnings (run `cargo fix --lib -p ruvio-p2p` to apply 2 suggestions)
    Compiling ruvio-downloads v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-downloads)
 warning: unused imports: `Deserialize` and `Serialize`
   --> crates/ruvio-downloads/src/lib.rs:18:13
@@ -331,6 +334,8 @@ warning: variable does not need to be mutable
     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
 
    Compiling ruvio-audiosync v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-audiosync)
+warning: `ruvio-downloads` (lib) generated 2 warnings (run `cargo fix --lib -p ruvio-downloads` to apply 2 suggestions)
+   Compiling ruvio-party v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-party)
 warning: unused import: `anyhow`
   --> crates/ruvio-audiosync/src/vad.rs:10:14
    |
@@ -339,7 +344,34 @@ warning: unused import: `anyhow`
    |
    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-warning: `ruvio-downloads` (lib) generated 2 warnings (run `cargo fix --lib -p ruvio-downloads` to apply 2 suggestions)
+warning: `ruvio-audiosync` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-audiosync` to apply 1 suggestion)
+   Compiling ruvio-library v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-library)
+warning: `ruvio-plugins` (lib) generated 4 warnings (run `cargo fix --lib -p ruvio-plugins` to apply 3 suggestions)
+   Compiling ruvio-tracking v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-tracking)
+warning: unused import: `anyhow`
+ --> crates/ruvio-tracking/src/simkl.rs:5:14
+  |
+5 | use anyhow::{anyhow, bail, Result};
+  |              ^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `ruvio-usenet` (lib) generated 5 warnings (run `cargo fix --lib -p ruvio-usenet` to apply 1 suggestion)
+   Compiling ruvio-ffi v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-ffi)
+   Compiling ruvio-trailer v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-trailer)
+warning: type `ManifestBestVariant` is more private than the item `parse_hls_manifest_body`
+   --> crates/ruvio-trailer/src/lib.rs:697:1
+    |
+697 | pub fn parse_hls_manifest_body(manifest_url: &str, body: &str) -> Option<ManifestBestVariant> {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ function `parse_hls_manifest_body` is reachable at visibility `pub`
+    |
+note: but type `ManifestBestVariant` is only usable at visibility `pub(crate)`
+   --> crates/ruvio-trailer/src/lib.rs:690:1
+    |
+690 | struct ManifestBestVariant {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = note: `#[warn(private_interfaces)]` on by default
+
    Compiling ruvio-servers v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-servers)
 warning: unused import: `bail`
   --> crates/ruvio-servers/src/silo.rs:11:22
@@ -349,7 +381,7 @@ warning: unused import: `bail`
    |
    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-warning: `ruvio-audiosync` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-audiosync` to apply 1 suggestion)
+warning: `ruvio-trailer` (lib) generated 1 warning
    Compiling ruvio-debrid v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-debrid)
 warning: unused import: `build_magnet`
   --> crates/ruvio-debrid/src/providers.rs:10:13
@@ -359,10 +391,7 @@ warning: unused import: `build_magnet`
    |
    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-warning: `ruvio-plugins` (lib) generated 4 warnings (run `cargo fix --lib -p ruvio-plugins` to apply 3 suggestions)
    Compiling ruvio-updater v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-updater)
-warning: `ruvio-usenet` (lib) generated 5 warnings (run `cargo fix --lib -p ruvio-usenet` to apply 1 suggestion)
-   Compiling ruvio-ffi v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-ffi)
 warning: fields `id` and `name` are never read
    --> crates/ruvio-debrid/src/providers.rs:133:5
     |
@@ -378,46 +407,20 @@ warning: fields `id` and `name` are never read
     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
 
    Compiling ruvio-sync v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-sync)
-warning: `ruvio-servers` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-servers` to apply 1 suggestion)
-   Compiling ruvio-party v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-party)
-   Compiling ruvio-library v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-library)
-   Compiling ruvio-tracking v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-tracking)
-warning: unused import: `anyhow`
- --> crates/ruvio-tracking/src/simkl.rs:5:14
-  |
-5 | use anyhow::{anyhow, bail, Result};
-  |              ^^^^^^
-  |
-  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
-
-warning: `ruvio-debrid` (lib) generated 2 warnings (run `cargo fix --lib -p ruvio-debrid` to apply 1 suggestion)
-   Compiling ruvio-trailer v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-trailer)
-warning: type `ManifestBestVariant` is more private than the item `parse_hls_manifest_body`
-   --> crates/ruvio-trailer/src/lib.rs:697:1
-    |
-697 | pub fn parse_hls_manifest_body(manifest_url: &str, body: &str) -> Option<ManifestBestVariant> {
-    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ function `parse_hls_manifest_body` is reachable at visibility `pub`
-    |
-note: but type `ManifestBestVariant` is only usable at visibility `pub(crate)`
-   --> crates/ruvio-trailer/src/lib.rs:690:1
-    |
-690 | struct ManifestBestVariant {
-    | ^^^^^^^^^^^^^^^^^^^^^^^^^^
-    = note: `#[warn(private_interfaces)]` on by default
-
-warning: `ruvio-trailer` (lib) generated 1 warning
-   Compiling ruvio-desktop v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-desktop)
-warning: `ruvio-downloads` (lib test) generated 2 warnings (2 duplicates)
 warning: `ruvio-tracking` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-tracking` to apply 1 suggestion)
-warning: `ruvio-p2p` (lib test) generated 2 warnings (2 duplicates)
+warning: `ruvio-servers` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-servers` to apply 1 suggestion)
+   Compiling ruvio-desktop v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-desktop)
+warning: `ruvio-debrid` (lib) generated 2 warnings (run `cargo fix --lib -p ruvio-debrid` to apply 1 suggestion)
+warning: `ruvio-downloads` (lib test) generated 2 warnings (2 duplicates)
 warning: `ruvio-audiosync` (lib test) generated 1 warning (1 duplicate)
-warning: `ruvio-tracking` (lib test) generated 1 warning (1 duplicate)
-warning: `ruvio-debrid` (lib test) generated 2 warnings (2 duplicates)
+warning: `ruvio-addons` (lib test) generated 1 warning (1 duplicate)
 warning: `ruvio-usenet` (lib test) generated 5 warnings (5 duplicates)
 warning: `ruvio-servers` (lib test) generated 1 warning (1 duplicate)
-warning: `ruvio-addons` (lib test) generated 1 warning (1 duplicate)
+warning: `ruvio-p2p` (lib test) generated 2 warnings (2 duplicates)
 warning: `ruvio-trailer` (lib test) generated 1 warning (1 duplicate)
 warning: `ruvio-plugins` (lib test) generated 4 warnings (4 duplicates)
+warning: `ruvio-tracking` (lib test) generated 1 warning (1 duplicate)
+warning: `ruvio-debrid` (lib test) generated 2 warnings (2 duplicates)
 warning: unused dependency `thiserror`
   --> crates/ruvio-config/Cargo.toml:13:1
    |
@@ -495,14 +498,14 @@ warning: unused dependency `async-trait`
    = note: `cargo::unused_dependencies` is set to `warn` by default
 help: consider removing the dependency on `async-trait`
 warning: `ruvio-trailer` (manifest) generated 1 warning
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 16.04s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 20.58s
      Running unittests src/lib.rs (target/debug/build/ruvio-addons/adb94b2f15c7685a/out/ruvio_addons-adb94b2f15c7685a)
 
 running 4 tests
 test manifest::tests::manifest_defaults_and_resources ... ok
+test stream_parser::tests::parses_direct_and_client_resolve_streams ... ok
 test manifest::tests::resolve_relative_logo ... ok
 test manifest::tests::transport_urls ... ok
-test stream_parser::tests::parses_direct_and_client_resolve_streams ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
@@ -518,8 +521,8 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 running 4 tests
 test align::tests::timeline_from_cues ... ok
 test align::tests::zero_offset_when_aligned ... ok
-test vad::tests::energy_vad_detects_tone_bursts ... ok
 test tests::finds_shifted_offset ... ok
+test vad::tests::energy_vad_detects_tone_bursts ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
@@ -585,9 +588,9 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
 running 5 tests
 test party::tests::code_normalization ... ok
-test stream::tests::magnet_is_not_playable_direct ... ok
-test party::tests::playback_wire_names ... ok
 test party::tests::shareable_url_rules ... ok
+test party::tests::playback_wire_names ... ok
+test stream::tests::magnet_is_not_playable_direct ... ok
 test stream::tests::torrent_scheme_file_idx ... ok
 
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
@@ -623,13 +626,13 @@ test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
      Running unittests src/lib.rs (target/debug/build/ruvio-player/0b7725d9d63e58f8/out/ruvio_player-0b7725d9d63e58f8)
 
 running 7 tests
-test matroska::tests::rejects_non_ebml ... ok
 test matroska::tests::parses_chapters_from_synthetic_ebml ... ok
-test skip::tests::classifies_chapters ... ok
 test skip::tests::rejects_scene_named_chapters ... ok
+test skip::tests::classifies_chapters ... ok
 test tests::chapter_normalization ... ok
-test tests::subtitle_extras_segment ... ok
 test tests::launch_store_caps_at_eight ... ok
+test tests::subtitle_extras_segment ... ok
+test matroska::tests::rejects_non_ebml ... ok
 
 test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
@@ -637,11 +640,11 @@ test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
 running 7 tests
 test runtime::digest_tests::md5_known_vectors ... ok
-test runtime::digest_tests::sha1_known_vectors ... ok
 test runtime::digest_tests::algo_name_normalization ... ok
+test runtime::digest_tests::sha1_known_vectors ... ok
+test runtime::digest_tests::unknown_algorithm_is_an_error ... ok
 test runtime::digest_tests::sha2_known_vectors ... ok
 test tests::parses_results_with_object_url ... ok
-test runtime::digest_tests::unknown_algorithm_is_an_error ... ok
 ruvio_plugins-6f0eb9078e7b07ea: /home/runner/work/Ruvio/Ruvio/target/debug/build/rquickjs-sys/5356f47d78e1e094/out/quickjs.c:2141: JS_FreeRuntime: Assertion `list_empty(&rt->gc_obj_list)' failed.
 error: test failed, to rerun pass `-p ruvio-plugins --lib`
 
@@ -671,13 +674,13 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 running 7 tests
 test format::tests::detects_formats ... ok
 test format::tests::parses_ass_dialogue ... ok
-test format::tests::parses_srt ... ok
 test format::tests::round_trips ... ok
+test format::tests::parses_srt ... ok
 test tests::language_normalization ... ok
 test tests::parses_addon_subtitles ... ok
 test tests::sdh_stripping ... ok
 
-test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
      Running unittests src/lib.rs (target/debug/build/ruvio-supabase/00f673ff7200e6e6/out/ruvio_supabase-00f673ff7200e6e6)
 
@@ -702,9 +705,9 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
      Running unittests src/lib.rs (target/debug/build/ruvio-trailer/cdafb17d02568d5e/out/ruvio_trailer-cdafb17d02568d5e)
 
 running 4 tests
-test tests::candidate_sort_order ... ok
 test tests::sn_host_replacement ... ok
 test tests::hls_best_variant ... ok
+test tests::candidate_sort_order ... ok
 test tests::extracts_ids ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
@@ -712,29 +715,29 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
      Running unittests src/lib.rs (target/debug/build/ruvio-ui/f5c42e8e68e29783/out/ruvio_ui-f5c42e8e68e29783)
 
 running 12 tests
-test format::tests::formats ... ok
 test nav::tests::route_chrome_rules ... ok
+test format::tests::formats ... ok
 test nav::tests::tab_names_round_trip ... ok
-test state::tests::downloads_prefers_library_tab ... ok
-test state::tests::single_top_dedupes ... ok
 test state::tests::stacks_preserved_across_tabs ... ok
 test theme::tests::amoled_forces_black_background ... ok
+test state::tests::downloads_prefers_library_tab ... ok
+test state::tests::single_top_dedupes ... ok
+test viewmodel::tests::card_from_preview ... ok
 test theme::tests::breakpoints_classify ... ok
 test viewmodel::tests::continue_watching_fraction_and_remaining ... ok
 test theme::tests::palettes_match_kotlin_hex ... ok
 test viewmodel::tests::detail_meta_line ... ok
-test viewmodel::tests::card_from_preview ... ok
 
 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
      Running unittests src/lib.rs (target/debug/build/ruvio-updater/862fdaff9fdc8cd1/out/ruvio_updater-862fdaff9fdc8cd1)
 
 running 3 tests
-test tests::abi_preference ... ok
 test tests::semver_ordering_with_prerelease ... ok
+test tests::abi_preference ... ok
 test tests::stable_channel_skips_prereleases ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
      Running unittests src/lib.rs (target/debug/build/ruvio-usenet/ceac0a328c79b2e8/out/ruvio_usenet-ceac0a328c79b2e8)
 
@@ -743,22 +746,22 @@ test languages::tests::code_normalization ... ok
 test protocol::tests::error_documents_map ... ok
 test dates::tests::epoch_counts ... ok
 test dates::tests::rfc1123_dates ... ok
-test protocol::tests::parses_search_results ... ok
 test protocol::tests::parses_caps ... ok
-test sidecar::tests::ports_classify ... ok
 test protocol::tests::search_url_id_params ... ok
+test sidecar::tests::ports_classify ... ok
 test sidecar::tests::stream_url_encoding ... ok
-test languages::tests::title_scan_finds_languages ... ok
 test sources::tests::provider_server_url ... ok
 test urls::tests::canonicalizes ... ok
-test xml::tests::cdata_and_entities ... ok
 test urls::tests::endpoint_joining ... ok
+test protocol::tests::parses_search_results ... ok
+test languages::tests::title_scan_finds_languages ... ok
+test xml::tests::cdata_and_entities ... ok
 test xml::tests::rejects_doctype ... ok
 test xml::tests::parses_rss_with_namespaced_attrs ... ok
 test urls::tests::validates_hosts ... ok
 test protocol::tests::matches_episode_titles ... ok
 
-test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
 
    Doc-tests ruvio_addons
 
