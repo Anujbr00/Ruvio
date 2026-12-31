@@ -1,0 +1,21 @@
+---
+[1m[96mhelp[0m: consider removing the dependency on `ruvio-models`
+[1m[33mwarning[0m: `ruvio-plugins` (manifest) generated 1 warning
+[1m[33mwarning[0m[1m: unused dependency `ruvio-storage`[0m
+  [1m[94m--> [0mcrates/ruvio-tracking/Cargo.toml:18:1
+   [1m[94m|[0m
+[1m[94m18[0m [1m[94m|[0m ruvio-storage = { path = "../ruvio-storage" }
+   [1m[94m|[0m [1m[33m^^^^^^^^^^^^^[0m
+   [1m[94m|[0m
+   [1m[94m= [0m[1mnote[0m: `cargo::unused_dependencies` is set to `warn` by default
+[1m[96mhelp[0m: consider removing the dependency on `ruvio-storage`
+[1m[33mwarning[0m: `ruvio-tracking` (manifest) generated 1 warning
+[1m[33mwarning[0m[1m: unused dependency `async-trait`[0m
+  [1m[94m--> [0mcrates/ruvio-trailer/Cargo.toml:12:1
+   [1m[94m|[0m
+[1m[94m12[0m [1m[94m|[0m async-trait.workspace = true
+   [1m[94m|[0m [1m[33m^^^^^^^^^^^[0m
+   [1m[94m|[0m
+   [1m[94m= [0m[1mnote[0m: `cargo::unused_dependencies` is set to `warn` by default
+[1m[96mhelp[0m: consider removing the dependency on `async-trait`
+[1m[33mwarning[0m: `ruvio-trailer` (manifest) generated 1 warning
