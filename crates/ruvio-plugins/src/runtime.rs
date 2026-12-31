@@ -148,9 +148,19 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool, timeout_ms: u64
     // Global abort checked by every timer future each slice; covers timers
     // that register after teardown snapshotted the per-id flags.
     let abort_all = Arc::new(AtomicBool::new(false));
-    let deadline = tokio::time::Instant::now() + std::time::Duration::from_millis(timeout_ms);
 
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_millis(timeout_ms);
     let runtime = AsyncRuntime::new().map_err(|e| anyhow!("runtime: {e:?}"))?;
+    // Synchronous JS (infinite loops in evals, jobs, timer callbacks)
+    // never reaches an await point, so the drive-loop deadline race alone
+    // cannot stop it. The interrupt handler is polled by the engine
+    // during execution and raises once the deadline passes; the error
+    // then propagates through the normal teardown path.
+    runtime
+        .set_interrupt_handler(Some(Box::new(move || {
+            tokio::time::Instant::now() >= deadline
+        })))
+        .await;
     let context = AsyncContext::full(&runtime).await.map_err(|e| anyhow!("context: {e:?}"))?;
 
     let call_args = json!({
@@ -995,6 +1005,55 @@ globalThis.getStreams = async function() {
 "#;
         let started = Instant::now();
         let results = run(code, 500).await;
+        assert!(started.elapsed() < Duration::from_secs(5));
+        assert!(results.is_empty());
+    }
+
+    /// Synchronous infinite loop in the wrapped module's top level: only
+    /// the QuickJS interrupt handler can stop it (no await is reached).
+    #[tokio::test]
+    async fn top_level_infinite_loop_times_out_and_tears_down() {
+        let started = Instant::now();
+        let results = run("while (true) {}\n", 500).await;
+        assert!(started.elapsed() >= Duration::from_millis(400));
+        assert!(started.elapsed() < Duration::from_secs(5));
+        assert!(results.is_empty());
+    }
+
+    /// Infinite loop in a promise callback (.then microtask): the job
+    /// executes during the drive loop's poll and must be interrupted at
+    /// the deadline.
+    #[tokio::test]
+    async fn promise_callback_infinite_loop_times_out_and_tears_down() {
+        let code = r#"
+globalThis.getStreams = async function() {
+  Promise.resolve().then(function() { while (true) {} });
+  await null;
+  return [{ title: 'T', url: 'https://x/v.mkv' }];
+};
+"#;
+        let started = Instant::now();
+        let results = run(code, 500).await;
+        assert!(started.elapsed() >= Duration::from_millis(400));
+        assert!(started.elapsed() < Duration::from_secs(5));
+        assert!(results.is_empty());
+    }
+
+    /// Infinite loop inside a timer callback: __fire_timer runs under the
+    /// drive loop's lock; the interrupt handler must abort it at the
+    /// deadline so teardown still runs.
+    #[tokio::test]
+    async fn timer_callback_infinite_loop_times_out_and_tears_down() {
+        let code = r#"
+globalThis.getStreams = async function() {
+  setTimeout(function() { while (true) {} }, 1);
+  await __host_set_timeout(99, 50);
+  return [{ title: 'T', url: 'https://x/v.mkv' }];
+};
+"#;
+        let started = Instant::now();
+        let results = run(code, 500).await;
+        assert!(started.elapsed() >= Duration::from_millis(400));
         assert!(started.elapsed() < Duration::from_secs(5));
         assert!(results.is_empty());
     }
