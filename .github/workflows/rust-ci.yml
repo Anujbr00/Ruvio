@@ -60,7 +60,8 @@ jobs:
       - name: Publish check log on failure
         if: failure() && steps.cargo-check.outcome == 'failure'
         run: |
-          { echo "cargo check --workspace --all-targets --keep-going failed"; grep -c '^error' check.log | sed 's/^/error-lines: /'; echo '--- error index ---'; grep '^error' check.log; echo '--- tail ---'; tail -n 3000 check.log; } | sed 's/\x1b\[[0-9;]*m//g' > "$RUNNER_TEMP/check.log.txt"
+          sed 's/\x1b\[[0-9;]*m//g' check.log > "$RUNNER_TEMP/check-clean.log" || true
+          { echo "cargo check --workspace --all-targets --keep-going failed"; grep -c '^error' "$RUNNER_TEMP/check-clean.log" | sed 's/^/error-lines: /'; echo '--- error index ---'; grep '^error' "$RUNNER_TEMP/check-clean.log" || true; echo '--- tail ---'; tail -n 3000 "$RUNNER_TEMP/check-clean.log"; } > "$RUNNER_TEMP/check.log.txt"
           git config user.name "github-actions[bot]"
           git config user.email "41898280+github-actions[bot]@users.noreply.github.com"
           for attempt in 1 2 3; do
