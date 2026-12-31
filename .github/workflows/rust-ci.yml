@@ -3,6 +3,12 @@ name: Rust workspace CI
 # Phase 0 gate for the Rust port: prove the workspace builds and tests
 # pass, and that ruvio-ffi cross-compiles for Android (arm64-v8a).
 # Runs on every push; see docs/rust-port-gaps.md for status.
+#
+# Log access note: on failure, steps commit the tail of the cargo log
+# to ci-logs/*.txt on this branch (message contains [skip ci] so it
+# does not retrigger). This keeps failure output readable from plain
+# git clones in restricted environments where the Actions log
+# download host is unreachable.
 
 on:
   push:
@@ -23,6 +29,8 @@ jobs:
     name: cargo build + test --workspace
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -41,15 +49,53 @@ jobs:
             libxkbcommon-dev libwayland-dev libegl1-mesa-dev
 
       - name: cargo build --workspace
-        run: cargo build --workspace
+        id: cargo-build
+        run: |
+          set -o pipefail
+          cargo build --workspace 2>&1 | tee build.log
 
       - name: cargo test --workspace
-        run: cargo test --workspace
+        id: cargo-test
+        run: |
+          set -o pipefail
+          cargo test --workspace 2>&1 | tee test.log
+
+      - name: Publish build log on failure
+        if: failure() && steps.cargo-build.outcome == 'failure'
+        run: |
+          mkdir -p ci-logs
+          { echo "cargo build --workspace failed; tail of build.log:"; grep -c '^error' build.log | sed 's/^/error-lines: /'; tail -n 1200 build.log; } > ci-logs/build.log.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898280+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch -q origin "${{ github.ref_name }}"
+            git checkout -qB ci-publish "origin/${{ github.ref_name }}"
+            git add ci-logs/build.log.txt
+            git commit -q -m "ci: cargo build log [skip ci]" || break
+            git push -q origin HEAD:"${{ github.ref_name }}" && break
+          done
+
+      - name: Publish test log on failure
+        if: failure() && steps.cargo-test.outcome == 'failure'
+        run: |
+          mkdir -p ci-logs
+          { echo "cargo test --workspace failed; tail of test.log:"; tail -n 1200 test.log; } > ci-logs/test.log.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898280+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch -q origin "${{ github.ref_name }}"
+            git checkout -qB ci-publish "origin/${{ github.ref_name }}"
+            git add ci-logs/test.log.txt
+            git commit -q -m "ci: cargo test log [skip ci]" || break
+            git push -q origin HEAD:"${{ github.ref_name }}" && break
+          done
 
   android-ffi:
     name: cargo-ndk build ruvio-ffi (arm64-v8a)
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -79,7 +125,25 @@ jobs:
         uses: taiki-e/install-action@cargo-ndk
 
       - name: Build ruvio-ffi for arm64-v8a
-        run: cargo ndk -t arm64-v8a -o ./jniLibs build -p ruvio-ffi --release
+        id: cargo-ndk-build
+        run: |
+          set -o pipefail
+          cargo ndk -t arm64-v8a -o ./jniLibs build -p ruvio-ffi --release 2>&1 | tee android-build.log
+
+      - name: Publish android build log on failure
+        if: failure() && steps.cargo-ndk-build.outcome == 'failure'
+        run: |
+          mkdir -p ci-logs
+          { echo "cargo ndk build ruvio-ffi failed; tail of android-build.log:"; tail -n 1200 android-build.log; } > ci-logs/android.log.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898280+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch -q origin "${{ github.ref_name }}"
+            git checkout -qB ci-publish "origin/${{ github.ref_name }}"
+            git add ci-logs/android.log.txt
+            git commit -q -m "ci: android build log [skip ci]" || break
+            git push -q origin HEAD:"${{ github.ref_name }}" && break
+          done
 
       - name: Report library size
         run: ls -lhR jniLibs && du -h jniLibs/arm64-v8a/*.so
