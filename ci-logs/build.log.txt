@@ -1,8 +1,783 @@
 cargo build --workspace failed; tail of build.log:
 error-lines: 0
+warning: unused workspace dependency `encoding_rs`
+  --> Cargo.toml:60:1
+   |
+60 | encoding_rs = "0.8"
+   | ^^^^^^^^^^^
+   |
+   = note: `cargo::unused_workspace_dependencies` is set to `warn` by default
+help: consider removing the workspace dependency `encoding_rs`
+warning: unused workspace dependency `hex`
+  --> Cargo.toml:55:1
+   |
+55 | hex = "0.4"
+   | ^^^
+   |
+help: consider removing the workspace dependency `hex`
+warning: unused workspace dependency `hmac`
+  --> Cargo.toml:54:1
+   |
+54 | hmac = "0.12"
+   | ^^^^
+   |
+help: consider removing the workspace dependency `hmac`
+warning: unused workspace dependency `percent-encoding`
+  --> Cargo.toml:56:1
+   |
+56 | percent-encoding = "2"
+   | ^^^^^^^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `percent-encoding`
+warning: unused workspace dependency `semver`
+  --> Cargo.toml:59:1
+   |
+59 | semver = "1"
+   | ^^^^^^
+   |
+help: consider removing the workspace dependency `semver`
+warning: unused field `repository` in `workspace.package`
+  --> Cargo.toml:38:1
+   |
+38 | repository = "https://github.com/Anujbr00/Ruvio"
+   | ^^^^^^^^^^
+   |
+   = note: `cargo::unused_workspace_package_fields` is set to `warn` by default
+help: consider removing the field `workspace.package.repository`
+warning: unused field `rust-version` in `workspace.package`
+  --> Cargo.toml:39:1
+   |
+39 | rust-version = "1.75"
+   | ^^^^^^^^^^^^
+   |
+help: consider removing the field `workspace.package.rust-version`
+warning: workspace (manifest) generated 7 warnings
+    Updating crates.io index
+     Locking 655 packages to highest compatible versions
+      Adding base64 v0.22.1 (available: v0.23.1)
+      Adding eframe v0.29.1 (available: v0.38.1)
+      Adding egui v0.29.1 (available: v0.38.1)
+      Adding ffmpeg-next v7.1.0 (available: v9.1.0)
+      Adding generic-array v0.14.7 (available: v0.14.9)
+      Adding librqbit v8.1.1 (available: v9.1.0)
+      Adding reqwest v0.12.28 (available: v0.13.6)
+      Adding rquickjs v0.9.0 (available: v0.15.0)
+      Adding scraper v0.22.0 (available: v0.29.0)
+      Adding sha2 v0.10.9 (available: v0.11.3)
+      Adding tokio-tungstenite v0.26.2 (available: v0.30.0)
+ Downloading crates ...
+  Downloaded ab_glyph_rasterizer v0.1.10
+  Downloaded dpi v0.1.2
+  Downloaded accesskit_consumer v0.24.3
+  Downloaded ab_glyph v0.2.33
+  Downloaded accesskit v0.16.3
+  Downloaded accesskit_atspi_common v0.9.3
+  Downloaded cfg-if v1.0.5
+  Downloaded event-listener-strategy v0.5.4
+  Downloaded async-broadcast v0.7.2
+  Downloaded adler32furious v0.1.2
+  Downloaded async-executor v1.14.1
+  Downloaded atomic-waker v1.1.2
+  Downloaded compression-core v0.4.34
+  Downloaded cpufeatures v0.2.17
+  Downloaded calloop-wayland-source v0.4.2
+  Downloaded ecolor v0.29.1
+  Downloaded accesskit_unix v0.12.3
+  Downloaded phf_shared v0.11.3
+  Downloaded cursor-icon v1.2.0
+  Downloaded fdeflate v0.3.7
+  Downloaded accesskit_winit v0.22.4
+  Downloaded async-io v2.7.0
+  Downloaded async-task v4.8.0
+  Downloaded bitflags v2.13.4
+  Downloaded byteorder-lite v0.1.0
+  Downloaded arboard v3.7.0
+  Downloaded cfg_aliases v0.1.1
+  Downloaded crypto-common v0.1.7
+  Downloaded block-buffer v0.10.4
+  Downloaded cexpr v0.6.0
+  Downloaded clang-sys v1.9.1
+  Downloaded cssparser-macros v0.6.1
+  Downloaded phf_generator v0.11.3
+  Downloaded pin-project-lite v0.2.19
+  Downloaded phf_macros v0.11.3
+  Downloaded find-msvc-tools v0.1.18
+  Downloaded autocfg v1.5.2
+  Downloaded cfg_aliases v0.2.2
+  Downloaded gpu-descriptor-types v0.2.0
+  Downloaded rand_pcg v0.10.3
+  Downloaded async-trait v0.1.95
+  Downloaded compression-codecs v0.4.52
+  Downloaded digest v0.10.7
+  Downloaded displaydoc v0.2.7
+  Downloaded dtoa v1.0.11
+  Downloaded ego-tree v0.10.0
+  Downloaded adler2 v2.0.1
+  Downloaded document-features v0.2.12
+  Downloaded downcast-rs v1.2.1
+  Downloaded regex v1.13.2
+  Downloaded reqwest v0.12.28
+  Downloaded renderdoc-sys v1.1.0
+  Downloaded raw-window-handle v0.6.2
+  Downloaded atspi-common v0.6.0
+  Downloaded atspi-connection v0.6.0
+  Downloaded bit-set v0.6.0
+  Downloaded data-encoding v2.12.0
+  Downloaded dtoa-short v0.3.5
+  Downloaded dlib v0.5.3
+  Downloaded rquickjs v0.9.0
+  Downloaded serde_derive v1.0.230
+  Downloaded cpufeatures v0.3.2
+  Downloaded enumflags2_derive v0.7.12
+  Downloaded rquickjs-macro v0.9.0
+  Downloaded serde_repr v0.1.21
+  Downloaded smol_str v0.2.2
+  Downloaded termcolor v1.4.1
+  Downloaded potential_utf v0.1.6
+  Downloaded rand v0.10.5
+  Downloaded rand_core v0.9.5
+  Downloaded arrayref v0.3.9
+  Downloaded async-fs v2.3.0
+  Downloaded calloop-wayland-source v0.3.0
+  Downloaded endi v1.1.1
+  Downloaded relative-path v1.9.3
+  Downloaded smallvec v1.16.7
+  Downloaded smithay-clipboard v0.7.3
+  Downloaded as-raw-xcb-connection v1.0.1
+  Downloaded atspi v0.22.0
+  Downloaded bit-vec v0.7.0
+  Downloaded bytemuck_derive v1.12.1
+  Downloaded errno v0.3.15
+  Downloaded version_check v0.9.5
+  Downloaded atspi-proxies v0.6.0
+  Downloaded blocking v1.7.0
+  Downloaded khronos-egl v6.0.0
+  Downloaded stable_deref_trait v1.2.1
+  Downloaded type-map v0.5.1
+  Downloaded async-channel v2.5.0
+  Downloaded bytemuck v1.25.2
+  Downloaded convert_case v0.6.0
+  Downloaded memoffset v0.9.1
+  Downloaded percent-encoding v2.3.2
+  Downloaded phf_codegen v0.11.3
+  Downloaded byteorder v1.5.1
+  Downloaded crossbeam-utils v0.8.23
+  Downloaded egui-wgpu v0.29.1
+  Downloaded egui-winit v0.29.1
+  Downloaded either v1.19.0
+  Downloaded enumflags2 v0.7.12
+  Downloaded equivalent v1.0.3
+  Downloaded event-listener v5.4.2
+  Downloaded fastrand v2.5.0
+  Downloaded glutin_glx_sys v0.6.1
+  Downloaded tokio-rustls v0.26.6
+  Downloaded async-lock v3.5.0
+  Downloaded codespan-reporting v0.11.1
+  Downloaded derive_more v0.99.20
+  Downloaded tokio-macros v2.7.2
+  Downloaded want v0.3.2
+  Downloaded anyhow v1.0.105
+  Downloaded chacha20 v0.10.2
+  Downloaded lock_api v0.4.14
+  Downloaded phf v0.11.3
+  Downloaded arrayvec v0.7.9
+  Downloaded concurrent-queue v2.5.0
+  Downloaded egui_glow v0.29.1
+  Downloaded hyper-rustls v0.27.11
+  Downloaded ipnet v2.12.3
+  Downloaded siphasher v1.0.6
+  Downloaded jobserver v0.1.36
+  Downloaded cssparser v0.34.0
+  Downloaded serde_urlencoded v0.7.1
+  Downloaded string_cache_codegen v0.5.4
+  Downloaded emath v0.29.1
+  Downloaded scoped-tls v1.0.1
+  Downloaded scopeguard v1.2.0
+  Downloaded sha1 v0.10.7
+  Downloaded precomputed-hash v0.1.1
+  Downloaded rustc-hash v1.1.0
+  Downloaded simd-adler32 v0.3.10
+  Downloaded strict-num v0.1.1
+  Downloaded subtle v2.6.1
+  Downloaded rand_chacha v0.3.1
+  Downloaded rustc-hash v2.1.5
+  Downloaded shlex v2.0.1
+  Downloaded sync_wrapper v1.0.3
+  Downloaded synstructure v0.14.0
+  Downloaded thiserror v2.0.28
+  Downloaded thiserror-impl v2.0.28
+  Downloaded bytes v1.12.2
+  Downloaded crc32fast v1.5.6
+  Downloaded getrandom v0.4.4
+  Downloaded gpu-descriptor v0.3.2
+  Downloaded pkg-config v0.3.34
+  Downloaded ppv-lite86 v0.2.21
+  Downloaded proc-macro-crate v3.5.0
+  Downloaded rand_chacha v0.9.0
+  Downloaded rand_core v0.6.4
+  Downloaded rand_core v0.10.1
+  Downloaded rustls-pki-types v1.16.0
+  Downloaded scraper v0.22.0
+  Downloaded serde_core v1.0.230
+  Downloaded servo_arc v0.4.3
+  Downloaded sha2 v0.10.9
+  Downloaded shlex v1.3.0
+  Downloaded slab v0.4.12
+  Downloaded socket2 v0.6.7
+  Downloaded static_assertions v1.1.0
+  Downloaded thiserror v1.0.69
+  Downloaded thiserror-impl v1.0.69
+  Downloaded zerofrom-derive v0.1.8
+  Downloaded zvariant_derive v4.2.0
+  Downloaded calloop v0.13.0
+  Downloaded http-body-util v0.1.5
+  Downloaded nohash-hasher v0.2.0
+  Downloaded piper v0.2.5
+  Downloaded profiling v1.0.18
+  Downloaded quote v1.0.47
+  Downloaded spirv v0.3.0+sdk-1.3.268.0
+  Downloaded string_cache v0.8.9
+  Downloaded zvariant_utils v2.1.0
+  Downloaded litrs v1.1.0
+  Downloaded tendril v0.4.3
+  Downloaded tinystr v0.8.5
+  Downloaded try-lock v0.2.5
+  Downloaded wayland-scanner v0.31.11
+  Downloaded xcursor v0.3.12
+  Downloaded yoke v0.8.4
+  Downloaded zerovec-derive v0.11.7
+  Downloaded zmij v1.0.23
+  Downloaded ahash v0.8.17
+  Downloaded base64 v0.22.1
+  Downloaded base64 v0.23.1
+  Downloaded calloop v0.14.5
+  Downloaded epaint v0.29.1
+  Downloaded glob v0.3.4
+  Downloaded iana-time-zone v0.1.65
+  Downloaded icu_locale_core v2.4.0
+  Downloaded ident_case v1.0.1
+  Downloaded idna_adapter v1.2.2
+  Downloaded itoa v1.0.19
+  Downloaded num-traits v0.2.19
+  Downloaded proc-macro2 v1.0.113
+  Downloaded quinn-udp v0.5.16
+  Downloaded rand v0.9.5
+  Downloaded ryu v1.0.23
+  Downloaded selectors v0.26.0
+  Downloaded tiny-skia-path v0.11.4
+  Downloaded tinyvec v1.13.3
+  Downloaded tokio-tungstenite v0.26.2
+  Downloaded unicode-ident v1.0.27
+  Downloaded unicode-xid v0.2.6
+  Downloaded untrusted v0.9.0
+  Downloaded uuid v1.30.1
+  Downloaded wayland-backend v0.3.17
+  Downloaded wayland-sys v0.31.11
+  Downloaded async-compression v0.4.58
+  Downloaded eframe v0.29.1
+  Downloaded gl_generator v0.14.0
+  Downloaded polling v3.12.0
+  Downloaded prettyplease v0.2.37
+  Downloaded sctk-adwaita v0.10.1
+  Downloaded toml_datetime v1.1.3+spec-1.1.0
+  Downloaded typenum v1.20.1
+  Downloaded web-time v1.1.0
+  Downloaded xml-rs v0.8.29
+  Downloaded zvariant v4.2.0
+  Downloaded aho-corasick v1.1.5
+  Downloaded cc v1.16.0
+  Downloaded getrandom v0.3.4
+  Downloaded glow v0.14.2
+  Downloaded glutin-winit v0.5.0
+  Downloaded glutin_egl_sys v0.7.1
+  Downloaded hashbrown v0.15.5
+  Downloaded hashbrown v0.17.2
+  Downloaded icu_normalizer_data v2.4.0
+  Downloaded icu_properties v2.4.0
+  Downloaded icu_provider v2.4.0
+  Downloaded idna v1.1.0
+  Downloaded lazycell v1.3.0
+  Downloaded mac v0.1.1
+  Downloaded miniz_oxide v0.8.9
+  Downloaded miniz_oxide v0.9.1
+  Downloaded nom v7.1.3
+  Downloaded quinn v0.11.12
+  Downloaded rand v0.8.8
+  Downloaded rustls-webpki v0.103.17
+  Downloaded serde v1.0.230
+  Downloaded toml_edit v0.25.22+spec-1.1.0
+  Downloaded tungstenite v0.26.2
+  Downloaded writeable v0.6.4
+  Downloaded x11-dl v2.21.0
+  Downloaded xkeysym v0.2.1
+  Downloaded zerotrie v0.2.5
+  Downloaded bindgen v0.69.5
+  Downloaded chrono v0.4.46
+  Downloaded foldhash v0.1.5
+  Downloaded futf v0.1.5
+  Downloaded getrandom v0.2.17
+  Downloaded icu_properties_data v2.4.0
+  Downloaded immutable-chunkmap v2.1.8
+  Downloaded litemap v0.8.3
+  Downloaded lru-slab v0.1.3
+  Downloaded moxcms v0.8.2
+  Downloaded new_debug_unreachable v1.0.6
+  Downloaded png v0.18.1
+  Downloaded rquickjs-core v0.9.0
+  Downloaded serde_json v1.0.158
+  Downloaded smithay-client-toolkit v0.19.2
+  Downloaded ttf-parser v0.25.1
+  Downloaded xkbcommon-dl v0.4.2
+  Downloaded zerofrom v0.1.8
+  Downloaded zlib-rs v0.6.10
+  Downloaded egui v0.29.1
+  Downloaded fnv v1.0.7
+  Downloaded form_urlencoded v1.2.3
+  Downloaded futures-channel v0.3.34
+  Downloaded futures-core v0.3.34
+  Downloaded futures-io v0.3.34
+  Downloaded icu_collections v2.4.0
+  Downloaded image v0.25.10
+  Downloaded indexmap v2.15.0
+  Downloaded match_token v0.1.0
+  Downloaded parking v2.2.1
+  Downloaded parking_lot v0.12.5
+  Downloaded quick-xml v0.30.0
+  Downloaded sirocco v0.4.3
+  Downloaded smithay-client-toolkit v0.20.0
+  Downloaded tokio-util v0.7.20
+  Downloaded toml_parser v1.1.7+spec-1.1.0
+  Downloaded tower-layer v0.3.3
+  Downloaded tracing-attributes v0.1.32
+  Downloaded utf_types v1.0.0
+  Downloaded wayland-cursor v0.31.14
+  Downloaded winnow v1.0.5
+  Downloaded zerovec v0.11.9
+  Downloaded ash v0.38.0+1.3.281
+  Downloaded flate2 v1.2.0
+  Downloaded hex v0.4.3
+  Downloaded hexf-parse v0.2.1
+  Downloaded tiny-skia v0.11.4
+  Downloaded tower-service v0.3.3
+  Downloaded url v2.5.9
+  Downloaded utf8_iter v1.1.0
+  Downloaded x11rb v0.13.2
+  Downloaded zbus-lockstep v0.4.4
+  Downloaded zbus-lockstep-macros v0.4.4
+  Downloaded futures-sink v0.3.34
+  Downloaded fxhash v0.2.1
+  Downloaded generic-array v0.14.7
+  Downloaded gpu-alloc v0.6.2
+  Downloaded log v0.4.35
+  Downloaded owned_ttf_parser v0.25.3
+  Downloaded parking_lot_core v0.9.12
+  Downloaded quick-xml v0.41.0
+  Downloaded quinn-proto v0.11.19
+  Downloaded tracing v0.1.45
+  Downloaded tracing-core v0.1.37
+  Downloaded unicode-width v0.2.3
+  Downloaded utf-8 v0.7.6
+  Downloaded wayland-client v0.31.15
+  Downloaded wayland-csd-frame v0.3.0
+  Downloaded wayland-protocols-experimental v20250721.0.1
+  Downloaded wayland-protocols-misc v0.3.12
+  Downloaded which v4.4.2
+  Downloaded xdg-home v1.3.0
+  Downloaded yoke-derive v0.8.4
+  Downloaded zbus_names v3.0.0
+  Downloaded zeroize v1.9.2
+  Downloaded futures-lite v2.7.0
+  Downloaded futures-task v0.3.34
+  Downloaded glutin v0.32.3
+  Downloaded home v0.5.12
+  Downloaded http-body v1.1.0
+  Downloaded memchr v2.8.4
+  Downloaded memmap2 v0.9.12
+  Downloaded tower v0.5.3
+  Downloaded wayland-protocols-wlr v0.3.12
+  Downloaded webpki-roots v0.26.11
+  Downloaded zbus_macros v4.4.0
+  Downloaded zbus_xml v4.0.0
+  Downloaded futures-macro v0.3.34
+  Downloaded gethostname v1.1.0
+  Downloaded itertools v0.12.1
+  Downloaded lazy_static v1.5.1
+  Downloaded minimal-lexical v0.2.1
+  Downloaded mio v1.2.6
+  Downloaded once_cell v1.21.4
+  Downloaded syn v2.0.119
+  Downloaded syn v3.0.14
+  Downloaded unicode-segmentation v1.14.0
+  Downloaded html5ever v0.29.1
+  Downloaded httparse v1.10.1
+  Downloaded khronos_api v3.1.0
+  Downloaded ordered-stream v0.2.1
+  Downloaded regex-syntax v0.8.12
+  Downloaded wgpu-types v22.0.0
+  Downloaded winit v0.30.13
+  Downloaded glow v0.13.1
+  Downloaded gpu-alloc-types v0.3.1
+  Downloaded hyper-util v0.1.23
+  Downloaded nix v0.29.0
+  Downloaded tower-http v0.6.11
+  Downloaded markup5ever v0.14.1
+  Downloaded wayland-protocols-plasma v0.3.12
+  Downloaded webbrowser v1.2.9
+  Downloaded wgpu-hal v22.0.0
+  Downloaded getopts v0.2.24
+  Downloaded libloading v0.8.9
+  Downloaded rustix v0.38.44
+  Downloaded rustls v0.23.49
+  Downloaded http v1.6.0
+  Downloaded rustix v1.1.7
+  Downloaded zerocopy v0.8.66
+  Downloaded unicode-width v0.1.14
+  Downloaded wayland-protocols v0.32.13
+  Downloaded zbus v4.4.0
+  Downloaded futures-util v0.3.34
+  Downloaded wgpu v22.1.0
+  Downloaded epaint_default_fonts v0.29.1
+  Downloaded webpki-roots v1.0.12
+  Downloaded hyper v1.13.1
+  Downloaded wgpu-core v22.1.0
+  Downloaded x11rb-protocol v0.13.2
+  Downloaded naga v22.1.0
+  Downloaded regex-automata v0.4.19
+  Downloaded icu_normalizer v2.4.0
+  Downloaded rquickjs-sys v0.9.0
+  Downloaded pxfm v0.2.5
+  Downloaded tokio v1.55.1
+  Downloaded libc v0.2.192
+  Downloaded ring v0.17.14
+  Downloaded linux-raw-sys v0.4.15
+  Downloaded linux-raw-sys v0.12.1
+   Compiling proc-macro2 v1.0.113
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling cfg-if v1.0.5
+   Compiling libc v0.2.192
+   Compiling memchr v2.8.4
+   Compiling bitflags v2.13.4
+   Compiling log v0.4.35
+   Compiling pin-project-lite v0.2.19
+   Compiling smallvec v1.16.7
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling once_cell v1.21.4
+   Compiling syn v3.0.14
+   Compiling cc v1.16.0
+   Compiling serde_core v1.0.230
+   Compiling serde v1.0.230
+   Compiling futures-core v0.3.34
+   Compiling syn v2.0.119
+   Compiling autocfg v1.5.2
+   Compiling slab v0.4.12
+   Compiling futures-io v0.3.34
+   Compiling getrandom v0.2.17
+   Compiling stable_deref_trait v1.2.1
+   Compiling tracing-core v0.1.37
+   Compiling version_check v0.9.5
+   Compiling futures-sink v0.3.34
+   Compiling futures-task v0.3.34
+   Compiling itoa v1.0.19
+   Compiling atomic-waker v1.1.2
+   Compiling libloading v0.8.9
+   Compiling bytes v1.12.2
+   Compiling percent-encoding v2.3.2
+   Compiling rustix v1.1.7
+   Compiling linux-raw-sys v0.12.1
+   Compiling synstructure v0.14.0
+   Compiling getrandom v0.4.4
+   Compiling socket2 v0.6.7
+   Compiling mio v1.2.6
+   Compiling utf_types v1.0.0
+   Compiling serde_derive v1.0.230
+   Compiling tracing-attributes v0.1.32
+   Compiling zerofrom-derive v0.1.8
+   Compiling tracing v0.1.45
+   Compiling yoke-derive v0.8.4
+   Compiling zerofrom v0.1.8
+   Compiling futures-macro v0.3.34
+   Compiling yoke v0.8.4
+   Compiling zerovec-derive v0.11.7
+   Compiling futures-util v0.3.34
+   Compiling displaydoc v0.2.7
+   Compiling zerovec v0.11.9
+   Compiling tokio-macros v2.7.2
+   Compiling litemap v0.8.3
+   Compiling tinystr v0.8.5
+   Compiling writeable v0.6.4
+   Compiling potential_utf v0.1.6
+   Compiling icu_locale_core v2.4.0
+   Compiling zerotrie v0.2.5
+   Compiling tokio v1.55.1
+   Compiling utf8_iter v1.1.0
+   Compiling icu_properties_data v2.4.0
+   Compiling simd-adler32 v0.3.10
+   Compiling icu_normalizer_data v2.4.0
+   Compiling icu_provider v2.4.0
+   Compiling icu_collections v2.4.0
+   Compiling zerocopy v0.8.66
+   Compiling adler2 v2.0.1
+   Compiling crc32fast v1.5.6
+   Compiling generic-array v0.14.7
+   Compiling num-traits v0.2.19
+   Compiling ring v0.17.14
+   Compiling zeroize v1.9.2
+   Compiling rustls-pki-types v1.16.0
+   Compiling icu_properties v2.4.0
+   Compiling icu_normalizer v2.4.0
+   Compiling miniz_oxide v0.9.1
+   Compiling http v1.6.0
+   Compiling typenum v1.20.1
+   Compiling flate2 v1.2.0
+   Compiling idna_adapter v1.2.2
+   Compiling form_urlencoded v1.2.3
+   Compiling httparse v1.10.1
+   Compiling untrusted v0.9.0
+   Compiling thiserror v2.0.28
+   Compiling idna v1.1.0
+   Compiling thiserror-impl v2.0.28
+   Compiling pkg-config v0.3.34
+   Compiling zmij v1.0.23
+   Compiling rustls v0.23.49
+   Compiling url v2.5.9
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling http-body v1.1.0
+   Compiling async-trait v0.1.95
+   Compiling subtle v2.6.1
+   Compiling serde_json v1.0.158
+   Compiling digest v0.10.7
+   Compiling sync_wrapper v1.0.3
+   Compiling tower-service v0.3.3
+   Compiling iana-time-zone v0.1.65
+   Compiling try-lock v0.2.5
+   Compiling cpufeatures v0.2.17
+   Compiling want v0.3.2
+   Compiling chrono v0.4.46
+   Compiling webpki-roots v1.0.12
+   Compiling hashbrown v0.17.2
+   Compiling anyhow v1.0.105
+   Compiling equivalent v1.0.3
+   Compiling compression-core v0.4.34
+   Compiling winnow v1.0.5
+   Compiling parking v2.2.1
+   Compiling compression-codecs v0.4.52
+   Compiling indexmap v2.15.0
+   Compiling toml_parser v1.1.7+spec-1.1.0
+   Compiling hyper v1.13.1
+   Compiling futures-channel v0.3.34
+   Compiling tower-layer v0.3.3
+   Compiling base64 v0.23.1
+   Compiling ipnet v2.12.3
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling toml_edit v0.25.22+spec-1.1.0
+   Compiling hyper-util v0.1.23
+   Compiling tower v0.5.3
+   Compiling async-compression v0.4.58
+   Compiling http-body-util v0.1.5
+   Compiling wayland-sys v0.31.11
+   Compiling ppv-lite86 v0.2.21
+   Compiling tokio-util v0.7.20
+   Compiling uuid v1.30.1
+   Compiling dlib v0.5.3
+   Compiling ryu v1.0.23
+   Compiling serde_urlencoded v0.7.1
+   Compiling tower-http v0.6.11
+   Compiling proc-macro-crate v3.5.0
+   Compiling base64 v0.22.1
+   Compiling cfg_aliases v0.2.2
+   Compiling ruvio-models v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-models)
+   Compiling event-listener v5.4.2
+   Compiling polling v3.12.0
+   Compiling wayland-backend v0.3.17
+   Compiling event-listener-strategy v0.5.4
+   Compiling downcast-rs v1.2.1
+   Compiling scoped-tls v1.0.1
+   Compiling sha1 v0.10.7
+   Compiling quick-xml v0.41.0
+   Compiling wayland-client v0.31.15
+   Compiling wayland-scanner v0.31.11
+   Compiling siphasher v1.0.6
+   Compiling crossbeam-utils v0.8.23
+   Compiling phf_shared v0.11.3
+   Compiling zvariant_utils v2.1.0
+   Compiling rand_core v0.6.4
+   Compiling rand v0.8.8
+warning: type `ServerPlaybackTargetRef` is more private than the item `StreamItem::server_target`
+  --> crates/ruvio-models/src/stream.rs:62:5
+   |
+62 |     pub server_target: Option<ServerPlaybackTargetRef>,
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `StreamItem::server_target` is reachable at visibility `pub`
+   |
+note: but type `ServerPlaybackTargetRef` is only usable at visibility `pub(crate)`
+  --> crates/ruvio-models/src/stream.rs:88:1
+   |
+88 | pub(crate) struct ServerPlaybackTargetRef {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: `#[warn(private_interfaces)]` on by default
+
+   Compiling async-lock v3.5.0
+warning: `ruvio-models` (lib) generated 1 warning
+   Compiling enumflags2_derive v0.7.12
+   Compiling fastrand v2.5.0
+   Compiling parking_lot_core v0.9.12
+   Compiling concurrent-queue v2.5.0
+   Compiling enumflags2 v0.7.12
+   Compiling phf_generator v0.11.3
+   Compiling zvariant_derive v4.2.0
+   Compiling bytemuck_derive v1.12.1
+   Compiling scopeguard v1.2.0
+   Compiling static_assertions v1.1.0
+   Compiling endi v1.1.1
+   Compiling zvariant v4.2.0
+   Compiling lock_api v0.4.14
+   Compiling bytemuck v1.25.2
+   Compiling futures-lite v2.7.0
+   Compiling memoffset v0.9.1
+   Compiling glob v0.3.4
+   Compiling clang-sys v1.9.1
+   Compiling parking_lot v0.12.5
+   Compiling wayland-protocols v0.32.13
+   Compiling utf-8 v0.7.6
+   Compiling rustix v0.38.44
+   Compiling zbus_names v3.0.0
+   Compiling prettyplease v0.2.37
+   Compiling async-task v4.8.0
+   Compiling thiserror v1.0.69
+   Compiling getrandom v0.3.4
+   Compiling async-channel v2.5.0
+   Compiling piper v0.2.5
+   Compiling nix v0.29.0
+   Compiling quick-xml v0.30.0
+   Compiling thiserror-impl v1.0.69
+   Compiling async-io v2.7.0
+   Compiling either v1.19.0
+   Compiling khronos_api v3.1.0
+   Compiling linux-raw-sys v0.4.15
+   Compiling regex-syntax v0.8.12
+   Compiling minimal-lexical v0.2.1
+   Compiling nom v7.1.3
+   Compiling rustls-webpki v0.103.17
+   Compiling regex-automata v0.4.19
+   Compiling rand_chacha v0.3.1
+   Compiling zbus_xml v4.0.0
+   Compiling blocking v1.7.0
+   Compiling arrayvec v0.7.9
+   Compiling ttf-parser v0.25.1
+   Compiling home v0.5.12
+   Compiling bindgen v0.69.5
+   Compiling which v4.4.2
+   Compiling tokio-rustls v0.26.6
+   Compiling hyper-rustls v0.27.11
+   Compiling reqwest v0.12.28
+   Compiling ruvio-config v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-config)
+   Compiling ruvio-net v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-net)
+   Compiling owned_ttf_parser v0.25.3
+   Compiling rand_core v0.9.5
+   Compiling async-fs v2.3.0
+   Compiling zbus-lockstep v0.4.4
+   Compiling regex v1.13.2
+   Compiling cexpr v0.6.0
+   Compiling itertools v0.12.1
+   Compiling async-executor v1.14.1
+   Compiling phf_codegen v0.11.3
+   Compiling zbus_macros v4.4.0
+   Compiling async-broadcast v0.7.2
+   Compiling ruvio-storage v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-storage)
+   Compiling serde_repr v0.1.21
+   Compiling ahash v0.8.17
+   Compiling ordered-stream v0.2.1
+   Compiling xdg-home v1.3.0
+   Compiling xml-rs v0.8.29
+   Compiling lazycell v1.3.0
+   Compiling shlex v1.3.0
+   Compiling xkeysym v0.2.1
+   Compiling rustc-hash v1.1.0
+   Compiling xcursor v0.3.12
+   Compiling lazy_static v1.5.1
+   Compiling ab_glyph_rasterizer v0.1.10
+   Compiling hex v0.4.3
+   Compiling cursor-icon v1.2.0
+   Compiling wayland-csd-frame v0.3.0
+   Compiling ab_glyph v0.2.33
+   Compiling wayland-cursor v0.31.14
+   Compiling gl_generator v0.14.0
+   Compiling zbus v4.4.0
+   Compiling zbus-lockstep-macros v0.4.4
+   Compiling rand_chacha v0.9.0
+   Compiling wayland-protocols-wlr v0.3.12
+   Compiling x11-dl v2.21.0
+   Compiling memmap2 v0.9.12
+   Compiling aho-corasick v1.1.5
+   Compiling new_debug_unreachable v1.0.6
+   Compiling rquickjs-sys v0.9.0
+   Compiling calloop v0.13.0
+   Compiling atspi-common v0.6.0
+   Compiling rand v0.9.5
+   Compiling phf_macros v0.11.3
+   Compiling arrayref v0.3.9
+   Compiling data-encoding v2.12.0
+   Compiling strict-num v0.1.1
+   Compiling smithay-client-toolkit v0.19.2
+   Compiling accesskit v0.16.3
+   Compiling tiny-skia-path v0.11.4
+   Compiling tungstenite v0.26.2
+   Compiling phf v0.11.3
+   Compiling calloop-wayland-source v0.3.0
+   Compiling string_cache_codegen v0.5.4
+   Compiling webpki-roots v0.26.11
+   Compiling gethostname v1.1.0
+   Compiling as-raw-xcb-connection v1.0.1
+   Compiling x11rb-protocol v0.13.2
+   Compiling mac v0.1.1
+   Compiling precomputed-hash v0.1.1
+   Compiling futf v0.1.5
+   Compiling tokio-tungstenite v0.26.2
+   Compiling markup5ever v0.14.1
+   Compiling tiny-skia v0.11.4
+   Compiling atspi-proxies v0.6.0
+   Compiling immutable-chunkmap v2.1.8
+   Compiling emath v0.29.1
+   Compiling winit v0.30.13
+   Compiling sha2 v0.10.9
+   Compiling dtoa v1.0.11
+   Compiling raw-window-handle v0.6.2
+   Compiling dtoa-short v0.3.5
+   Compiling atspi-connection v0.6.0
+   Compiling ecolor v0.29.1
+   Compiling accesskit_consumer v0.24.3
+   Compiling sctk-adwaita v0.10.1
+   Compiling ruvio-supabase v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-supabase)
+   Compiling tendril v0.4.3
+   Compiling string_cache v0.8.9
+   Compiling glutin_glx_sys v0.6.1
+   Compiling glutin_egl_sys v0.7.1
+   Compiling xkbcommon-dl v0.4.2
+   Compiling selectors v0.26.0
+   Compiling wayland-protocols-plasma v0.3.12
+   Compiling calloop v0.14.5
+   Compiling x11rb v0.13.2
+   Compiling cssparser-macros v0.6.1
+   Compiling relative-path v1.9.3
+   Compiling nohash-hasher v0.2.0
+   Compiling smithay-client-toolkit v0.20.0
+   Compiling smol_str v0.2.2
+   Compiling byteorder v1.5.1
+   Compiling epaint_default_fonts v0.29.1
+   Compiling unicode-segmentation v1.14.0
+   Compiling dpi v0.1.2
+   Compiling fxhash v0.2.1
+   Compiling convert_case v0.6.0
+   Compiling epaint v0.29.1
+   Compiling rquickjs-core v0.9.0
+   Compiling cssparser v0.34.0
+   Compiling calloop-wayland-source v0.4.2
+   Compiling accesskit_atspi_common v0.9.3
+   Compiling atspi v0.22.0
    Compiling ruvio-player v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-player)
    Compiling ruvio-addons v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-addons)
-   Compiling wayland-protocols-misc v0.3.12
 warning: unused import: `bail`
  --> crates/ruvio-addons/src/manifest.rs:5:22
   |
@@ -11,18 +786,19 @@ warning: unused import: `bail`
   |
   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
+   Compiling wayland-protocols-misc v0.3.12
    Compiling wayland-protocols-experimental v20250721.0.1
+warning: `ruvio-addons` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-addons` to apply 1 suggestion)
    Compiling glutin v0.32.3
    Compiling match_token v0.1.0
    Compiling derive_more v0.99.20
-warning: `ruvio-addons` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-addons` to apply 1 suggestion)
    Compiling servo_arc v0.4.3
    Compiling ident_case v1.0.1
    Compiling unicode-width v0.2.3
    Compiling fnv v1.0.7
-   Compiling html5ever v0.29.1
    Compiling rquickjs-macro v0.9.0
    Compiling getopts v0.2.24
+   Compiling html5ever v0.29.1
    Compiling ruvio-subtitles v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-subtitles)
    Compiling accesskit_unix v0.12.3
    Compiling egui v0.29.1
@@ -31,42 +807,23 @@ warning: `ruvio-addons` (lib) generated 1 warning (run `cargo fix --lib -p ruvio
    Compiling fdeflate v0.3.7
    Compiling ego-tree v0.10.0
    Compiling pxfm v0.2.5
-   Compiling accesskit_winit v0.22.4
    Compiling scraper v0.22.0
    Compiling moxcms v0.8.2
    Compiling rquickjs v0.9.0
    Compiling png v0.18.1
+   Compiling accesskit_winit v0.22.4
    Compiling smithay-clipboard v0.7.3
    Compiling arboard v3.7.0
    Compiling webbrowser v1.2.9
-   Compiling byteorder-lite v0.1.0
    Compiling litrs v1.1.0
    Compiling glow v0.14.2
    Compiling web-time v1.1.0
-   Compiling egui-winit v0.29.1
-   Compiling document-features v0.2.12
+   Compiling byteorder-lite v0.1.0
    Compiling image v0.25.10
+   Compiling egui-winit v0.29.1
    Compiling egui_glow v0.29.1
+   Compiling document-features v0.2.12
    Compiling ruvio-plugins v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-plugins)
-error: expected one of `.`, `;`, `?`, `}`, or an operator, found `catch`
-   --> crates/ruvio-plugins/src/runtime.rs:397:33
-    |
-397 |         promise.resolve().await catch ctx;
-    |                                 ^^^^^ expected one of `.`, `;`, `?`, `}`, or an operator
-
-error[E0106]: missing lifetime specifier
-   --> crates/ruvio-plugins/src/dom.rs:268:64
-    |
-268 |     fn query_all(doc: &Html, selector: &str) -> Vec<ElementRef<'_>> {
-    |                       -----            ----                    ^^ expected named lifetime parameter
-    |
-    = help: this function's return type contains a borrowed value, but the signature does not say whether it is borrowed from `doc` or `selector`
-help: consider introducing a named lifetime parameter
-    |
-268 -     fn query_all(doc: &Html, selector: &str) -> Vec<ElementRef<'_>> {
-268 +     fn query_all<'a>(doc: &'a Html, selector: &'a str) -> Vec<ElementRef<'a>> {
-    |
-
 warning: unused imports: `HashMap` and `VecDeque`
   --> crates/ruvio-plugins/src/dom.rs:15:24
    |
@@ -81,1012 +838,86 @@ warning: unused import: `bail`
 14 | use anyhow::{anyhow, bail, Result};
    |                      ^^^^
 
-warning: unused import: `CatchResultExt`
-   --> crates/ruvio-plugins/src/runtime.rs:131:49
-    |
-131 |         async_with, AsyncContext, AsyncRuntime, CatchResultExt, Function, Promise,
-    |                                                 ^^^^^^^^^^^^^^
-
    Compiling ruvio-usenet v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-usenet)
-error[E0119]: conflicting implementations of trait `std::default::Default` for type `DomBridge`
-   --> crates/ruvio-plugins/src/dom.rs:322:1
+error[E0382]: the type `Arc` does not implement `Copy`
+   --> crates/ruvio-plugins/src/runtime.rs:407:25
     |
- 33 |     impl Default for DomBridge {
-    |     -------------------------- first implementation here
+145 |       let timers: Arc<StdMutexSafe<TimerState>> = Arc::new(StdMutexSafe::new(TimerState::default()));
+    |           ------ this move could be avoided by cloning the original `Arc`, which is inexpensive
 ...
-322 | impl Default for DomBridge {
-    | ^^^^^^^^^^^^^^^^^^^^^^^^^^ conflicting implementation for `DomBridge`
-
-error: the `get_json` method cannot be invoked on a trait object
-   --> crates/ruvio-plugins/src/repository.rs:117:20
-    |
-117 |         self.store.get_json::<PluginsState>(PLUGINS_STORAGE_KEY).await.ok().flatten().unwrap_or_default()
-    |                    ^^^^^^^^
-    |
-   ::: crates/ruvio-storage/src/lib.rs:59:15
-    |
- 59 |         Self: Sized,
-    |               ----- this has a `Sized` requirement
-
-error: the `put_json` method cannot be invoked on a trait object
-   --> crates/ruvio-plugins/src/repository.rs:121:20
-    |
-121 |         self.store.put_json(PLUGINS_STORAGE_KEY, state).await.map_err(anyhow::Error::from)
-    |                    ^^^^^^^^
-    |
-   ::: crates/ruvio-storage/src/lib.rs:69:15
-    |
- 69 |         Self: Sized,
-    |               ----- this has a `Sized` requirement
-
-error[E0599]: no method named `delete` found for struct `Arc<(dyn KeyValueStore + 'static)>` in the current scope
-   --> crates/ruvio-plugins/src/repository.rs:194:32
-    |
-194 |             let _ = self.store.delete(&Self::code_cache_key(id)).await;
-    |                                ^^^^^^ method not found in `Arc<(dyn KeyValueStore + 'static)>`
-
-error[E0599]: no method named `map_err` found for opaque type `impl Future<Output = Result<AsyncContext, rquickjs::Error>>` in the current scope
-   --> crates/ruvio-plugins/src/runtime.rs:147:48
-    |
-147 |     let context = AsyncContext::full(&runtime).map_err(|e| anyhow!("context: {e:?}"))?;
-    |                                                ^^^^^^^ method not found in `impl Future<Output = Result<AsyncContext, rquickjs::Error>>`
-    |
-   ::: /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/futures-util-0.3.34/src/future/try_future/mod.rs:308:8
-    |
-308 |     fn map_err<E, F>(self, f: F) -> MapErr<Self, F>
-    |        ------- the method is available for `impl Future<Output = Result<AsyncContext, rquickjs::Error>>` here
-    |
-    = help: items from traits can only be used if the trait is in scope
-help: consider `await`ing on the `Future` and calling the method on its `Output`
-    |
-147 |     let context = AsyncContext::full(&runtime).await.map_err(|e| anyhow!("context: {e:?}"))?;
-    |                                                ++++++
-help: trait `TryFutureExt` which provides `map_err` is implemented but not in scope; perhaps you want to import it
-    |
- 14 + use futures_util::future::try_future::TryFutureExt;
-    |
-
-error[E0277]: the trait bound `{closure@crates/ruvio-plugins/src/runtime.rs:199:48: 199:67}: IntoJsFunc<'_, _>` is not satisfied
-   --> crates/ruvio-plugins/src/runtime.rs:199:48
-    |
-199 |               let f = Function::new(ctx.clone(), move |text: String| {
-    |  _____________________-------------______________^
-    | |                     |
-    | |                     required by a bound introduced by this call
-200 | |                 let cap = cap.clone();
-201 | |                 async move {
-202 | |                     *cap.lock().unwrap() = Some(text);
-203 | |                 }
-204 | |             })?;
-    | |_____________^ unsatisfied trait bound
-    |
-help: the trait `IntoJsFunc<'_, _>` is not implemented for closure `{closure@crates/ruvio-plugins/src/runtime.rs:199:48: 199:67}`
-   --> crates/ruvio-plugins/src/runtime.rs:199:48
-    |
-199 |             let f = Function::new(ctx.clone(), move |text: String| {
-    |                                                ^^^^^^^^^^^^^^^^^^^
-    = help: the following other types implement trait `IntoJsFunc<'js, P>`:
-              `MutFn<Fun>` implements `IntoJsFunc<'js, ()>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F, G)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F, G, H)>`
-            and 37 others
-note: required by a bound in `rquickjs::Function::<'js>::new`
-   --> /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rquickjs-core-0.9.0/src/value/function.rs:48:12
-    |
- 44 | impl<'js> Function<'js> {
- 45 |     /// Create a new function from a Rust function which implements [`IntoJsFunc`].
- 46 |     pub fn new<P, F>(ctx: Ctx<'js>, f: F) -> Result<Self>
- 47 |     where
- 48 |         F: IntoJsFunc<'js, P> + 'js,
-    |            ^^^^^^^^^^^^^^^^^^ required by this bound in `Function::<'js>::new`
-
-error[E0277]: the trait bound `{closure@crates/ruvio-plugins/src/runtime.rs:210:48: 210:126}: IntoJsFunc<'_, _>` is not satisfied
-   --> crates/ruvio-plugins/src/runtime.rs:210:48
-    |
-210 |               let f = Function::new(ctx.clone(), move |method: String, url: String, headers_json: String, body: Option<String>| {
-    |  _____________________-------------______________^
-    | |                     |
-    | |                     required by a bound introduced by this call
-211 | |                 let state = state.clone();
-212 | |                 async move {
-213 | |                     let client = state.client.clone();
+172 | /     async_with!(context => |ctx| {
+173 | |         // __get_scraper_id
+174 | |         {
+175 | |             let sid = scraper_id.clone();
 ...   |
-253 | |             })?;
-    | |_____________^ unsatisfied trait bound
-    |
-help: the trait `IntoJsFunc<'_, _>` is not implemented for closure `{closure@crates/ruvio-plugins/src/runtime.rs:210:48: 210:126}`
-   --> crates/ruvio-plugins/src/runtime.rs:210:48
-    |
-210 |             let f = Function::new(ctx.clone(), move |method: String, url: String, headers_json: String, body: Option<String>| {
-    |                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    = help: the following other types implement trait `IntoJsFunc<'js, P>`:
-              `MutFn<Fun>` implements `IntoJsFunc<'js, ()>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F, G)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F, G, H)>`
-            and 37 others
-note: required by a bound in `rquickjs::Function::<'js>::new`
-   --> /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rquickjs-core-0.9.0/src/value/function.rs:48:12
-    |
- 44 | impl<'js> Function<'js> {
- 45 |     /// Create a new function from a Rust function which implements [`IntoJsFunc`].
- 46 |     pub fn new<P, F>(ctx: Ctx<'js>, f: F) -> Result<Self>
- 47 |     where
- 48 |         F: IntoJsFunc<'js, P> + 'js,
-    |            ^^^^^^^^^^^^^^^^^^ required by this bound in `Function::<'js>::new`
-
-error[E0277]: the trait bound `{closure@crates/ruvio-plugins/src/runtime.rs:260:48: 260:83}: IntoJsFunc<'_, _>` is not satisfied
-   --> crates/ruvio-plugins/src/runtime.rs:260:48
-    |
-260 |               let f = Function::new(ctx.clone(), move |algo: String, bytes: Vec<u8>| {
-    |  _____________________-------------______________^
-    | |                     |
-    | |                     required by a bound introduced by this call
-261 | |                 async move {
-262 | |                     use sha2::Digest as _;
-263 | |                     let normalized: String = algo.to_ascii_lowercase().chars().filter(|c| c.is_ascii_alphanumeric()).collect();
+280 | |             let timers_set = timers.clone();
+    | |                              ------ variable moved due to use in closure
 ...   |
-272 | |             })?;
-    | |_____________^ unsatisfied trait bound
-    |
-help: the trait `IntoJsFunc<'_, _>` is not implemented for closure `{closure@crates/ruvio-plugins/src/runtime.rs:260:48: 260:83}`
-   --> crates/ruvio-plugins/src/runtime.rs:260:48
-    |
-260 |             let f = Function::new(ctx.clone(), move |algo: String, bytes: Vec<u8>| {
-    |                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    = help: the following other types implement trait `IntoJsFunc<'js, P>`:
-              `MutFn<Fun>` implements `IntoJsFunc<'js, ()>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F, G)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F, G, H)>`
-            and 37 others
-note: required by a bound in `rquickjs::Function::<'js>::new`
-   --> /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rquickjs-core-0.9.0/src/value/function.rs:48:12
-    |
- 44 | impl<'js> Function<'js> {
- 45 |     /// Create a new function from a Rust function which implements [`IntoJsFunc`].
- 46 |     pub fn new<P, F>(ctx: Ctx<'js>, f: F) -> Result<Self>
- 47 |     where
- 48 |         F: IntoJsFunc<'js, P> + 'js,
-    |            ^^^^^^^^^^^^^^^^^^ required by this bound in `Function::<'js>::new`
-
-error[E0308]: mismatched types
-   --> crates/ruvio-plugins/src/runtime.rs:286:33
-    |
-286 |                           let _ = async_with!(ctx => |ctx| {
-    |  _________________________________^
-287 | |                             let fire: Function = ctx.globals().get("__fire_timer")?;
-288 | |                             let _: () = fire.call((id,))?;
-289 | |                             Ok::<(), rquickjs::Error>(())
-290 | |                         });
-    | |                          ^
-    | |                          |
-    | |__________________________expected `&AsyncContext`, found `&Ctx<'_>`
-    |                            arguments to this function are incorrect
-    |
-    = note: expected reference `&AsyncContext`
-               found reference `&Ctx<'_>`
-note: method defined here
-   --> /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rquickjs-core-0.9.0/src/context/async.rs:220:12
-    |
-148 | impl AsyncContext {
+400 | |         Ok::<(), rquickjs::Error>(())
+401 | |     })
+    | |______- value moved into closure here
 ...
-220 |     pub fn async_with<F, R>(&self, f: F) -> WithFuture<F, R>
-    |            ^^^^^^^^^^
-    = note: this error originates in the macro `async_with` (in Nightly builds, run with -Z macro-backtrace for more info)
+407 |           let mut state = timers.lock().unwrap();
+    |                           ^^^^^^ value borrowed here after move
+    |
+    = note: consider using `Arc::clone`
+    = note: borrow occurs due to deref coercion to `std::sync::Mutex<TimerState>`
 
-error[E0277]: the trait bound `{closure@crates/ruvio-plugins/src/runtime.rs:279:48: 279:74}: IntoJsFunc<'_, _>` is not satisfied
-   --> crates/ruvio-plugins/src/runtime.rs:279:48
+error[E0597]: `captured` does not live long enough
+   --> crates/ruvio-plugins/src/runtime.rs:417:8
     |
-279 |               let f = Function::new(ctx.clone(), move |id: i64, delay: i64| {
-    |  _____________________-------------______________^
-    | |                     |
-    | |                     required by a bound introduced by this call
-280 | |                 let timers = timers_set.clone();
-281 | |                 let ctx = ctx_set.clone();
-282 | |                 async move {
-...   |
-295 | |             })?;
-    | |_____________^ unsatisfied trait bound
-    |
-help: the trait `IntoJsFunc<'_, _>` is not implemented for closure `{closure@crates/ruvio-plugins/src/runtime.rs:279:48: 279:74}`
-   --> crates/ruvio-plugins/src/runtime.rs:279:48
-    |
-279 |             let f = Function::new(ctx.clone(), move |id: i64, delay: i64| {
-    |                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^
-    = help: the following other types implement trait `IntoJsFunc<'js, P>`:
-              `MutFn<Fun>` implements `IntoJsFunc<'js, ()>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F, G)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F, G, H)>`
-            and 37 others
-note: required by a bound in `rquickjs::Function::<'js>::new`
-   --> /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rquickjs-core-0.9.0/src/value/function.rs:48:12
-    |
- 44 | impl<'js> Function<'js> {
- 45 |     /// Create a new function from a Rust function which implements [`IntoJsFunc`].
- 46 |     pub fn new<P, F>(ctx: Ctx<'js>, f: F) -> Result<Self>
- 47 |     where
- 48 |         F: IntoJsFunc<'js, P> + 'js,
-    |            ^^^^^^^^^^^^^^^^^^ required by this bound in `Function::<'js>::new`
-
-error[E0277]: the trait bound `{closure@crates/ruvio-plugins/src/runtime.rs:299:48: 299:62}: IntoJsFunc<'_, _>` is not satisfied
-   --> crates/ruvio-plugins/src/runtime.rs:299:48
-    |
-299 |               let f = Function::new(ctx.clone(), move |id: i64| {
-    |  _____________________-------------______________^
-    | |                     |
-    | |                     required by a bound introduced by this call
-300 | |                 let timers = timers_clear.clone();
-301 | |                 async move {
-302 | |                     if let Some(h) = timers.lock().unwrap().timeouts.remove(&id) {
-...   |
-306 | |             })?;
-    | |_____________^ unsatisfied trait bound
-    |
-help: the trait `IntoJsFunc<'_, _>` is not implemented for closure `{closure@crates/ruvio-plugins/src/runtime.rs:299:48: 299:62}`
-   --> crates/ruvio-plugins/src/runtime.rs:299:48
-    |
-299 |             let f = Function::new(ctx.clone(), move |id: i64| {
-    |                                                ^^^^^^^^^^^^^^
-    = help: the following other types implement trait `IntoJsFunc<'js, P>`:
-              `MutFn<Fun>` implements `IntoJsFunc<'js, ()>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F, G)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F, G, H)>`
-            and 37 others
-note: required by a bound in `rquickjs::Function::<'js>::new`
-   --> /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rquickjs-core-0.9.0/src/value/function.rs:48:12
-    |
- 44 | impl<'js> Function<'js> {
- 45 |     /// Create a new function from a Rust function which implements [`IntoJsFunc`].
- 46 |     pub fn new<P, F>(ctx: Ctx<'js>, f: F) -> Result<Self>
- 47 |     where
- 48 |         F: IntoJsFunc<'js, P> + 'js,
-    |            ^^^^^^^^^^^^^^^^^^ required by this bound in `Function::<'js>::new`
-
-error[E0308]: mismatched types
-   --> crates/ruvio-plugins/src/runtime.rs:319:37
-    |
-319 |   ...                   let _ = async_with!(ctx => |ctx| {
-    |  _______________________________^
-320 | | ...                       let fire: Function = ctx.globals().get("__fire_timer")?;
-321 | | ...                       let _: () = fire.call((id,))?;
-322 | | ...                       Ok::<(), rquickjs::Error>(())
-323 | | ...                   });
-    | |                        ^
-    | |                        |
-    | |________________________expected `&AsyncContext`, found `&Ctx<'_>`
-    |                          arguments to this function are incorrect
-    |
-    = note: expected reference `&AsyncContext`
-               found reference `&Ctx<'_>`
-note: method defined here
-   --> /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rquickjs-core-0.9.0/src/context/async.rs:220:12
-    |
-148 | impl AsyncContext {
+144 |       let captured: Arc<StdMutexSafe<Option<String>>> = Arc::new(StdMutexSafe::new(None));
+    |           -------- binding `captured` declared here
 ...
-220 |     pub fn async_with<F, R>(&self, f: F) -> WithFuture<F, R>
-    |            ^^^^^^^^^^
-    = note: this error originates in the macro `async_with` (in Nightly builds, run with -Z macro-backtrace for more info)
-
-error[E0277]: the trait bound `{closure@crates/ruvio-plugins/src/runtime.rs:311:48: 311:74}: IntoJsFunc<'_, _>` is not satisfied
-   --> crates/ruvio-plugins/src/runtime.rs:311:48
+417 |       Ok(captured
+    |          -^^^^^^^
+    |          |
+    |  ________borrowed value does not live long enough
+    | |
+418 | |         .lock()
+419 | |         .unwrap()
+    | |_________________- a temporary with access to the borrow is created here ...
+...
+422 |   }
+    |   -
+    |   |
+    |   `captured` dropped here while still borrowed
+    |   ... and the borrow might be used here, when that temporary is dropped and runs the `Drop` code for type `std::sync::MutexGuard`
     |
-311 |               let f = Function::new(ctx.clone(), move |id: i64, delay: i64| {
-    |  _____________________-------------______________^
-    | |                     |
-    | |                     required by a bound introduced by this call
-312 | |                 let timers = timers_int.clone();
-313 | |                 let ctx = ctx_int.clone();
-314 | |                 async move {
+    = note: the temporary is part of an expression at the end of a block;
+            consider forcing this temporary to be dropped sooner, before the block's local variables are dropped
+help: for example, you could save the expression's value in a new local variable `x` and then make `x` be the expression at the end of the block
+    |
+417 ~     let x = Ok(captured
+418 |         .lock()
+419 |         .unwrap()
+420 |         .take()
+421 ~         .unwrap_or_else(|| "[]".to_string())); x
+    |
+
+error[E0382]: the type `Arc` does not implement `Copy`
+   --> crates/ruvio-plugins/src/runtime.rs:417:8
+    |
+144 |       let captured: Arc<StdMutexSafe<Option<String>>> = Arc::new(StdMutexSafe::new(None));
+    |           -------- this move could be avoided by cloning the original `Arc`, which is inexpensive
+...
+172 | /     async_with!(context => |ctx| {
+173 | |         // __get_scraper_id
+174 | |         {
+175 | |             let sid = scraper_id.clone();
 ...   |
-329 | |             })?;
-    | |_____________^ unsatisfied trait bound
-    |
-help: the trait `IntoJsFunc<'_, _>` is not implemented for closure `{closure@crates/ruvio-plugins/src/runtime.rs:311:48: 311:74}`
-   --> crates/ruvio-plugins/src/runtime.rs:311:48
-    |
-311 |             let f = Function::new(ctx.clone(), move |id: i64, delay: i64| {
-    |                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^
-    = help: the following other types implement trait `IntoJsFunc<'js, P>`:
-              `MutFn<Fun>` implements `IntoJsFunc<'js, ()>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F, G)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F, G, H)>`
-            and 37 others
-note: required by a bound in `rquickjs::Function::<'js>::new`
-   --> /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rquickjs-core-0.9.0/src/value/function.rs:48:12
-    |
- 44 | impl<'js> Function<'js> {
- 45 |     /// Create a new function from a Rust function which implements [`IntoJsFunc`].
- 46 |     pub fn new<P, F>(ctx: Ctx<'js>, f: F) -> Result<Self>
- 47 |     where
- 48 |         F: IntoJsFunc<'js, P> + 'js,
-    |            ^^^^^^^^^^^^^^^^^^ required by this bound in `Function::<'js>::new`
-
-error[E0277]: the trait bound `{closure@crates/ruvio-plugins/src/runtime.rs:342:48: 342:87}: IntoJsFunc<'_, _>` is not satisfied
-   --> crates/ruvio-plugins/src/runtime.rs:342:48
-    |
-342 |               let f = Function::new(ctx.clone(), move |doc_id: String, selector: String| {
-    |  _____________________-------------______________^
-    | |                     |
-    | |                     required by a bound introduced by this call
-343 | |                 let d = d.clone();
-344 | |                 async move { d.lock().unwrap().select_json(&doc_id, &selector) }
-345 | |             })?;
-    | |_____________^ unsatisfied trait bound
-    |
-help: the trait `IntoJsFunc<'_, _>` is not implemented for closure `{closure@crates/ruvio-plugins/src/runtime.rs:342:48: 342:87}`
-   --> crates/ruvio-plugins/src/runtime.rs:342:48
-    |
-342 |             let f = Function::new(ctx.clone(), move |doc_id: String, selector: String| {
-    |                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    = help: the following other types implement trait `IntoJsFunc<'js, P>`:
-              `MutFn<Fun>` implements `IntoJsFunc<'js, ()>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F, G)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F, G, H)>`
-            and 37 others
-note: required by a bound in `rquickjs::Function::<'js>::new`
-   --> /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rquickjs-core-0.9.0/src/value/function.rs:48:12
-    |
- 44 | impl<'js> Function<'js> {
- 45 |     /// Create a new function from a Rust function which implements [`IntoJsFunc`].
- 46 |     pub fn new<P, F>(ctx: Ctx<'js>, f: F) -> Result<Self>
- 47 |     where
- 48 |         F: IntoJsFunc<'js, P> + 'js,
-    |            ^^^^^^^^^^^^^^^^^^ required by this bound in `Function::<'js>::new`
-
-error[E0277]: the trait bound `{closure@crates/ruvio-plugins/src/runtime.rs:348:48: 348:107}: IntoJsFunc<'_, _>` is not satisfied
-   --> crates/ruvio-plugins/src/runtime.rs:348:48
-    |
-348 |               let f = Function::new(ctx.clone(), move |doc_id: String, element_id: String, selector: String| {
-    |  _____________________-------------______________^
-    | |                     |
-    | |                     required by a bound introduced by this call
-349 | |                 let d = d.clone();
-350 | |                 async move { d.lock().unwrap().find_json(&doc_id, &element_id, &selector) }
-351 | |             })?;
-    | |_____________^ unsatisfied trait bound
-    |
-help: the trait `IntoJsFunc<'_, _>` is not implemented for closure `{closure@crates/ruvio-plugins/src/runtime.rs:348:48: 348:107}`
-   --> crates/ruvio-plugins/src/runtime.rs:348:48
-    |
-348 |             let f = Function::new(ctx.clone(), move |doc_id: String, element_id: String, selector: String| {
-    |                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    = help: the following other types implement trait `IntoJsFunc<'js, P>`:
-              `MutFn<Fun>` implements `IntoJsFunc<'js, ()>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F, G)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F, G, H)>`
-            and 37 others
-note: required by a bound in `rquickjs::Function::<'js>::new`
-   --> /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rquickjs-core-0.9.0/src/value/function.rs:48:12
-    |
- 44 | impl<'js> Function<'js> {
- 45 |     /// Create a new function from a Rust function which implements [`IntoJsFunc`].
- 46 |     pub fn new<P, F>(ctx: Ctx<'js>, f: F) -> Result<Self>
- 47 |     where
- 48 |         F: IntoJsFunc<'js, P> + 'js,
-    |            ^^^^^^^^^^^^^^^^^^ required by this bound in `Function::<'js>::new`
-
-error[E0277]: the trait bound `{closure@crates/ruvio-plugins/src/runtime.rs:354:48: 354:82}: IntoJsFunc<'_, _>` is not satisfied
-   --> crates/ruvio-plugins/src/runtime.rs:354:48
-    |
-354 |               let f = Function::new(ctx.clone(), move |doc_id: String, ids: String| {
-    |  _____________________-------------______________^
-    | |                     |
-    | |                     required by a bound introduced by this call
-355 | |                 let d = d.clone();
-356 | |                 async move { d.lock().unwrap().text_of(&doc_id, &ids) }
-357 | |             })?;
-    | |_____________^ unsatisfied trait bound
-    |
-help: the trait `IntoJsFunc<'_, _>` is not implemented for closure `{closure@crates/ruvio-plugins/src/runtime.rs:354:48: 354:82}`
-   --> crates/ruvio-plugins/src/runtime.rs:354:48
-    |
-354 |             let f = Function::new(ctx.clone(), move |doc_id: String, ids: String| {
-    |                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    = help: the following other types implement trait `IntoJsFunc<'js, P>`:
-              `MutFn<Fun>` implements `IntoJsFunc<'js, ()>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F, G)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F, G, H)>`
-            and 37 others
-note: required by a bound in `rquickjs::Function::<'js>::new`
-   --> /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rquickjs-core-0.9.0/src/value/function.rs:48:12
-    |
- 44 | impl<'js> Function<'js> {
- 45 |     /// Create a new function from a Rust function which implements [`IntoJsFunc`].
- 46 |     pub fn new<P, F>(ctx: Ctx<'js>, f: F) -> Result<Self>
- 47 |     where
- 48 |         F: IntoJsFunc<'js, P> + 'js,
-    |            ^^^^^^^^^^^^^^^^^^ required by this bound in `Function::<'js>::new`
-
-error[E0277]: the trait bound `{closure@crates/ruvio-plugins/src/runtime.rs:360:48: 360:89}: IntoJsFunc<'_, _>` is not satisfied
-   --> crates/ruvio-plugins/src/runtime.rs:360:48
-    |
-360 |               let f = Function::new(ctx.clone(), move |doc_id: String, element_id: String| {
-    |  _____________________-------------______________^
-    | |                     |
-    | |                     required by a bound introduced by this call
-361 | |                 let d = d.clone();
-362 | |                 async move { d.lock().unwrap().html_of(&doc_id, &element_id) }
-363 | |             })?;
-    | |_____________^ unsatisfied trait bound
-    |
-help: the trait `IntoJsFunc<'_, _>` is not implemented for closure `{closure@crates/ruvio-plugins/src/runtime.rs:360:48: 360:89}`
-   --> crates/ruvio-plugins/src/runtime.rs:360:48
-    |
-360 |             let f = Function::new(ctx.clone(), move |doc_id: String, element_id: String| {
-    |                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    = help: the following other types implement trait `IntoJsFunc<'js, P>`:
-              `MutFn<Fun>` implements `IntoJsFunc<'js, ()>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F, G)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F, G, H)>`
-            and 37 others
-note: required by a bound in `rquickjs::Function::<'js>::new`
-   --> /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rquickjs-core-0.9.0/src/value/function.rs:48:12
-    |
- 44 | impl<'js> Function<'js> {
- 45 |     /// Create a new function from a Rust function which implements [`IntoJsFunc`].
- 46 |     pub fn new<P, F>(ctx: Ctx<'js>, f: F) -> Result<Self>
- 47 |     where
- 48 |         F: IntoJsFunc<'js, P> + 'js,
-    |            ^^^^^^^^^^^^^^^^^^ required by this bound in `Function::<'js>::new`
-
-error[E0277]: the trait bound `{closure@crates/ruvio-plugins/src/runtime.rs:366:48: 366:89}: IntoJsFunc<'_, _>` is not satisfied
-   --> crates/ruvio-plugins/src/runtime.rs:366:48
-    |
-366 |               let f = Function::new(ctx.clone(), move |doc_id: String, element_id: String| {
-    |  _____________________-------------______________^
-    | |                     |
-    | |                     required by a bound introduced by this call
-367 | |                 let d = d.clone();
-368 | |                 async move { d.lock().unwrap().inner_html_of(&doc_id, &element_id) }
-369 | |             })?;
-    | |_____________^ unsatisfied trait bound
-    |
-help: the trait `IntoJsFunc<'_, _>` is not implemented for closure `{closure@crates/ruvio-plugins/src/runtime.rs:366:48: 366:89}`
-   --> crates/ruvio-plugins/src/runtime.rs:366:48
-    |
-366 |             let f = Function::new(ctx.clone(), move |doc_id: String, element_id: String| {
-    |                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    = help: the following other types implement trait `IntoJsFunc<'js, P>`:
-              `MutFn<Fun>` implements `IntoJsFunc<'js, ()>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F, G)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F, G, H)>`
-            and 37 others
-note: required by a bound in `rquickjs::Function::<'js>::new`
-   --> /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rquickjs-core-0.9.0/src/value/function.rs:48:12
-    |
- 44 | impl<'js> Function<'js> {
- 45 |     /// Create a new function from a Rust function which implements [`IntoJsFunc`].
- 46 |     pub fn new<P, F>(ctx: Ctx<'js>, f: F) -> Result<Self>
- 47 |     where
- 48 |         F: IntoJsFunc<'js, P> + 'js,
-    |            ^^^^^^^^^^^^^^^^^^ required by this bound in `Function::<'js>::new`
-
-error[E0277]: the trait bound `{closure@crates/ruvio-plugins/src/runtime.rs:372:48: 372:103}: IntoJsFunc<'_, _>` is not satisfied
-   --> crates/ruvio-plugins/src/runtime.rs:372:48
-    |
-372 |               let f = Function::new(ctx.clone(), move |doc_id: String, element_id: String, name: String| {
-    |  _____________________-------------______________^
-    | |                     |
-    | |                     required by a bound introduced by this call
-373 | |                 let d = d.clone();
-374 | |                 async move { d.lock().unwrap().attr_of(&doc_id, &element_id, &name) }
-375 | |             })?;
-    | |_____________^ unsatisfied trait bound
-    |
-help: the trait `IntoJsFunc<'_, _>` is not implemented for closure `{closure@crates/ruvio-plugins/src/runtime.rs:372:48: 372:103}`
-   --> crates/ruvio-plugins/src/runtime.rs:372:48
-    |
-372 |             let f = Function::new(ctx.clone(), move |doc_id: String, element_id: String, name: String| {
-    |                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    = help: the following other types implement trait `IntoJsFunc<'js, P>`:
-              `MutFn<Fun>` implements `IntoJsFunc<'js, ()>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F, G)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F, G, H)>`
-            and 37 others
-note: required by a bound in `rquickjs::Function::<'js>::new`
-   --> /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rquickjs-core-0.9.0/src/value/function.rs:48:12
-    |
- 44 | impl<'js> Function<'js> {
- 45 |     /// Create a new function from a Rust function which implements [`IntoJsFunc`].
- 46 |     pub fn new<P, F>(ctx: Ctx<'js>, f: F) -> Result<Self>
- 47 |     where
- 48 |         F: IntoJsFunc<'js, P> + 'js,
-    |            ^^^^^^^^^^^^^^^^^^ required by this bound in `Function::<'js>::new`
-
-error[E0277]: the trait bound `{closure@crates/ruvio-plugins/src/runtime.rs:378:48: 378:89}: IntoJsFunc<'_, _>` is not satisfied
-   --> crates/ruvio-plugins/src/runtime.rs:378:48
-    |
-378 |               let f = Function::new(ctx.clone(), move |doc_id: String, element_id: String| {
-    |  _____________________-------------______________^
-    | |                     |
-    | |                     required by a bound introduced by this call
-379 | |                 let d = d.clone();
-380 | |                 async move { d.lock().unwrap().next_id(&doc_id, &element_id) }
-381 | |             })?;
-    | |_____________^ unsatisfied trait bound
-    |
-help: the trait `IntoJsFunc<'_, _>` is not implemented for closure `{closure@crates/ruvio-plugins/src/runtime.rs:378:48: 378:89}`
-   --> crates/ruvio-plugins/src/runtime.rs:378:48
-    |
-378 |             let f = Function::new(ctx.clone(), move |doc_id: String, element_id: String| {
-    |                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    = help: the following other types implement trait `IntoJsFunc<'js, P>`:
-              `MutFn<Fun>` implements `IntoJsFunc<'js, ()>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F, G)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F, G, H)>`
-            and 37 others
-note: required by a bound in `rquickjs::Function::<'js>::new`
-   --> /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rquickjs-core-0.9.0/src/value/function.rs:48:12
-    |
- 44 | impl<'js> Function<'js> {
- 45 |     /// Create a new function from a Rust function which implements [`IntoJsFunc`].
- 46 |     pub fn new<P, F>(ctx: Ctx<'js>, f: F) -> Result<Self>
- 47 |     where
- 48 |         F: IntoJsFunc<'js, P> + 'js,
-    |            ^^^^^^^^^^^^^^^^^^ required by this bound in `Function::<'js>::new`
-
-error[E0277]: the trait bound `{closure@crates/ruvio-plugins/src/runtime.rs:384:48: 384:89}: IntoJsFunc<'_, _>` is not satisfied
-   --> crates/ruvio-plugins/src/runtime.rs:384:48
-    |
-384 |               let f = Function::new(ctx.clone(), move |doc_id: String, element_id: String| {
-    |  _____________________-------------______________^
-    | |                     |
-    | |                     required by a bound introduced by this call
-385 | |                 let d = d.clone();
-386 | |                 async move { d.lock().unwrap().prev_id(&doc_id, &element_id) }
-387 | |             })?;
-    | |_____________^ unsatisfied trait bound
-    |
-help: the trait `IntoJsFunc<'_, _>` is not implemented for closure `{closure@crates/ruvio-plugins/src/runtime.rs:384:48: 384:89}`
-   --> crates/ruvio-plugins/src/runtime.rs:384:48
-    |
-384 |             let f = Function::new(ctx.clone(), move |doc_id: String, element_id: String| {
-    |                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    = help: the following other types implement trait `IntoJsFunc<'js, P>`:
-              `MutFn<Fun>` implements `IntoJsFunc<'js, ()>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F, G)>`
-              `MutFn<Fun>` implements `IntoJsFunc<'js, (A, B, C, D, E, F, G, H)>`
-            and 37 others
-note: required by a bound in `rquickjs::Function::<'js>::new`
-   --> /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rquickjs-core-0.9.0/src/value/function.rs:48:12
-    |
- 44 | impl<'js> Function<'js> {
- 45 |     /// Create a new function from a Rust function which implements [`IntoJsFunc`].
- 46 |     pub fn new<P, F>(ctx: Ctx<'js>, f: F) -> Result<Self>
- 47 |     where
- 48 |         F: IntoJsFunc<'js, P> + 'js,
-    |            ^^^^^^^^^^^^^^^^^^ required by this bound in `Function::<'js>::new`
-
-error[E0107]: struct takes 0 generic arguments but 1 generic argument was supplied
-   --> crates/ruvio-plugins/src/runtime.rs:396:22
-    |
-396 |         let promise: Promise<()> = ctx.eval(trampoline)?;
-    |                      ^^^^^^^ -- help: remove the unnecessary generic argument
-    |                      |
-    |                      expected 0 generic arguments
-    |
-note: struct defined here, with 0 generic parameters
-   --> /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rquickjs-core-0.9.0/src/value/promise.rs:31:12
-    |
- 31 | pub struct Promise<'js>(pub(crate) Object<'js>);
-    |            ^^^^^^^
-
-error[E0507]: cannot move out of `stored_caps`, a captured variable in an `Fn` closure
-   --> crates/ruvio-usenet/src/client.rs:246:27
-    |
-244 |         let stored_caps = caps.clone();
-    |             -----------   ------------ move occurs because `stored_caps` has type `NewznabCapabilities`, which does not implement the `Copy` trait
-    |             |
-    |             captured outer variable
-245 |         self.states.update(indexer, move |mut s| {
-    |                                     ------------ captured by this `Fn` closure
-246 |             s.caps = Some(stored_caps);
-    |                           ^^^^^^^^^^^ `stored_caps` is moved here
-    |
-help: `Fn` and `FnMut` closures require captured values to be able to be consumed multiple times, but `FnOnce` closures may consume them only once
-   --> crates/ruvio-usenet/src/client.rs:169:70
-    |
-169 |     pub async fn update(&self, indexer: &UsenetIndexer, change: impl Fn(NewznabIndexerState) -> NewznabIndexerState) {
-    |                                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-error[E0599]: no method named `map_err` found for struct `context::r#async::future::WithFuture<'a, F, R>` in the current scope
-   --> crates/ruvio-plugins/src/runtime.rs:400:6
-    |
-171 |     async_with!(context => |ctx| {
-172 |         // __get_scraper_id
-173 |         {
-174 |             let sid = scraper_id.clone();
-175 |             let f = Function::new(ctx.clone(), move || sid.clone())?;
-176 |             ctx.globals().set("__get_scraper_id", f)?;
-177 |         }
-178 |         // __get_scraper_settings
-179 |         {
-180 |             let sj = settings_json.clone();
-181 |             let f = Function::new(ctx.clone(), move || sj.clone())?;
-182 |             ctx.globals().set("__get_scraper_settings", f)?;
-183 |         }
-184 |         // __get_tmdb_api_key
-185 |         {
-186 |             let tk = tmdb_key.clone();
-187 |             let f = Function::new(ctx.clone(), move || tk.clone())?;
-188 |             ctx.globals().set("__get_tmdb_api_key", f)?;
-189 |         }
-190 |         // __get_call_args
-191 |         {
-192 |             let ca = call_args.clone();
-193 |             let f = Function::new(ctx.clone(), move || ca.clone())?;
-194 |             ctx.globals().set("__get_call_args", f)?;
-195 |         }
-196 |         // __capture_result
-197 |         {
-198 |             let cap = captured.clone();
-199 |             let f = Function::new(ctx.clone(), move |text: String| {
-200 |                 let cap = cap.clone();
-201 |                 async move {
-202 |                     *cap.lock().unwrap() = Some(text);
-203 |                 }
-204 |             })?;
-205 |             ctx.globals().set("__capture_result", f)?;
-206 |         }
-207 |         // __host_fetch(method, url, headers_json, body) -> JSON string
-208 |         {
-209 |             let state = fetch_state.clone();
-210 |             let f = Function::new(ctx.clone(), move |method: String, url: String, headers_json: String, body: Option<String>| {
-211 |                 let state = state.clone();
-212 |                 async move {
-213 |                     let client = state.client.clone();
-214 |                     let mut req = client.request(
-215 |                         reqwest::Method::from_bytes(method.to_ascii_uppercase().as_bytes()).unwrap_or(reqwest::Method::GET),
-216 |                         &url,
-217 |                     );
-218 |                     if let Ok(map) = serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(&headers_json) {
-219 |                         for (k, v) in map {
-220 |                             if let Some(s) = v.as_str() {
-221 |                                 req = req.header(k, s);
-222 |                             }
-223 |                         }
-224 |                     }
-225 |                     if let Some(b) = body {
-226 |                         req = req.body(b);
-227 |                     }
-228 |                     match req.send().await {
-229 |                         Ok(resp) => {
-230 |                             let status = resp.status().as_u16();
-231 |                             let status_text = resp.status().canonical_reason().unwrap_or("").to_string();
-232 |                             let headers: std::collections::BTreeMap<String, String> = resp
-233 |                                 .headers()
-234 |                                 .iter()
-235 |                                 .filter_map(|(k, v)| v.to_str().ok().map(|s| (k.as_str().to_ascii_lowercase(), s.to_string())))
-236 |                                 .collect();
-237 |                             let bytes = resp.bytes().await.unwrap_or_default();
-238 |                             use base64::{Engine as _, engine::general_purpose::STANDARD};
-239 |                             let body_text = String::from_utf8_lossy(&bytes).to_string();
-240 |                             json!({
-241 |                                 "status": status,
-242 |                                 "statusText": status_text,
-243 |                                 "headers": headers,
-244 |                                 "body": body_text,
-245 |                                 "bodyBase64": STANDARD.encode(&bytes),
-246 |                             }).to_string()
-247 |                         }
-248 |                         Err(e) => {
-249 |                             json!({"status": 0, "statusText": e.to_string(), "headers": {}, "body": "", "bodyBase64": ""}).to_string()
-250 |                         }
-251 |                     }
-252 |                 }
-253 |             })?;
-254 |             ctx.globals().set("__host_fetch", f)?;
-255 |         }
-256 |         // __host_crypto_digest(algo, bytes[]) -> hex. The JS polyfill normalizes
-257 |         // strings/ArrayBuffers/TypedArrays to a plain byte array before calling.
-258 |         // SHA-224/256/384/512 are real; SHA-1/MD5 fall back to SHA-256 (see gaps doc).
-259 |         {
-260 |             let f = Function::new(ctx.clone(), move |algo: String, bytes: Vec<u8>| {
-261 |                 async move {
-262 |                     use sha2::Digest as _;
-263 |                     let normalized: String = algo.to_ascii_lowercase().chars().filter(|c| c.is_ascii_alphanumeric()).collect();
-264 |                     let digest: Vec<u8> = match normalized.as_str() {
-265 |                         "sha224" => sha2::Sha224::digest(&bytes).to_vec(),
-266 |                         "sha384" => sha2::Sha384::digest(&bytes).to_vec(),
-267 |                         "sha512" => sha2::Sha512::digest(&bytes).to_vec(),
-268 |                         _ => sha2::Sha256::digest(&bytes).to_vec(),
-269 |                     };
-270 |                     digest.iter().map(|b| format!("{b:02x}")).collect::<String>()
-271 |                 }
-272 |             })?;
-273 |             ctx.globals().set("__host_crypto_digest", f)?;
-274 |         }
-275 |         // Timers
-276 |         {
-277 |             let timers_set = timers.clone();
-278 |             let ctx_set = ctx.clone();
-279 |             let f = Function::new(ctx.clone(), move |id: i64, delay: i64| {
-280 |                 let timers = timers_set.clone();
-281 |                 let ctx = ctx_set.clone();
-282 |                 async move {
-283 |                     let delay_u = (delay.max(0) as u64).min(60_000);
-284 |                     let handle = tokio::spawn(async move {
-285 |                         tokio::time::sleep(std::time::Duration::from_millis(delay_u)).await;
-286 |                         let _ = async_with!(ctx => |ctx| {
-287 |                             let fire: Function = ctx.globals().get("__fire_timer")?;
-288 |                             let _: () = fire.call((id,))?;
-289 |                             Ok::<(), rquickjs::Error>(())
-290 |                         });
-291 |                     });
-292 |                     let abort = handle.abort_handle();
-293 |                     timers.lock().unwrap().timeouts.insert(id, abort);
-294 |                 }
-295 |             })?;
-296 |             ctx.globals().set("__host_set_timeout", f)?;
-297 |
-298 |             let timers_clear = timers.clone();
-299 |             let f = Function::new(ctx.clone(), move |id: i64| {
-300 |                 let timers = timers_clear.clone();
-301 |                 async move {
-302 |                     if let Some(h) = timers.lock().unwrap().timeouts.remove(&id) {
-303 |                         h.abort();
-304 |                     }
-305 |                 }
-306 |             })?;
-307 |             ctx.globals().set("__host_clear_timeout", f)?;
-308 |
-309 |             let timers_int = timers.clone();
-310 |             let ctx_int = ctx.clone();
-311 |             let f = Function::new(ctx.clone(), move |id: i64, delay: i64| {
-312 |                 let timers = timers_int.clone();
-313 |                 let ctx = ctx_int.clone();
-314 |                 async move {
-315 |                     let delay_u = (delay.max(1) as u64).min(60_000);
-316 |                     let handle = tokio::spawn(async move {
-317 |                         loop {
-318 |                             tokio::time::sleep(std::time::Duration::from_millis(delay_u)).await;
-319 |                             let _ = async_with!(ctx => |ctx| {
-320 |                                 let fire: Function = ctx.globals().get("__fire_timer")?;
-321 |                                 let _: () = fire.call((id,))?;
-322 |                                 Ok::<(), rquickjs::Error>(())
-323 |                             });
-324 |                         }
-325 |                     });
-326 |                     let abort = handle.abort_handle();
-327 |                     timers.lock().unwrap().intervals.insert(id, abort);
-328 |                 }
-329 |             })?;
-330 |             ctx.globals().set("__host_set_interval", f)?;
-331 |         }
-332 |
-333 |         // DOM / cheerio bridge (DomBridge.kt) — scraper crate behind __cheerio_*
-334 |         {
-335 |             use std::sync::Mutex as StdMutexDom;
-336 |             let dom: Arc<StdMutexDom<super::dom::DomBridge>> =
-337 |                 Arc::new(StdMutexDom::new(super::dom::DomBridge::new()));
-338 |             let d = dom.clone();
-339 |             let f = Function::new(ctx.clone(), move |html: String| d.lock().unwrap().load(&html))?;
-340 |             ctx.globals().set("__cheerio_load", f)?;
-341 |             let d = dom.clone();
-342 |             let f = Function::new(ctx.clone(), move |doc_id: String, selector: String| {
-343 |                 let d = d.clone();
-344 |                 async move { d.lock().unwrap().select_json(&doc_id, &selector) }
-345 |             })?;
-346 |             ctx.globals().set("__cheerio_select", f)?;
-347 |             let d = dom.clone();
-348 |             let f = Function::new(ctx.clone(), move |doc_id: String, element_id: String, selector: String| {
-349 |                 let d = d.clone();
-350 |                 async move { d.lock().unwrap().find_json(&doc_id, &element_id, &selector) }
-351 |             })?;
-352 |             ctx.globals().set("__cheerio_find", f)?;
-353 |             let d = dom.clone();
-354 |             let f = Function::new(ctx.clone(), move |doc_id: String, ids: String| {
-355 |                 let d = d.clone();
-356 |                 async move { d.lock().unwrap().text_of(&doc_id, &ids) }
-357 |             })?;
-358 |             ctx.globals().set("__cheerio_text", f)?;
-359 |             let d = dom.clone();
-360 |             let f = Function::new(ctx.clone(), move |doc_id: String, element_id: String| {
-361 |                 let d = d.clone();
-362 |                 async move { d.lock().unwrap().html_of(&doc_id, &element_id) }
-363 |             })?;
-364 |             ctx.globals().set("__cheerio_html", f)?;
-365 |             let d = dom.clone();
-366 |             let f = Function::new(ctx.clone(), move |doc_id: String, element_id: String| {
-367 |                 let d = d.clone();
-368 |                 async move { d.lock().unwrap().inner_html_of(&doc_id, &element_id) }
-369 |             })?;
-370 |             ctx.globals().set("__cheerio_inner_html", f)?;
-371 |             let d = dom.clone();
-372 |             let f = Function::new(ctx.clone(), move |doc_id: String, element_id: String, name: String| {
-373 |                 let d = d.clone();
-374 |                 async move { d.lock().unwrap().attr_of(&doc_id, &element_id, &name) }
-375 |             })?;
-376 |             ctx.globals().set("__cheerio_attr", f)?;
-377 |             let d = dom.clone();
-378 |             let f = Function::new(ctx.clone(), move |doc_id: String, element_id: String| {
-379 |                 let d = d.clone();
-380 |                 async move { d.lock().unwrap().next_id(&doc_id, &element_id) }
-381 |             })?;
-382 |             ctx.globals().set("__cheerio_next", f)?;
-383 |             let d = dom.clone();
-384 |             let f = Function::new(ctx.clone(), move |doc_id: String, element_id: String| {
-385 |                 let d = d.clone();
-386 |                 async move { d.lock().unwrap().prev_id(&doc_id, &element_id) }
-387 |             })?;
-388 |             ctx.globals().set("__cheerio_prev", f)?;
-389 |         }
-390 |
-391 |         ctx.eval::<(), _>(POLYFILL_JS)?;
-392 |         ctx.eval::<(), _>(super::dom::CHEERIO_JS)?;
-393 |         let wrapped = wrap_plugin_module(&call.code);
-394 |         ctx.eval::<(), _>(wrapped.as_str())?;
-395 |         let trampoline = if settings_mode { SETTINGS_CALL_JS } else { CALL_JS };
-396 |         let promise: Promise<()> = ctx.eval(trampoline)?;
-397 |         promise.resolve().await catch ctx;
-398 |         Ok::<(), rquickjs::Error>(())
-399 |     })
-400 |     .map_err(|e| anyhow!("js: {e:?}"))?;
-    |      ^^^^^^^ method not found in `WithFuture<'_, {closure@async.rs:64:52}, _>`
-    |
-   ::: /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/futures-util-0.3.34/src/future/try_future/mod.rs:308:8
-    |
-308 |     fn map_err<E, F>(self, f: F) -> MapErr<Self, F>
-    |        ------- the method is available for `context::r#async::future::WithFuture<'_, {closure@/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rquickjs-core-0.9.0/src/context/async.rs:64:52: 64:58}, _>` here
-    |
-    = help: items from traits can only be used if the trait is in scope
-    = note: the full name for the type has been written to '/home/runner/work/Ruvio/Ruvio/target/debug/build/ruvio-plugins/1c859b5034875ea0/out/ruvio_plugins-1c859b5034875ea0.long-type-689531762476458717.txt'
-    = note: consider using `--verbose` to print the full type name to the console
-help: trait `TryFutureExt` which provides `map_err` is implemented but not in scope; perhaps you want to import it
-    |
- 14 + use futures_util::future::try_future::TryFutureExt;
-    |
-
-error[E0599]: no method named `drain` found for struct `BTreeMap<K, V, A>` in the current scope
-   --> crates/ruvio-plugins/src/runtime.rs:405:38
-    |
-405 |         for (_, h) in state.timeouts.drain() {
-    |                                      ^^^^^ method not found in `BTreeMap<i64, AbortHandle>`
-
-error[E0599]: no method named `drain` found for struct `BTreeMap<K, V, A>` in the current scope
-   --> crates/ruvio-plugins/src/runtime.rs:408:39
-    |
-408 |         for (_, h) in state.intervals.drain() {
-    |                                       ^^^^^ method not found in `BTreeMap<i64, AbortHandle>`
-
-error[E0308]: mismatched types
-   --> crates/ruvio-plugins/src/dom.rs:126:21
-    |
-125 |                 return match doc.root_element() {
-    |                              ------------------ this expression has type `ElementRef<'_>`
-126 |                     Some(root) => format!("<html>{}</html>", root.inner_html()),
-    |                     ^^^^^^^^^^ expected `ElementRef<'_>`, found `Option<_>`
-    |
-    = note: expected struct `ElementRef<'_>`
-                 found enum `std::option::Option<_>`
-
-error[E0308]: mismatched types
-   --> crates/ruvio-plugins/src/dom.rs:127:21
-    |
-125 |                 return match doc.root_element() {
-    |                              ------------------ this expression has type `ElementRef<'_>`
-126 |                     Some(root) => format!("<html>{}</html>", root.inner_html()),
-127 |                     None => String::new(),
-    |                     ^^^^
-    |                     |
-    |                     expected `ElementRef<'_>`, found `Option<_>`
-    |                     `None` is interpreted as a unit variant, not a new binding
-    |
-   --> /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/core/src/option.rs:602:4
-    |
-    = note: unit variant defined here
-    |
-    = note: expected struct `ElementRef<'_>`
-                 found enum `std::option::Option<_>`
-help: introduce a new binding instead
-    |
-127 -                     None => String::new(),
-127 +                     other_none => String::new(),
-    |
-
-error[E0277]: the `?` operator can only be applied to values that implement `std::ops::Try`
-   --> crates/ruvio-plugins/src/dom.rs:205:27
-    |
-205 |         let mut current = doc.root_element()?;
-    |                           ^^^^^^^^^^^^^^^^^^^ the `?` operator cannot be applied to type `ElementRef<'_>`
-    |
-    = help: the nightly-only, unstable trait `std::ops::Try` is not implemented for `ElementRef<'_>`
-
-warning: method call on a diverging inference variable
-   --> crates/ruvio-plugins/src/dom.rs:208:31
-    |
-208 |             current = current.children().filter_map(ElementRef::wrap).nth(idx)?;
-    |                               ^^^^^^^^
-    |
-    = help: consider providing a type annotation
-    = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
-    = note: for more information, see issue #156047 <https://github.com/rust-lang/rust/issues/156047>
-    = note: `#[warn(method_call_on_diverging_infer_var)]` (part of `#[warn(future_incompatible)]`) on by default
-
-error[E0599]: no method named `children` found for type `!` in the current scope
-   --> crates/ruvio-plugins/src/dom.rs:208:31
-    |
-208 |             current = current.children().filter_map(ElementRef::wrap).nth(idx)?;
-    |                               ^^^^^^^^ method not found in `!`
-
-warning: unreachable call
-   --> crates/ruvio-plugins/src/dom.rs:210:9
-    |
-210 |         Some(current)
-    |         ^^^^ ------- any code following this expression is unreachable
-    |         |
-    |         unreachable call
-    |
-    = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+199 | |             let cap = captured.clone();
+    | |                       -------- variable moved due to use in closure
+...   |
+400 | |         Ok::<(), rquickjs::Error>(())
+401 | |     })
+    | |______- value moved into closure here
+...
+417 |       Ok(captured
+    |          ^^^^^^^^ value borrowed here after move
+    |
+    = note: consider using `Arc::clone`
+    = note: borrow occurs due to deref coercion to `std::sync::Mutex<std::option::Option<std::string::String>>`
 
 warning: unused variable: `k`
   --> crates/ruvio-plugins/src/dom.rs:68:43
@@ -1095,6 +926,18 @@ warning: unused variable: `k`
    |                                           ^ help: if this is intentional, prefix it with an underscore: `_k`
    |
    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+error[E0500]: closure requires unique access to `*self` but it is already borrowed
+  --> crates/ruvio-plugins/src/dom.rs:94:51
+   |
+92 |             let Some(doc) = self.docs.get(doc_id) else { return "[]".to_string() };
+   |                             --------- borrow occurs here
+93 |             let els: Vec<ElementRef> = query_all(doc, selector);
+94 |             let ids: Vec<String> = els.iter().map(|el| self.register(doc_id, "sel", *el)).collect();
+   |                                               --- ^^^^ ---- second borrow occurs due to use of `*self` in closure
+   |                                               |   |
+   |                                               |   closure construction occurs here
+   |                                               first borrow later used by call
 
 error[E0500]: closure requires unique access to `*self` but it is already borrowed
    --> crates/ruvio-plugins/src/dom.rs:102:51
@@ -1109,33 +952,33 @@ error[E0500]: closure requires unique access to `*self` but it is already borrow
     |                                               first borrow later used by call
 
 error[E0502]: cannot borrow `*self` as mutable because it is also borrowed as immutable
-   --> crates/ruvio-plugins/src/dom.rs:156:31
+   --> crates/ruvio-plugins/src/dom.rs:153:31
     |
-154 |             let Some((_, el)) = self.resolve(element_id) else { return "__NONE__".to_string() };
+151 |             let Some((_, el)) = self.resolve(element_id) else { return "__NONE__".to_string() };
     |                                 ---- immutable borrow occurs here
-155 |             match next_element_sibling(el) {
-156 |                 Some(next) => self.register(doc_id, "next", next),
+152 |             match next_element_sibling(el) {
+153 |                 Some(next) => self.register(doc_id, "next", next),
     |                               ^^^^^--------^^^^^^^^^^^^^^^^^^^^^^
     |                               |    |
     |                               |    immutable borrow later used by call
     |                               mutable borrow occurs here
 
 error[E0502]: cannot borrow `*self` as mutable because it is also borrowed as immutable
-   --> crates/ruvio-plugins/src/dom.rs:165:31
+   --> crates/ruvio-plugins/src/dom.rs:162:31
     |
-163 |             let Some((_, el)) = self.resolve(element_id) else { return "__NONE__".to_string() };
+160 |             let Some((_, el)) = self.resolve(element_id) else { return "__NONE__".to_string() };
     |                                 ---- immutable borrow occurs here
-164 |             match prev_element_sibling(el) {
-165 |                 Some(prev) => self.register(doc_id, "prev", prev),
+161 |             match prev_element_sibling(el) {
+162 |                 Some(prev) => self.register(doc_id, "prev", prev),
     |                               ^^^^^--------^^^^^^^^^^^^^^^^^^^^^^
     |                               |    |
     |                               |    immutable borrow later used by call
     |                               mutable borrow occurs here
 
-Some errors have detailed explanations: E0106, E0107, E0119, E0277, E0308, E0500, E0502, E0599.
-For more information about an error, try `rustc --explain E0106`.
-warning: `ruvio-plugins` (lib) generated 6 warnings
-error: could not compile `ruvio-plugins` (lib) due to 34 previous errors; 7 warnings emitted
+Some errors have detailed explanations: E0382, E0500, E0502, E0597.
+For more information about an error, try `rustc --explain E0382`.
+warning: `ruvio-plugins` (lib) generated 3 warnings
+error: could not compile `ruvio-plugins` (lib) due to 7 previous errors; 3 warnings emitted
 warning: build failed, waiting for other jobs to finish...
 warning: variable does not need to be mutable
    --> crates/ruvio-usenet/src/protocol.rs:399:13
@@ -1147,9 +990,38 @@ warning: variable does not need to be mutable
     |
     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
 
-For more information about this error, try `rustc --explain E0507`.
-warning: `ruvio-usenet` (lib) generated 1 warning
-error: could not compile `ruvio-usenet` (lib) due to 1 previous error; 1 warning emitted
+warning: constant `SEARCH_PARAMS` is never used
+   --> crates/ruvio-usenet/src/protocol.rs:324:7
+    |
+324 | const SEARCH_PARAMS: [&str; 6] = ["imdbid", "tvdbid", "tmdbid", "q", "year", "season"];
+    |       ^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: struct `SessionTrace` is never constructed
+   --> crates/ruvio-usenet/src/sidecar.rs:188:8
+    |
+188 | struct SessionTrace {
+    |        ^^^^^^^^^^^^
+
+warning: associated function `append_text` is never used
+  --> crates/ruvio-usenet/src/xml.rs:46:8
+   |
+23 | impl UsenetXmlElement {
+   | --------------------- associated function in this implementation
+...
+46 |     fn append_text(el: &UsenetXmlElement, out: &mut String) {
+   |        ^^^^^^^^^^^
+
+warning: field `text` is never read
+   --> crates/ruvio-usenet/src/xml.rs:102:5
+    |
+101 | struct Reader<'a> {
+    |        ------ field in this struct
+102 |     text: &'a [u8],
+    |     ^^^^
+
+warning: `ruvio-usenet` (lib) generated 5 warnings (run `cargo fix --lib -p ruvio-usenet` to apply 1 suggestion)
 warning: unused dependency `thiserror`
   --> crates/ruvio-config/Cargo.toml:13:1
    |
