@@ -97,3 +97,35 @@ async fn unimported_legacy_data_blocks_push_without_marker() {
         Some(SyncError::MigrationBlocked(msg)) if msg.contains("legacy")
     ));
 }
+
+#[tokio::test]
+async fn marker_in_outgoing_payload_is_refused_before_network() {
+    // Gate open (migration complete): payload scan must still refuse
+    // marker-bearing payloads before any RPC is attempted.
+    let store = Arc::new(MemoryStore::new());
+    write_migration_state(store.as_ref(), &MigrationState::Complete)
+        .await
+        .unwrap();
+    let client = client_with_gate(store);
+
+    let payload = serde_json::json!({
+        "servers": [{"url": "https://h/?api_key=__ruvio_secret__:endpoint#api_key"}]
+    });
+    let err = client.push_media_servers(1, payload).await.unwrap_err();
+    assert!(
+        matches!(err.downcast_ref::<SyncError>(), Some(SyncError::SecretMarkerLeak)),
+        "{err:?}"
+    );
+    assert!(!err.to_string().contains("__ruvio_secret__"), "{err}");
+
+    // Ref-object form, nested deeply.
+    let payload2 = serde_json::json!({
+        "doc": {"nested": [{"__ruvio_secret_ref__": "prefs#api_key"}]}
+    });
+    let err2 = client.push_collections(1, payload2).await.unwrap_err();
+    assert!(matches!(
+        err2.downcast_ref::<SyncError>(),
+        Some(SyncError::SecretMarkerLeak)
+    ));
+    assert!(!err2.to_string().contains("__ruvio_secret_ref__"), "{err2}");
+}

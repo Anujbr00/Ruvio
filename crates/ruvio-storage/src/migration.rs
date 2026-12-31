@@ -604,8 +604,18 @@ fn hash_text(salt: &[u8], text: &str) -> String {
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct StoreManifest {
+    /// Rust key prefix for this store (derives source key names from
+    /// destination keys, for tombstoning derived secrets).
+    #[serde(default)]
+    prefix: String,
     kv: BTreeMap<String, String>,
     secure: BTreeMap<String, String>,
+    /// Destination keys Ruvio deleted after migration: reruns must
+    /// never resurrect them (written by `RehydratingStore::remove`).
+    #[serde(default)]
+    deleted_kv: std::collections::BTreeSet<String>,
+    #[serde(default)]
+    deleted_secure: std::collections::BTreeSet<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -613,7 +623,7 @@ struct Manifest {
     stores: BTreeMap<String, StoreManifest>,
 }
 
-async fn load_manifest(target: &dyn KeyValueStore) -> Result<Manifest, MigrationError> {
+pub(crate) async fn load_manifest(target: &dyn KeyValueStore) -> crate::StoreResult<Manifest> {
     match target.get(MIGRATION_MANIFEST_KEY).await? {
         Some(raw) => Ok(serde_json::from_str(&raw).unwrap_or_else(|e| {
             tracing::warn!(error = %e, "corrupt migration manifest; treating as empty");
@@ -623,10 +633,10 @@ async fn load_manifest(target: &dyn KeyValueStore) -> Result<Manifest, Migration
     }
 }
 
-async fn save_manifest(
+pub(crate) async fn save_manifest(
     target: &dyn KeyValueStore,
     manifest: &Manifest,
-) -> Result<(), MigrationError> {
+) -> crate::StoreResult<()> {
     let raw = serde_json::to_string(manifest).map_err(StoreError::Serde)?;
     Ok(target.put(MIGRATION_MANIFEST_KEY, &raw).await?)
 }
@@ -634,7 +644,7 @@ async fn save_manifest(
 /// Get-or-create the manifest salt in the SecureStore (never in kv:
 /// salted hashes stop a leaked kv file from brute-forcing short
 /// secrets such as PINs).
-async fn migration_salt(secure: &dyn SecureStore) -> Result<Vec<u8>, MigrationError> {
+pub(crate) async fn migration_salt(secure: &dyn SecureStore) -> crate::StoreResult<Vec<u8>> {
     if let Some(existing) = secure.get(MIGRATION_SALT_KEY).await? {
         return Ok(existing.into_bytes());
     }
@@ -654,6 +664,83 @@ async fn migration_salt(secure: &dyn SecureStore) -> Result<Vec<u8>, MigrationEr
     let salt = format!("{h1:016x}{h2:016x}");
     secure.put(MIGRATION_SALT_KEY, &salt).await?;
     Ok(salt.into_bytes())
+}
+
+/// Record a Ruvio-side deletion in the manifest: manifested kv keys
+/// (and whole-key/derived SecureStore entries for the same source
+/// key) become tombstones so importer reruns never resurrect them.
+/// Best-effort=no: failures propagate (a silent pass would risk
+/// resurrection on the next rerun).
+pub(crate) async fn tombstone_removed_key(
+    inner: &dyn KeyValueStore,
+    secure: &dyn SecureStore,
+    dest_key: &str,
+) -> crate::StoreResult<()> {
+    let mut manifest = load_manifest(inner).await?;
+    let mut changed = false;
+    for entry in manifest.stores.values_mut() {
+        let mut derived_to_delete: Vec<String> = Vec::new();
+        if entry.kv.remove(dest_key).is_some() {
+            entry.deleted_kv.insert(dest_key.to_string());
+            changed = true;
+            if let Some(source) = dest_key.strip_prefix(entry.prefix.as_str()) {
+                let derived_prefix = format!("{source}#");
+                derived_to_delete = entry
+                    .secure
+                    .keys()
+                    .filter(|k| k.starts_with(&derived_prefix) || k.as_str() == source)
+                    .cloned()
+                    .collect();
+            }
+        }
+        for derived in &derived_to_delete {
+            entry.secure.remove(derived);
+            entry.deleted_secure.insert(derived.clone());
+            secure.remove(derived).await?;
+        }
+        // Whole-key secret stored under the same name as a kv key
+        // (secret-classified source keys share the name).
+        if entry.secure.remove(dest_key).is_some() {
+            entry.deleted_secure.insert(dest_key.to_string());
+            secure.remove(dest_key).await?;
+            changed = true;
+        }
+    }
+    if changed {
+        save_manifest(inner, &manifest).await?;
+    }
+    Ok(())
+}
+
+/// Clear tombstones for a destination key being (re)created through
+/// `RehydratingStore::put`: the fresh value is Ruvio-owned from now on.
+pub(crate) async fn clear_tombstones(
+    inner: &dyn KeyValueStore,
+    dest_key: &str,
+) -> crate::StoreResult<()> {
+    let mut manifest = load_manifest(inner).await?;
+    let mut changed = false;
+    for entry in manifest.stores.values_mut() {
+        if entry.deleted_kv.remove(dest_key).is_some() {
+            changed = true;
+        }
+        let source = dest_key.strip_prefix(entry.prefix.as_str()).unwrap_or(dest_key);
+        let derived_prefix = format!("{source}#");
+        let doomed: Vec<String> = entry
+            .deleted_secure
+            .iter()
+            .filter(|k| k.as_str() == source || k.starts_with(&derived_prefix))
+            .cloned()
+            .collect();
+        for d in doomed {
+            entry.deleted_secure.remove(&d);
+            changed = true;
+        }
+    }
+    if changed {
+        save_manifest(inner, &manifest).await?;
+    }
+    Ok(())
 }
 
 /// One planned destination write (kv xor SecureStore). Plans are built
@@ -722,6 +809,7 @@ fn classify(current: Option<&str>, manifested: Option<&String>, salt: &[u8]) -> 
 /// Returns (destination_writes, unchanged_or_preserved_skips, secret_ops).
 async fn apply_store_plan(
     store_name: &str,
+    prefix: &str,
     plan: Vec<PlannedWrite>,
     target: &dyn KeyValueStore,
     secure: &dyn SecureStore,
@@ -776,13 +864,17 @@ async fn apply_store_plan(
     // (1) Plan-first manifest persist: add new manifested hashes,
     // keep old hashes for existing keys (dirty detection baseline).
     let mut merged = old.clone();
+    merged.prefix = prefix.to_string();
     for (k, h) in &plan_kv {
-        if !merged.kv.contains_key(k) && !foreign_kv.contains(k) {
+        if !merged.kv.contains_key(k) && !foreign_kv.contains(k) && !old.deleted_kv.contains(k) {
             merged.kv.insert(k.clone(), h.clone());
         }
     }
     for (k, h) in &plan_secure {
-        if !merged.secure.contains_key(k) && !foreign_secure.contains(k) {
+        if !merged.secure.contains_key(k)
+            && !foreign_secure.contains(k)
+            && !old.deleted_secure.contains(k)
+        {
             merged.secure.insert(k.clone(), h.clone());
         }
     }
@@ -811,6 +903,17 @@ async fn apply_store_plan(
     }
 
     // (3) Writes in plan order (secrets precede their kv entry).
+    // Tombstoned sources (Ruvio deleted the kv entry post-migration):
+    // neither the kv entry nor its derived secrets are resurrected.
+    let tombstoned_sources: HashSet<String> = plan
+        .iter()
+        .filter_map(|op| match op {
+            PlannedWrite::Kv { key, .. } if old.deleted_kv.contains(key) => {
+                Some(key.strip_prefix(prefix).unwrap_or(key.as_str()).to_string())
+            }
+            _ => None,
+        })
+        .collect();
     let (mut written, mut skipped, mut secret_ops) = (0usize, 0usize, 0usize);
     for op in &plan {
         let (is_secure, key, text) = match op {
@@ -819,6 +922,18 @@ async fn apply_store_plan(
         };
         if is_secure {
             secret_ops += 1;
+        }
+        let tombstoned = if is_secure {
+            old.deleted_secure.contains(key)
+                || tombstoned_sources
+                    .iter()
+                    .any(|src| key.starts_with(&format!("{src}#")))
+        } else {
+            old.deleted_kv.contains(key)
+        };
+        if tombstoned {
+            skipped += 1;
+            continue;
         }
         let (cur, class) = if is_secure {
             let cur = secure.get(key).await?;
@@ -860,8 +975,21 @@ async fn apply_store_plan(
     // dirty keys keep their old hash (still detectable), foreign and
     // preserved-dirty-deleted keys are not manifested.
     let mut fin = StoreManifest::default();
+    fin.prefix = prefix.to_string();
+    fin.deleted_kv = old
+        .deleted_kv
+        .iter()
+        .filter(|k| plan_kv.contains_key(*k))
+        .cloned()
+        .collect();
+    fin.deleted_secure = old
+        .deleted_secure
+        .iter()
+        .filter(|k| plan_secure.contains_key(*k))
+        .cloned()
+        .collect();
     for (k, h) in &plan_kv {
-        if foreign_kv.contains(k) {
+        if foreign_kv.contains(k) || old.deleted_kv.contains(k) {
             continue;
         }
         let entry_hash = if dirty_kv.contains(k) {
@@ -872,7 +1000,7 @@ async fn apply_store_plan(
         fin.kv.insert(k.clone(), entry_hash);
     }
     for (k, h) in &plan_secure {
-        if foreign_secure.contains(k) {
+        if foreign_secure.contains(k) || old.deleted_secure.contains(k) {
             continue;
         }
         let entry_hash = if dirty_secure.contains(k) {
@@ -991,7 +1119,7 @@ pub async fn import_legacy_dir(
             }
         };
         let plan = build_plan(&doc, &store.prefix, store.secure_all);
-        match apply_store_plan(&store.name, plan, target, secure, &mut manifest, &salt).await {
+        match apply_store_plan(&store.name, &store.prefix, plan, target, secure, &mut manifest, &salt).await {
             Ok((written, skipped, secrets)) => {
                 report.store_counts.insert(store.name.clone(), written);
                 report.skipped_existing += skipped;
@@ -1064,7 +1192,7 @@ pub async fn import_ruvio_kv_file(
     let salt = migration_salt(secure).await?;
     let plan = build_plan(&doc, "", false);
     let (written, skipped, secrets) =
-        match apply_store_plan(RUVIO_KV_STORE, plan, target, secure, &mut manifest, &salt).await {
+        match apply_store_plan(RUVIO_KV_STORE, "", plan, target, secure, &mut manifest, &salt).await {
             Ok(v) => v,
             Err(e) => return Err(fail(target, e).await),
         };

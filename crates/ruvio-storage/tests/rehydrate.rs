@@ -142,3 +142,116 @@ async fn wrapper_put_extracts_secrets_and_get_restores() {
     assert_eq!(store.get("plain").await.unwrap().as_deref(), Some("hello"));
     assert!(secure_arc.get("plain").await.unwrap().is_none());
 }
+
+#[tokio::test]
+async fn missing_secret_behind_marker_is_a_read_error() {
+    use ruvio_storage::StoreError;
+
+    let tmp = TempDir::new();
+    let dir = tmp.file("legacy");
+    std::fs::create_dir_all(&dir).unwrap();
+    let prefs_inner = NESTED_DOC.replace('"', "\\\"");
+    std::fs::write(
+        dir.join("nuvio_library.json"),
+        format!(r#"{{"prefs": "{prefs_inner}"}}"#),
+    )
+    .unwrap();
+    std::fs::write(dir.join("nuvio_watched.json"), r#"{"m1": "true"}"#).unwrap();
+
+    let base = Arc::new(SqliteStore::open_in_memory().unwrap());
+    let secure = Arc::new(ruvio_storage::InMemorySecureStore::default());
+    let report = import_legacy_dir(&dir, base.as_ref(), secure.as_ref())
+        .await
+        .unwrap();
+    assert!(report.complete);
+    let store = RehydratingStore::new(base.clone(), secure.clone());
+    assert!(store.get("library_prefs").await.unwrap().is_some());
+
+    // Remove the secret behind a marker: reads must fail loudly.
+    secure.remove("prefs#api_key").await.unwrap();
+    let err = store.get("library_prefs").await.unwrap_err();
+    assert!(
+        matches!(&err, StoreError::Secure(msg) if msg.contains("prefs#api_key")),
+        "expected Secure missing-secret error, got {err:?}"
+    );
+    assert!(
+        !err.to_string().contains("__ruvio_secret__:"),
+        "error must not itself carry marker payload: {err}"
+    );
+    let err2 = store.get_json_value("library_prefs").await.unwrap_err();
+    assert!(matches!(err2, StoreError::Secure(_)), "{err2:?}");
+
+    // Marker-free keys remain readable.
+    assert_eq!(
+        store.get("watched_m1").await.unwrap().as_deref(),
+        Some("true")
+    );
+}
+
+#[tokio::test]
+async fn ruvio_deleted_items_stay_deleted_across_restart_and_rerun() {
+    let tmp = TempDir::new();
+    let dir = tmp.file("legacy");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("nuvio_library.json"),
+        r#"{"plain": "p1", "doc": "{\"theme\": \"dark\", \"token\": \"T1\"}"}"#,
+    )
+    .unwrap();
+
+    let db_path = tmp.file("dest.sqlite3");
+    let secure_path = tmp.file("ruvio-secure.json");
+    {
+        let base = Arc::new(SqliteStore::open(db_path.clone()).await.unwrap());
+        let secure = Arc::new(FileSecureStore::open(secure_path.clone()).await.unwrap());
+        let report = import_legacy_dir(&dir, base.as_ref(), secure.as_ref())
+            .await
+            .unwrap();
+        assert!(report.complete, "{report:?}");
+
+        // Delete through the normal API (wrapper): plain item + item
+        // carrying a secret; the derived secret goes with it.
+        let store = RehydratingStore::new(base.clone(), secure.clone());
+        store.remove("library_plain").await.unwrap();
+        store.remove("library_doc").await.unwrap();
+        assert_eq!(secure.get("doc#token").await.unwrap(), None);
+        assert_eq!(base.get("library_doc").await.unwrap(), None);
+    }
+
+    // --- restart: reopen both stores, rerun the import ---
+    let base = SqliteStore::open(db_path.clone()).await.unwrap();
+    let secure = FileSecureStore::open(secure_path.clone()).await.unwrap();
+    let report = import_legacy_dir(&dir, &base, &secure).await.unwrap();
+    assert!(report.complete, "{report:?}");
+    assert_eq!(
+        base.get("library_plain").await.unwrap(),
+        None,
+        "deleted plain item must stay deleted"
+    );
+    assert_eq!(
+        base.get("library_doc").await.unwrap(),
+        None,
+        "deleted secret-bearing item must stay deleted"
+    );
+    assert_eq!(
+        secure.get("doc#token").await.unwrap(),
+        None,
+        "derived secret must not be resurrected"
+    );
+
+    // Recreating through the normal API clears the tombstone; a
+    // further rerun preserves the recreation.
+    let base_arc = Arc::new(base);
+    let secure_arc = Arc::new(secure);
+    let store = RehydratingStore::new(base_arc.clone(), secure_arc.clone());
+    store.put("library_plain", "recreated").await.unwrap();
+    let report2 = import_legacy_dir(&dir, base_arc.as_ref(), secure_arc.as_ref())
+        .await
+        .unwrap();
+    assert!(report2.complete);
+    assert_eq!(
+        base_arc.get("library_plain").await.unwrap().as_deref(),
+        Some("recreated")
+    );
+    assert_eq!(base_arc.get("library_doc").await.unwrap(), None);
+}

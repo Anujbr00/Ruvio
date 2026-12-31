@@ -45,6 +45,8 @@ pub use engine::{SyncOrchestrator, SyncReport};
 pub enum SyncError {
     #[error("sync blocked by migration gate: {0}")]
     MigrationBlocked(String),
+    #[error("sync refused: payload contains a secret marker (unresolved secret reference)")]
+    SecretMarkerLeak,
 }
 
 #[derive(Clone)]
@@ -121,6 +123,21 @@ impl SupabaseSyncClient {
         Ok(())
     }
 
+    /// Defense in depth (storage hardening round 3): refuse to send
+    /// any payload containing secret-extraction markers. A marker in
+    /// an outgoing payload means a secret failed to stitch (missing
+    /// from the SecureStore) or a caller bypassed the rehydrating
+    /// store — either way NOTHING is sent (checked before the RPC).
+    async fn rpc_checked(&self, name: &str, params: Value) -> Result<Value> {
+        let text = params.to_string();
+        if text.contains(ruvio_storage::SECRET_MARKER_PREFIX)
+            || text.contains(ruvio_storage::SECRET_REF_KEY)
+        {
+            return Err(anyhow::Error::new(SyncError::SecretMarkerLeak));
+        }
+        self.supabase.rpc(name, params).await
+    }
+
     fn with_origin(&self, mut params: Value) -> Value {
         if !self.origin_client_id.is_empty() {
             if let Value::Object(ref mut map) = params {
@@ -162,16 +179,14 @@ impl SupabaseSyncClient {
     pub async fn push_library_items(&self, profile_id: i64, items: &[LibraryItem]) -> Result<()> {
         self.gate().await?;
         let payload: Vec<Value> = items.iter().map(|i| serde_json::to_value(i).unwrap_or(Value::Null)).collect();
-        self.supabase
-            .rpc("sync_push_library_items", self.with_origin(json!({ "p_profile_id": profile_id, "p_items": payload })))
+        self.rpc_checked("sync_push_library_items", self.with_origin(json!({ "p_profile_id": profile_id, "p_items": payload })))
             .await?;
         Ok(())
     }
 
     pub async fn delete_library_items(&self, profile_id: i64, keys: &[String]) -> Result<()> {
         self.gate().await?;
-        self.supabase
-            .rpc("sync_delete_library_items", self.with_origin(json!({ "p_profile_id": profile_id, "p_keys": keys })))
+        self.rpc_checked("sync_delete_library_items", self.with_origin(json!({ "p_profile_id": profile_id, "p_keys": keys })))
             .await?;
         Ok(())
     }
@@ -203,16 +218,14 @@ impl SupabaseSyncClient {
     pub async fn push_watched(&self, profile_id: i64, items: &[WatchedItem]) -> Result<()> {
         self.gate().await?;
         let payload: Vec<Value> = items.iter().map(|i| serde_json::to_value(i).unwrap_or(Value::Null)).collect();
-        self.supabase
-            .rpc("sync_push_watched_items", self.with_origin(json!({ "p_profile_id": profile_id, "p_items": payload })))
+        self.rpc_checked("sync_push_watched_items", self.with_origin(json!({ "p_profile_id": profile_id, "p_items": payload })))
             .await?;
         Ok(())
     }
 
     pub async fn delete_watched(&self, profile_id: i64, keys: &[String]) -> Result<()> {
         self.gate().await?;
-        self.supabase
-            .rpc("sync_delete_watched_items", self.with_origin(json!({ "p_profile_id": profile_id, "p_keys": keys })))
+        self.rpc_checked("sync_delete_watched_items", self.with_origin(json!({ "p_profile_id": profile_id, "p_keys": keys })))
             .await?;
         Ok(())
     }
@@ -245,16 +258,14 @@ impl SupabaseSyncClient {
     pub async fn push_progress(&self, profile_id: i64, entries: &[WatchProgressEntry]) -> Result<()> {
         self.gate().await?;
         let payload: Vec<Value> = entries.iter().map(|e| serde_json::to_value(e).unwrap_or(Value::Null)).collect();
-        self.supabase
-            .rpc("sync_push_watch_progress", self.with_origin(json!({ "p_profile_id": profile_id, "p_entries": payload })))
+        self.rpc_checked("sync_push_watch_progress", self.with_origin(json!({ "p_profile_id": profile_id, "p_entries": payload })))
             .await?;
         Ok(())
     }
 
     pub async fn delete_progress(&self, profile_id: i64, keys: &[String]) -> Result<()> {
         self.gate().await?;
-        self.supabase
-            .rpc("sync_delete_watch_progress", self.with_origin(json!({ "p_profile_id": profile_id, "p_keys": keys })))
+        self.rpc_checked("sync_delete_watch_progress", self.with_origin(json!({ "p_profile_id": profile_id, "p_keys": keys })))
             .await?;
         Ok(())
     }
@@ -273,8 +284,7 @@ impl SupabaseSyncClient {
     pub async fn push_addons(&self, profile_id: i64, addons: &[ManagedAddon]) -> Result<()> {
         self.gate().await?;
         let payload: Vec<Value> = addons.iter().map(|a| serde_json::to_value(a).unwrap_or(Value::Null)).collect();
-        self.supabase
-            .rpc("sync_push_addons", self.with_origin(json!({ "p_profile_id": profile_id, "p_addons": payload })))
+        self.rpc_checked("sync_push_addons", self.with_origin(json!({ "p_profile_id": profile_id, "p_addons": payload })))
             .await?;
         Ok(())
     }
@@ -287,8 +297,7 @@ impl SupabaseSyncClient {
 
     pub async fn push_collections(&self, profile_id: i64, collections_json: Value) -> Result<()> {
         self.gate().await?;
-        self.supabase
-            .rpc("sync_push_collections", self.with_origin(json!({ "p_profile_id": profile_id, "p_collections_json": collections_json })))
+        self.rpc_checked("sync_push_collections", self.with_origin(json!({ "p_profile_id": profile_id, "p_collections_json": collections_json })))
             .await?;
         Ok(())
     }
@@ -305,8 +314,7 @@ impl SupabaseSyncClient {
 
     pub async fn push_calendar_series(&self, profile_id: i64, series_json: Value) -> Result<()> {
         self.gate().await?;
-        self.supabase
-            .rpc("sync_push_calendar_series", self.with_origin(json!({ "p_profile_id": profile_id, "p_series": series_json })))
+        self.rpc_checked("sync_push_calendar_series", self.with_origin(json!({ "p_profile_id": profile_id, "p_series": series_json })))
             .await?;
         Ok(())
     }
@@ -319,8 +327,7 @@ impl SupabaseSyncClient {
 
     pub async fn push_media_servers(&self, profile_id: i64, servers_json: Value) -> Result<()> {
         self.gate().await?;
-        self.supabase
-            .rpc("sync_push_media_servers", self.with_origin(json!({ "p_profile_id": profile_id, "p_servers": servers_json })))
+        self.rpc_checked("sync_push_media_servers", self.with_origin(json!({ "p_profile_id": profile_id, "p_servers": servers_json })))
             .await?;
         Ok(())
     }
@@ -343,7 +350,7 @@ impl SupabaseSyncClient {
             .map(|(provider, credential_json)| json!({ "provider": provider, "credential_json": credential_json }))
             .collect();
         let params = json!({ "p_profile_id": profile_id, "p_credentials": payload });
-        self.supabase.rpc("sync_push_provider_credentials", self.with_origin(params)).await?;
+        self.rpc_checked("sync_push_provider_credentials", self.with_origin(params)).await?;
         Ok(())
     }
 
@@ -355,8 +362,7 @@ impl SupabaseSyncClient {
 
     pub async fn push_home_catalog_settings(&self, profile_id: i64, settings_json: Value) -> Result<()> {
         self.gate().await?;
-        self.supabase
-            .rpc("sync_push_home_catalog_settings", self.with_origin(json!({ "p_profile_id": profile_id, "p_settings_json": settings_json })))
+        self.rpc_checked("sync_push_home_catalog_settings", self.with_origin(json!({ "p_profile_id": profile_id, "p_settings_json": settings_json })))
             .await?;
         Ok(())
     }

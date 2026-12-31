@@ -12,6 +12,15 @@
 //!
 //! Composition roots should hand out this wrapper as *the* kv store
 //! (see `ruvio-app::open`); the importer writes to the base store.
+//!
+//! Failure mode: a marker whose secret is missing from the secure
+//! store is a hard read **error** (`StoreError::Secure`), never a
+//! partially-stitched value — callers (incl. sync payload building)
+//! must not proceed with corrupt data, and marker text must never
+//! reach a sync payload (`ruvio-sync` also scans/refuses markers as
+//! defense in depth). Deletions through this wrapper are recorded as
+//! manifest tombstones so importer reruns cannot resurrect them;
+//! recreations clear the tombstone.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -163,31 +172,37 @@ fn rebuild_value(value: &serde_json::Value, secrets: &HashMap<String, String>) -
 
 /// Reconstruct the original text for a stored kv value (markers →
 /// SecureStore values). Values without markers pass through unchanged.
-pub async fn stitch_value_text(text: &str, secure: &dyn SecureStore) -> String {
+/// A marker whose secret is missing is an error — never a partial
+/// stitch and never marker text leaking into the result.
+pub async fn stitch_value_text(text: &str, secure: &dyn SecureStore) -> crate::StoreResult<String> {
     if !text.contains(SECRET_MARKER_PREFIX) && !text.contains(SECRET_REF_KEY) {
-        return text.to_string();
+        return Ok(text.to_string());
     }
-    match serde_json::from_str::<serde_json::Value>(text) {
-        Ok(v) => {
-            let mut keys = Vec::new();
-            collect_value_keys(&v, &mut keys);
-            let secrets = fetch_secrets(secure, &keys).await;
-            rebuild_value(&v, &secrets).to_string()
-        }
-        Err(_) => {
-            let mut keys = Vec::new();
-            collect_textual_keys(text, &mut keys);
-            let secrets = fetch_secrets(secure, &keys).await;
-            stitch_text_with(text, &secrets)
+    let mut keys = Vec::new();
+    let parsed = serde_json::from_str::<serde_json::Value>(text).ok();
+    match &parsed {
+        Some(v) => collect_value_keys(v, &mut keys),
+        None => collect_textual_keys(text, &mut keys),
+    }
+    let secrets = fetch_secrets(secure, &keys).await;
+    for key in &keys {
+        if !secrets.contains_key(key) {
+            return Err(crate::StoreError::Secure(format!(
+                "missing secret for derived key '{key}' referenced by marker"
+            )));
         }
     }
+    Ok(match parsed {
+        Some(v) => rebuild_value(&v, &secrets).to_string(),
+        None => stitch_text_with(text, &secrets),
+    })
 }
 
 #[async_trait]
 impl KeyValueStore for RehydratingStore {
     async fn get(&self, key: &str) -> StoreResult<Option<String>> {
         match self.inner.get(key).await? {
-            Some(text) => Ok(Some(stitch_value_text(&text, self.secure.as_ref()).await)),
+            Some(text) => Ok(Some(stitch_value_text(&text, self.secure.as_ref()).await?)),
             None => Ok(None),
         }
     }
@@ -197,17 +212,28 @@ impl KeyValueStore for RehydratingStore {
             // Whole-value secret: SecureStore holds it; kv holds only a
             // marker so `get` through this wrapper reconstructs it.
             self.secure.put(key, value).await?;
-            return self.inner.put(key, &format!("{SECRET_MARKER_PREFIX}{key}")).await;
+            self.inner.put(key, &format!("{SECRET_MARKER_PREFIX}{key}")).await?;
+        } else {
+            let (kv_text, found) = sanitize_value_text(key, value);
+            for (suffix, secret) in &found {
+                self.secure.put(&format!("{key}#{suffix}"), secret).await?;
+            }
+            self.inner.put(key, &kv_text).await?;
         }
-        let (kv_text, found) = sanitize_value_text(key, value);
-        for (suffix, secret) in &found {
-            self.secure.put(&format!("{key}#{suffix}"), secret).await?;
-        }
-        self.inner.put(key, &kv_text).await
+        // Fresh write supersedes any earlier deletion tombstone.
+        crate::migration::clear_tombstones(self.inner.as_ref(), key).await
     }
 
     async fn remove(&self, key: &str) -> StoreResult<()> {
-        self.inner.remove(key).await
+        self.inner.remove(key).await?;
+        // Record the deletion so importer reruns cannot resurrect
+        // this key (or its derived secrets).
+        crate::migration::tombstone_removed_key(
+            self.inner.as_ref(),
+            self.secure.as_ref(),
+            key,
+        )
+        .await
     }
 
     async fn clear(&self) -> StoreResult<()> {
