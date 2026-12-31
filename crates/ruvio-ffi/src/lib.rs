@@ -35,6 +35,12 @@ fn set_error(message: &str) {
 pub struct RuvioHandle {
     runtime: tokio::runtime::Runtime,
     app: Arc<RuvioApp>,
+    /// Serializes `ruvio_invoke` calls: foreign threads may share one
+    /// handle concurrently, but dispatches run one at a time (a
+    /// multi-thread runtime must not be `block_on`-ed concurrently by
+    /// several foreign threads, and per-handle serialization keeps the
+    /// request/response lifecycle simple for embedders).
+    invoke_lock: std::sync::Mutex<()>,
 }
 
 fn read_cstr(ptr: *const c_char) -> Option<String> {
@@ -76,7 +82,11 @@ pub extern "C" fn ruvio_create(config_json: *const c_char) -> *mut RuvioHandle {
             return std::ptr::null_mut();
         }
     };
-    Box::into_raw(Box::new(RuvioHandle { runtime, app }))
+    Box::into_raw(Box::new(RuvioHandle {
+        runtime,
+        app,
+        invoke_lock: std::sync::Mutex::new(()),
+    }))
 }
 
 /// Destroy a handle created by `ruvio_create`.
@@ -135,6 +145,12 @@ pub extern "C" fn ruvio_invoke(handle: *mut RuvioHandle, request_json: *const c_
         }
     };
     let handle_ref = unsafe { &*handle };
+    // One in-flight dispatch per handle (poison-tolerant: a panicked
+    // earlier dispatch must not wedge the handle forever).
+    let _guard = handle_ref
+        .invoke_lock
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let result = handle_ref.runtime.block_on(dispatch(handle_ref.app.clone(), &request));
     let payload = match result {
         Ok(value) => value,
