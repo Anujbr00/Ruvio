@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 
 use ruvio_storage::{
     assert_sync_allowed, import_legacy_dir, import_ruvio_kv_file, is_secret_key,
+    legacy_data_present,
     read_migration_state, write_migration_state, InMemorySecureStore, JsonFileStore,
     KeyValueStore, MigrationError, MigrationState, SecureStore, SqliteStore, StoreError,
     MIGRATION_STATE_KEY,
@@ -101,7 +102,7 @@ async fn happy_path_completes_and_routes_secrets_to_secure_store() {
         read_migration_state(&target).await.unwrap(),
         MigrationState::Complete
     );
-    assert_sync_allowed(&target).await.unwrap();
+    assert_sync_allowed(&target, false).await.unwrap();
 
     // kv holds prefixed/plain keys only; secrets absent (keys AND values).
     let kv_keys = target.keys().await.unwrap();
@@ -186,7 +187,7 @@ async fn json_store_imports_into_sqlite() {
     );
     // Legacy source untouched, byte-identical.
     assert_eq!(std::fs::read_to_string(&source).unwrap(), before);
-    assert_sync_allowed(&target).await.unwrap();
+    assert_sync_allowed(&target, false).await.unwrap();
 }
 
 #[tokio::test]
@@ -214,7 +215,7 @@ async fn interrupted_import_blocks_sync_across_restart_then_rerun_completes() {
             Some("a")
         );
         assert!(matches!(
-            assert_sync_allowed(&target).await,
+            assert_sync_allowed(&target, false).await,
             Err(StoreError::MigrationBlocked(_))
         ));
     }
@@ -229,7 +230,7 @@ async fn interrupted_import_blocks_sync_across_restart_then_rerun_completes() {
     ));
     assert!(
         matches!(
-            assert_sync_allowed(&target).await,
+            assert_sync_allowed(&target, false).await,
             Err(StoreError::MigrationBlocked(_))
         ),
         "failed migration must still block sync after restart"
@@ -253,7 +254,7 @@ async fn interrupted_import_blocks_sync_across_restart_then_rerun_completes() {
         target.get("watched_m1").await.unwrap().as_deref(),
         Some("true")
     );
-    assert_sync_allowed(&target).await.unwrap();
+    assert_sync_allowed(&target, false).await.unwrap();
     assert_eq!(snapshot(&dir), repaired, "rerun must not modify legacy files");
 }
 
@@ -282,7 +283,7 @@ async fn corrupt_source_from_start_leaves_no_partial_data() {
     // Restart on the JSON file: still blocked.
     let reopened = JsonFileStore::open(kv_path).await.unwrap();
     assert!(matches!(
-        assert_sync_allowed(&reopened).await,
+        assert_sync_allowed(&reopened, false).await,
         Err(StoreError::MigrationBlocked(_))
     ));
 }
@@ -312,7 +313,7 @@ async fn unmapped_store_blocks_completeness_g3() {
         Some("a")
     );
     assert!(matches!(
-        assert_sync_allowed(&target).await,
+        assert_sync_allowed(&target, false).await,
         Err(StoreError::MigrationBlocked(_))
     ));
 
@@ -320,7 +321,7 @@ async fn unmapped_store_blocks_completeness_g3() {
     std::fs::remove_file(dir.join("nuvio_search_history.json")).unwrap();
     let report2 = import_legacy_dir(&dir, &target, &secure).await.unwrap();
     assert!(report2.complete);
-    assert_sync_allowed(&target).await.unwrap();
+    assert_sync_allowed(&target, false).await.unwrap();
 }
 
 #[tokio::test]
@@ -339,7 +340,7 @@ async fn incomplete_state_blocks_sync_after_restart_on_both_backends() {
     let reopened = JsonFileStore::open(json_path).await.unwrap();
     assert_eq!(read_migration_state(&reopened).await.unwrap(), state);
     assert!(matches!(
-        assert_sync_allowed(&reopened).await,
+        assert_sync_allowed(&reopened, false).await,
         Err(StoreError::MigrationBlocked(msg)) if msg.contains("nuvio_watched")
     ));
 
@@ -352,7 +353,7 @@ async fn incomplete_state_blocks_sync_after_restart_on_both_backends() {
     let reopened = SqliteStore::open(db_path).await.unwrap();
     assert_eq!(read_migration_state(&reopened).await.unwrap(), state);
     assert!(matches!(
-        assert_sync_allowed(&reopened).await,
+        assert_sync_allowed(&reopened, false).await,
         Err(StoreError::MigrationBlocked(msg)) if msg.contains("nuvio_watched")
     ));
 
@@ -362,5 +363,162 @@ async fn incomplete_state_blocks_sync_after_restart_on_both_backends() {
         read_migration_state(&fresh).await.unwrap(),
         MigrationState::NotStarted
     );
-    assert_sync_allowed(&fresh).await.unwrap();
+    assert_sync_allowed(&fresh, false).await.unwrap();
+    // Same fresh store, but legacy data exists unimported: blocked.
+    assert!(matches!(
+        assert_sync_allowed(&fresh, true).await,
+        Err(StoreError::MigrationBlocked(msg)) if msg.contains("legacy")
+    ));
+}
+
+#[tokio::test]
+async fn never_imported_legacy_data_blocks_sync() {
+    let tmp = TempDir::new();
+    let dir = legacy_dir(&tmp);
+    // Empty legacy dir: no data, no block.
+    assert!(!legacy_data_present(&dir));
+    // Kotlin SharedPreferences XML present: legacy data exists.
+    write_store(&dir, "nuvio_library.xml", "<map></map>");
+    assert!(legacy_data_present(&dir));
+    // Missing dir: no data.
+    assert!(!legacy_data_present(&tmp.file("does-not-exist")));
+
+    // Fresh destination (no marker) + legacy present => blocked.
+    let target = SqliteStore::open(tmp.file("dest.sqlite3")).await.unwrap();
+    assert_eq!(
+        read_migration_state(&target).await.unwrap(),
+        MigrationState::NotStarted
+    );
+    assert!(matches!(
+        assert_sync_allowed(&target, true).await,
+        Err(StoreError::MigrationBlocked(msg)) if msg.contains("legacy")
+    ));
+    assert_sync_allowed(&target, false).await.unwrap();
+
+    // Once imported (complete marker), legacy presence no longer blocks.
+    write_migration_state(&target, &MigrationState::Complete)
+        .await
+        .unwrap();
+    assert_sync_allowed(&target, true).await.unwrap();
+}
+
+#[tokio::test]
+async fn nested_and_url_secrets_never_reach_kv() {
+    let tmp = TempDir::new();
+    let dir = legacy_dir(&tmp);
+    // Double-encoded JSON document as a string-pref value: secrets nested
+    // inside an object, a nested object, a URL query, and a list element.
+    write_store(
+        &dir,
+        "nuvio_library.json",
+        r#"{"prefs": "{\"theme\":\"dark\",\"api_key\":\"NESTEDKEY\",\"server\":{\"url\":\"https://h/x?token=UTOK&mode=full\",\"password\":\"pw123\"},\"nested_list\":[{\"token\":\"LT\"},{\"label\":\"ok\"}]}"}"#,
+    );
+    // URL with userinfo + secret query param as a plain string value.
+    write_store(
+        &dir,
+        "nuvio_servers.json",
+        r#"{"endpoint": "https://user:s3cret@host:8443/path?api_key=AK&mode=1#frag", "plain": "https://h/no-secrets?x=1"}"#,
+    );
+
+    let target = SqliteStore::open(tmp.file("dest.sqlite3")).await.unwrap();
+    let secure = InMemorySecureStore::default();
+    let report = import_legacy_dir(&dir, &target, &secure).await.unwrap();
+    assert!(report.complete, "{report:?}");
+
+    // kv copy of the nested doc: structure kept, secret fields/params gone.
+    let prefs_text = target.get("library_prefs").await.unwrap().expect("prefs in kv");
+    let prefs: serde_json::Value = serde_json::from_str(&prefs_text).expect("prefs is JSON");
+    assert_eq!(
+        prefs,
+        serde_json::json!({
+            "theme": "dark",
+            "server": {"url": "https://h/x?mode=full"},
+            "nested_list": [{}, {"label": "ok"}]
+        })
+    );
+    for leaked in ["NESTEDKEY", "UTOK", "pw123", "LT"] {
+        assert!(!prefs_text.contains(leaked), "kv leaked {leaked}: {prefs_text}");
+    }
+
+    // URL value: userinfo + secret param stripped, rest intact.
+    assert_eq!(
+        target.get("servers_endpoint").await.unwrap().as_deref(),
+        Some("https://host:8443/path?mode=1#frag")
+    );
+    assert_eq!(
+        target.get("servers_plain").await.unwrap().as_deref(),
+        Some("https://h/no-secrets?x=1")
+    );
+    for key in target.keys().await.unwrap() {
+        if key == MIGRATION_STATE_KEY {
+            continue;
+        }
+        let v = target.get(&key).await.unwrap().unwrap();
+        for leaked in ["s3cret", "AK"] {
+            assert!(!v.contains(leaked), "kv[{key}] leaked {leaked}: {v}");
+        }
+    }
+
+    // Every extracted secret landed in the SecureStore under derived keys.
+    assert_eq!(secure.get("prefs#api_key").await.unwrap().as_deref(), Some("NESTEDKEY"));
+    assert_eq!(
+        secure.get("prefs#server.password").await.unwrap().as_deref(),
+        Some("pw123")
+    );
+    assert_eq!(
+        secure.get("prefs#server.url:token").await.unwrap().as_deref(),
+        Some("UTOK")
+    );
+    assert_eq!(
+        secure.get("prefs#nested_list.0.token").await.unwrap().as_deref(),
+        Some("LT")
+    );
+    assert_eq!(
+        secure.get("endpoint#userinfo").await.unwrap().as_deref(),
+        Some("user:s3cret")
+    );
+    assert_eq!(secure.get("endpoint#api_key").await.unwrap().as_deref(), Some("AK"));
+    assert_eq!(report.secret_keys, 6);
+}
+
+#[tokio::test]
+async fn rerun_after_source_change_picks_up_new_values() {
+    let tmp = TempDir::new();
+    let dir = legacy_dir(&tmp);
+    write_store(
+        &dir,
+        "nuvio_library.json",
+        r#"{"item1": "v1", "item2": "keep"}"#,
+    );
+    write_store(&dir, "nuvio_watched.json", "{broken");
+
+    let target = SqliteStore::open(tmp.file("dest.sqlite3")).await.unwrap();
+    let secure = InMemorySecureStore::default();
+    // First run imports library (v1), then fails on watched.
+    assert!(import_legacy_dir(&dir, &target, &secure).await.is_err());
+    assert_eq!(
+        target.get("library_item1").await.unwrap().as_deref(),
+        Some("v1")
+    );
+
+    // Source changes before the rerun: item1 edited, watched repaired.
+    write_store(
+        &dir,
+        "nuvio_library.json",
+        r#"{"item1": "v2", "item2": "keep"}"#,
+    );
+    write_store(&dir, "nuvio_watched.json", r#"{"m1": "true"}"#);
+    let report = import_legacy_dir(&dir, &target, &secure).await.unwrap();
+    assert!(report.complete, "{report:?}");
+    // Changed value overwritten; identical value skipped.
+    assert_eq!(
+        target.get("library_item1").await.unwrap().as_deref(),
+        Some("v2")
+    );
+    assert_eq!(
+        target.get("library_item2").await.unwrap().as_deref(),
+        Some("keep")
+    );
+    assert_eq!(report.store_counts.get("nuvio_library"), Some(&1));
+    assert_eq!(report.skipped_existing, 1);
 }

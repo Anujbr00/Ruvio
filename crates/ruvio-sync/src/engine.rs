@@ -44,6 +44,13 @@ impl SyncOrchestrator {
         self
     }
 
+    /// Record unimported-legacy presence on the inner client (see
+    /// `SupabaseSyncClient::with_legacy_data_present`).
+    pub fn with_legacy_data_present(mut self, present: bool) -> Self {
+        self.client = self.client.clone().with_legacy_data_present(present);
+        self
+    }
+
     pub fn client(&self) -> &SupabaseSyncClient {
         &self.client
     }

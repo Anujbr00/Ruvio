@@ -58,6 +58,10 @@ pub struct SupabaseSyncClient {
     /// (before any network call) unless it is `complete` (or no
     /// migration was ever started). `None` = ungated (legacy callers).
     migration_store: Option<Arc<dyn KeyValueStore>>,
+    /// Whether unimported legacy data exists (see
+    /// `ruvio_storage::assert_sync_allowed`): with no migration marker
+    /// in the gate store, pushes block while this is true.
+    legacy_data_present: bool,
 }
 
 /// One delta-sync page (rows + next cursor), matching the Kotlin adapters'
@@ -71,11 +75,11 @@ pub struct DeltaPage<T> {
 
 impl SupabaseSyncClient {
     pub fn new(supabase: SupabaseClient) -> Self {
-        Self { supabase, origin_client_id: String::new(), migration_store: None }
+        Self { supabase, origin_client_id: String::new(), migration_store: None, legacy_data_present: false }
     }
 
     pub fn with_origin_client_id(supabase: SupabaseClient, origin_client_id: String) -> Self {
-        Self { supabase, origin_client_id, migration_store: None }
+        Self { supabase, origin_client_id, migration_store: None, legacy_data_present: false }
     }
 
     /// Attach the G1 migration-gate store (see field docs).
@@ -87,13 +91,22 @@ impl SupabaseSyncClient {
         self
     }
 
+    /// Record whether legacy data exists on this device that has not
+    /// been imported yet (shells: `ruvio_storage::legacy_data_present`
+    /// over the legacy dir). Blocks pushes while the gate store has
+    /// no migration marker.
+    pub fn with_legacy_data_present(mut self, present: bool) -> Self {
+        self.legacy_data_present = present;
+        self
+    }
+
     /// G1: refuse pushes/deletes while a migration is incomplete or
     /// failed. Runs before any network call; the state is read from
     /// the persisted store on every call, so a block left by a
     /// previous app run still applies after a restart.
     async fn gate(&self) -> Result<()> {
         if let Some(store) = &self.migration_store {
-            ruvio_storage::assert_sync_allowed(store.as_ref()).await.map_err(|e| {
+            ruvio_storage::assert_sync_allowed(store.as_ref(), self.legacy_data_present).await.map_err(|e| {
                 anyhow::Error::new(SyncError::MigrationBlocked(e.to_string()))
             })?;
         }

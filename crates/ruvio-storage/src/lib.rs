@@ -30,6 +30,7 @@ pub mod sqlite_store;
 
 pub use migration::{
     assert_sync_allowed, import_legacy_dir, import_ruvio_kv_file, is_secret_key,
+    legacy_data_present,
     read_migration_state, write_migration_state, MigrationError, MigrationReport,
     MigrationState, StoreMapping, StoreTarget, DROPPABLE_STORES, MIGRATION_STATE_KEY,
     RUVIO_KV_STORE, STORE_MAPPINGS, UNMAPPED_STORES,

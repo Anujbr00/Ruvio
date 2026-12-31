@@ -75,13 +75,27 @@ pub async fn write_migration_state(
     store.put(MIGRATION_STATE_KEY, &raw).await
 }
 
-/// G1 gate: Ok only when no migration is required (`NotStarted`) or a
-/// migration has completed. Incomplete/Failed (including state left
-/// behind by an interrupted import, possibly from a previous app run)
-/// refuse with [`StoreError::MigrationBlocked`].
-pub async fn assert_sync_allowed(store: &dyn KeyValueStore) -> StoreResult<()> {
+/// G1 gate: Ok only when a migration has completed, or when none is
+/// required. Incomplete/Failed (including state left behind by an
+/// interrupted import, possibly from a previous app run) refuse with
+/// [`StoreError::MigrationBlocked`].
+///
+/// `legacy_data_present` distinguishes "fresh install" from "legacy
+/// data exists but was never imported": with no marker (`NotStarted`)
+/// and legacy data present, sync is **blocked** — the data must be
+/// imported first. Shells compute the flag with
+/// [`legacy_data_present`] over the legacy source dir (Kotlin prefs /
+/// pre-migration export), not the live backend file.
+pub async fn assert_sync_allowed(
+    store: &dyn KeyValueStore,
+    legacy_data_present: bool,
+) -> StoreResult<()> {
     match read_migration_state(store).await? {
-        MigrationState::Complete | MigrationState::NotStarted => Ok(()),
+        MigrationState::Complete => Ok(()),
+        MigrationState::NotStarted if !legacy_data_present => Ok(()),
+        MigrationState::NotStarted => Err(StoreError::MigrationBlocked(
+            "legacy data present but never imported".to_string(),
+        )),
         MigrationState::Incomplete { pending } => Err(StoreError::MigrationBlocked(
             format!("migration incomplete (pending: {})", pending.join(", ")),
         )),
@@ -89,6 +103,22 @@ pub async fn assert_sync_allowed(store: &dyn KeyValueStore) -> StoreResult<()> {
             Err(StoreError::MigrationBlocked(format!("migration failed: {error}")))
         }
     }
+}
+
+/// Does `dir` look like an unimported legacy source (any `.json` store
+/// document or `.xml` SharedPreferences file)? Read-only; false for a
+/// missing/empty dir.
+pub fn legacy_data_present(dir: &Path) -> bool {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return false;
+    };
+    entries.flatten().any(|e| {
+        e.path().is_file()
+            && matches!(
+                e.path().extension().and_then(|x| x.to_str()),
+                Some("json") | Some("xml")
+            )
+    })
 }
 
 /// Where a legacy store's keys land.

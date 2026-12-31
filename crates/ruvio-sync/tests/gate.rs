@@ -85,3 +85,15 @@ async fn failed_migration_blocks_pushes() {
         Some(SyncError::MigrationBlocked(_))
     ));
 }
+
+#[tokio::test]
+async fn unimported_legacy_data_blocks_push_without_marker() {
+    // Fresh gate store (NotStarted) + legacy data present => blocked.
+    let store = Arc::new(MemoryStore::new());
+    let client = client_with_gate(store).with_legacy_data_present(true);
+    let err = client.push_library_items(1, &[]).await.unwrap_err();
+    assert!(matches!(
+        err.downcast_ref::<SyncError>(),
+        Some(SyncError::MigrationBlocked(msg)) if msg.contains("legacy")
+    ));
+}
