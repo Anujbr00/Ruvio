@@ -409,7 +409,7 @@ fn url_suffix(path: &str, param: &str) -> String {
 
 /// Redact one URL substring: strip userinfo and secret-named query
 /// parameters, returning (cleaned_url, [(suffix, secret_text)]).
-fn redact_url(url: &str, path: &str) -> (String, Vec<(String, String)>) {
+fn redact_url(url: &str, path: &str, key: &str) -> (String, Vec<(String, String)>) {
     let mut found: Vec<(String, String)> = Vec::new();
     let Some(scheme_end) = url.find("://").map(|i| i + 3) else {
         return (url.to_string(), found);
@@ -429,7 +429,7 @@ fn redact_url(url: &str, path: &str) -> (String, Vec<(String, String)>) {
             let suffix = url_suffix(path, "userinfo");
             found.push((suffix.clone(), authority[..at].to_string()));
             authority_owned =
-                format!("{SECRET_MARKER_PREFIX}{suffix}@{}", &authority[at + 1..]);
+                format!("{SECRET_MARKER_PREFIX}{key}#{suffix}@{}", &authority[at + 1..]);
             &authority_owned
         }
         None => authority,
@@ -449,7 +449,7 @@ fn redact_url(url: &str, path: &str) -> (String, Vec<(String, String)>) {
                     Some((_, val)) => {
                         let suffix = url_suffix(path, &lname);
                         found.push((suffix.clone(), val.to_string()));
-                        kept.push(format!("{name}={SECRET_MARKER_PREFIX}{suffix}"));
+                        kept.push(format!("{name}={SECRET_MARKER_PREFIX}{key}#{suffix}"));
                     }
                     None => kept.push(pair.to_string()),
                 }
@@ -472,7 +472,7 @@ fn redact_url(url: &str, path: &str) -> (String, Vec<(String, String)>) {
 
 /// Scan a string for the first URL-like span and redact embedded
 /// secrets in it. Non-URL strings pass through unchanged.
-fn redact_url_secrets(s: &str, path: &str) -> (String, Vec<(String, String)>) {
+fn redact_url_secrets(s: &str, path: &str, key: &str) -> (String, Vec<(String, String)>) {
     let Some(pos) = s.find("://") else {
         return (s.to_string(), Vec::new());
     };
@@ -492,7 +492,7 @@ fn redact_url_secrets(s: &str, path: &str) -> (String, Vec<(String, String)>) {
         }
         end += 1;
     }
-    let (cleaned, found) = redact_url(&s[start..end], path);
+    let (cleaned, found) = redact_url(&s[start..end], path, key);
     if found.is_empty() {
         return (s.to_string(), found);
     }
@@ -509,6 +509,7 @@ fn redact_url_secrets(s: &str, path: &str) -> (String, Vec<(String, String)>) {
 fn sanitize_json(
     value: &serde_json::Value,
     path: String,
+    key: &str,
     found: &mut Vec<(String, String)>,
 ) -> serde_json::Value {
     match value {
@@ -522,17 +523,17 @@ fn sanitize_json(
                         out.insert(
                             k.clone(),
                             serde_json::Value::String(format!(
-                                "{SECRET_MARKER_PREFIX}{child}"
+                                "{SECRET_MARKER_PREFIX}{key}#{child}"
                             )),
                         );
                     } else {
                         out.insert(
                             k.clone(),
-                            serde_json::json!({ SECRET_REF_KEY: child }),
+                            serde_json::json!({ SECRET_REF_KEY: format!("{key}#{child}") }),
                         );
                     }
                 } else {
-                    out.insert(k.clone(), sanitize_json(v, child, found));
+                    out.insert(k.clone(), sanitize_json(v, child, key, found));
                 }
             }
             serde_json::Value::Object(out)
@@ -541,11 +542,11 @@ fn sanitize_json(
             items
                 .iter()
                 .enumerate()
-                .map(|(i, v)| sanitize_json(v, join_path(&path, &i.to_string()), found))
+                .map(|(i, v)| sanitize_json(v, join_path(&path, &i.to_string()), key, found))
                 .collect(),
         ),
         serde_json::Value::String(s) => {
-            let (cleaned, url_found) = redact_url_secrets(s, &path);
+            let (cleaned, url_found) = redact_url_secrets(s, &path, key);
             found.extend(url_found);
             serde_json::Value::String(cleaned)
         }
@@ -556,12 +557,12 @@ fn sanitize_json(
 /// Split a stored text value into (kv-safe text, extracted secrets as
 /// (path-suffix, secret_text)). Values containing no secrets come back
 /// byte-identical (verbatim fidelity for the common case).
-pub(crate) fn sanitize_value_text(text: &str) -> (String, Vec<(String, String)>) {
+pub(crate) fn sanitize_value_text(key: &str, text: &str) -> (String, Vec<(String, String)>) {
     if let Ok(v) = serde_json::from_str::<serde_json::Value>(text) {
         match &v {
             serde_json::Value::Object(_) | serde_json::Value::Array(_) => {
                 let mut found = Vec::new();
-                let cleaned = sanitize_json(&v, String::new(), &mut found);
+                let cleaned = sanitize_json(&v, String::new(), key, &mut found);
                 if found.is_empty() {
                     (text.to_string(), found)
                 } else {
@@ -569,7 +570,7 @@ pub(crate) fn sanitize_value_text(text: &str) -> (String, Vec<(String, String)>)
                 }
             }
             serde_json::Value::String(inner) => {
-                let (cleaned, found) = redact_url_secrets(inner, "");
+                let (cleaned, found) = redact_url_secrets(inner, "", key);
                 if found.is_empty() {
                     (text.to_string(), found)
                 } else {
@@ -579,7 +580,7 @@ pub(crate) fn sanitize_value_text(text: &str) -> (String, Vec<(String, String)>)
             _ => (text.to_string(), Vec::new()),
         }
     } else {
-        redact_url_secrets(text, "")
+        redact_url_secrets(text, "", key)
     }
 }
 
@@ -674,7 +675,7 @@ fn build_plan(
         if secure_all || is_secret_key(key) {
             ops.push(PlannedWrite::Secure { key: key.clone(), text });
         } else {
-            let (kv_text, found) = sanitize_value_text(&text);
+            let (kv_text, found) = sanitize_value_text(key, &text);
             for (suffix, secret_text) in found {
                 ops.push(PlannedWrite::Secure {
                     key: format!("{key}#{suffix}"),

@@ -199,7 +199,7 @@ impl KeyValueStore for RehydratingStore {
             self.secure.put(key, value).await?;
             return self.inner.put(key, &format!("{SECRET_MARKER_PREFIX}{key}")).await;
         }
-        let (kv_text, found) = sanitize_value_text(value);
+        let (kv_text, found) = sanitize_value_text(key, value);
         for (suffix, secret) in &found {
             self.secure.put(&format!("{key}#{suffix}"), secret).await?;
         }
