@@ -1,0 +1,5 @@
+{
+  "kind": "manifest",
+  "manifestUrl": "https://example.com/addons/manifest.json",
+  "payload": "{\n  \"id\": \"org.example.full\",\n  \"name\": \"Exämple Ãddon 🎬\",\n  \"version\": \"1.2.3\",\n  \"description\": \"Ünïcode déscription — テスト\",\n  \"logo\": \"img/logo.png\",\n  \"types\": [\"movie\", \"series\"],\n  \"idPrefixes\": [\"tt\"],\n  \"resources\": [\n    {\"name\": \"stream\", \"types\": [\"movie\"], \"idPrefixes\": [\"tt\"]},\n    {\"name\": \"catalog\"}\n  ],\n  \"catalogs\": [\n    {\n      \"type\": \"movie\",\n      \"id\": \"top\",\n      \"name\": \"Töp ☃\",\n      \"extra\": [\n        {\"name\": \"genre\", \"isRequired\": true, \"options\": [\"Action\", \"Drama\"], \"optionsLimit\": 2, \"default\": \"Action\"},\n        {\"name\": \"skip\"}\n      ],\n      \"extraRequired\": [\"genre\", \"\"],\n      \"showInHome\": true\n    }\n  ],\n  \"behaviorHints\": {\"configurable\": true, \"adult\": true},\n  \"unknownKey\": {\"nested\": [1, 2, 3]}\n}"
+}

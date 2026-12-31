@@ -1,0 +1,6 @@
+{
+  "kind": "stream",
+  "addonName": "Probe Addon",
+  "addonId": "addon:probe",
+  "payload": "{\"streams\": [{\"url\": \"https://x/subs\", \"subtitles\": [\n  {\"url\": \" https://s/1.vtt \", \"lang\": \"en\", \"label\": \"English\"},\n  {\"url\": \"https://s/2.vtt\", \"language\": \"fr\", \"name\": \"Français\"},\n  {\"url\": \"https://s/3.vtt\"},\n  {\"language\": \"de\"},\n  {\"url\": \"\", \"lang\": \"it\"},\n  \"junk\",\n  {\"url\": \"https://s/4.vtt\", \"lang\": \"  \", \"language\": \" es \", \"label\": \"  \", \"name\": \"Español\"}\n]}]}"
+}

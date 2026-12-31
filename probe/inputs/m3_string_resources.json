@@ -1,0 +1,5 @@
+{
+  "kind": "manifest",
+  "manifestUrl": "https://example.org/str/manifest.json",
+  "payload": "{\n  \"id\": \"org.example.strres\",\n  \"name\": \"String Resources\",\n  \"version\": \"2.0\",\n  \"types\": [\"series\"],\n  \"idPrefixes\": [\"tmdb:\"],\n  \"resources\": [\"stream\", \"catalog\", \"\"],\n  \"catalogs\": [\n    {\"type\": \"series\", \"id\": \"cat1\", \"extraRequired\": [1, \"x\", null, \"  \"]}\n  ]\n}"
+}

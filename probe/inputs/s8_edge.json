@@ -1,0 +1,7 @@
+{
+  "kind": "stream",
+  "addonName": "Probe Addon",
+  "addonId": "addon:probe",
+  "payload": "{\"streams\": [\n  {\"name\": null, \"title\": null},\n  null, \"x\", 42,\n  {\"nzbUrl\": \" https://nzb.example/x.nzb \", \"servers\": [\"news.example.com\", \"\", 9], \"fileMustInclude\": \"pack\", \"type\": \"  \"}\n]}",
+  "addonLogo": "https://example.com/logo.png"
+}

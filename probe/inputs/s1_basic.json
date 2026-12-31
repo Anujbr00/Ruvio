@@ -1,0 +1,6 @@
+{
+  "kind": "stream",
+  "addonName": "Probe Addon",
+  "addonId": "addon:probe",
+  "payload": "{\"streams\": [{\"name\": \"Streamy\", \"title\": \"Tít le \\u2603\", \"url\": \"https://x/v.mkv\", \"fileIdx\": \"2\", \"type\": \"Movie\", \"sources\": [\"a.com\", \"\", null, 42, \"b.com\"]}]}"
+}

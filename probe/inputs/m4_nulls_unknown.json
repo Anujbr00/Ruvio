@@ -1,0 +1,5 @@
+{
+  "kind": "manifest",
+  "manifestUrl": "https://example.org/nulls.json",
+  "payload": "{\n  \"id\": \"org.example.nulls\",\n  \"name\": \"Nulls\",\n  \"version\": \"1\",\n  \"description\": null,\n  \"logo\": null,\n  \"types\": [null, 42, \"  \", \"movie\"],\n  \"idPrefixes\": [\"tt\", null],\n  \"resources\": [{\"name\": \"stream\", \"types\": null, \"idPrefixes\": \"tt\"}],\n  \"catalogs\": [\n    {\"type\": \"movie\", \"id\": \"c\", \"name\": null,\n     \"extra\": [{\"name\": \"opt\", \"isRequired\": \"yes\", \"options\": [null, \"a\", \"\", 7], \"optionsLimit\": \"3\", \"default\": true}],\n     \"showInHome\": \"yes\"}\n  ],\n  \"behaviorHints\": null\n}"
+}

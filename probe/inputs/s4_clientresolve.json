@@ -1,0 +1,6 @@
+{
+  "kind": "stream",
+  "addonName": "Probe Addon",
+  "addonId": "addon:probe",
+  "payload": "{\"streams\": [{\"clientResolve\": {\"type\": \"debrid\", \"infoHash\": \"abcdef0123456789abcdef0123456789abcdef01\", \"fileIdx\": 1, \"magnetUri\": \"magnet:?xt=urn:btih:abc\", \"sources\": [\"tracker:udp://t.example/ann\"], \"torrentName\": \"Torrent.Name\", \"filename\": \"movie.mkv\", \"mediaType\": \"movie\", \"mediaId\": \"tmdb:1\", \"mediaOnlyId\": \"99\", \"title\": \"CR Title\", \"season\": \"2\", \"episode\": 3, \"service\": \"realdebrid\", \"serviceIndex\": 0, \"serviceExtension\": \"mkv\", \"isCached\": true, \"unknownCR\": 1, \"stream\": {\"raw\": {\"torrentName\": \"Raw.Torrent\", \"filename\": \"raw.mkv\", \"size\": \"999\", \"folderSize\": 5, \"tracker\": \"udp://tracker.example\", \"indexer\": \"idx\", \"network\": \"net\", \"parsed\": {\"raw_title\": \"Raw Title\", \"parsed_title\": \"Parsed Title\", \"year\": \"2024\", \"resolution\": \"2160p\", \"seasons\": [1, 2, \"x\"], \"episodes\": [3], \"quality\": \"WEB-DL\", \"hdr\": [\"DV\"], \"codec\": \"hevc\", \"audio\": [\"Atmos\"], \"channels\": [\"5.1\"], \"languages\": [\"en\"], \"group\": \"GRP\", \"network\": \"NF\", \"edition\": \"DC\", \"duration\": 7200000, \"bit_depth\": \"10\", \"extended\": true, \"theatrical\": false, \"remastered\": 1, \"mystery\": \"ignored\"}}}}}]}"
+}
