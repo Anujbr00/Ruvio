@@ -57,17 +57,20 @@ jobs:
       - name: Stage verbatim sources + shims + harness (record hashes)
         run: |
           set -e
-          mkdir -p build/src build/gen
+          mkdir -p build/srcA build/srcB build/gen
           S=composeApp/src/commonMain/kotlin/com/nuvio/app/features
           A=composeApp/src/androidMain/kotlin/com/nuvio/app/features
-          cp "$S/player/PlayerLanguagePreferences.kt" "$S/player/PlayerSubtitleCueParser.kt" "$S/player/AddonSubtitleLoader.kt" build/src/
-          cp "$A/player/OpenSubtitlesHasher.kt" build/src/
-          cp "$S/addons/AddonModels.kt" "$S/addons/AddonTransportUrls.kt" "$S/addons/AddonHttpClient.kt" build/src/
-          cp "$S/catalog/CatalogData.kt" build/src/
-          cp "$S/streams/StreamModels.kt" "$S/streams/StreamClearKeys.kt" build/src/
-          cp "$S/home/HomeCatalogParser.kt" "$S/home/HomeModels.kt" build/src/
-          cp "$S/details/MetaDetailsParser.kt" "$S/details/MetaDetailsModels.kt" "$S/details/RuntimeFormat.kt" "$S/details/SeriesSeasonSupport.kt" build/src/
-          cp probe/harness/shims/*.kt parity/harness/shims/*.kt parity/harness/ParityMain.kt build/src/
+          cp "$S/player/PlayerLanguagePreferences.kt" "$S/player/PlayerSubtitleCueParser.kt" "$S/player/AddonSubtitleLoader.kt" build/srcA/
+          cp "$A/player/OpenSubtitlesHasher.kt" build/srcA/
+          cp "$S/addons/AddonModels.kt" "$S/addons/AddonTransportUrls.kt" "$S/addons/AddonHttpClient.kt" build/srcA/
+          cp "$S/catalog/CatalogData.kt" build/srcA/
+          cp "$S/streams/StreamModels.kt" "$S/streams/StreamClearKeys.kt" build/srcA/
+          cp "$S/home/HomeCatalogParser.kt" "$S/home/HomeModels.kt" build/srcA/
+          cp "$S/details/MetaDetailsParser.kt" "$S/details/MetaDetailsModels.kt" "$S/details/RuntimeFormat.kt" "$S/details/SeriesSeasonSupport.kt" build/srcA/
+          cp probe/harness/shims/*.kt parity/harness/shims/*.kt parity/harness/ParityMain.kt build/srcA/
+          # PLP's expect object needs its actual in a separate module
+          # (kotlinc-jvm rejects same-module expect/actual pairs).
+          mv build/srcA/DeviceLanguage.kt build/srcB/
           for f in player/PlayerLanguagePreferences.kt player/PlayerSubtitleCueParser.kt player/AddonSubtitleLoader.kt addons/AddonModels.kt addons/AddonTransportUrls.kt addons/AddonHttpClient.kt catalog/CatalogData.kt streams/StreamModels.kt streams/StreamClearKeys.kt home/HomeCatalogParser.kt home/HomeModels.kt details/MetaDetailsParser.kt details/MetaDetailsModels.kt details/RuntimeFormat.kt details/SeriesSeasonSupport.kt player/PlayerScreenRuntimeSourceActions.kt servers/ServerModels.kt player/SubtitleAudioModels.kt; do
             sha256sum "$S/$f"
           done > build/SOURCES.sha256
@@ -83,7 +86,7 @@ jobs:
           fi
           sha256sum -c parity/SOURCES.sha256
 
-      - name: Compile parity harness (verbatim sources + shims + harness)
+      - name: Compile parity harness (common module, then platform actual module)
         run: |
           set -o pipefail
           SER_PLUGIN=$(find /tmp/kotlinc/lib -name 'kotlinx-serialization-compiler-plugin*.jar' | head -n 1)
@@ -94,13 +97,22 @@ jobs:
             -opt-in=kotlin.io.encoding.ExperimentalEncodingApi \
             -Xmulti-platform \
             -Xexpect-actual-classes \
-            build/src/*.kt -include-runtime -d build/parity.jar 2>&1 | tee build/build.log
+            -module-name paritycommon \
+            build/srcA/*.kt -include-runtime -d build/common.jar 2>&1 | tee build/build.log
+          /tmp/kotlinc/bin/kotlinc \
+            -cp build/common.jar:/tmp/jars/ser-json.jar:/tmp/jars/ser-core.jar:/tmp/jars/coroutines.jar \
+            -Xplugin="$SER_PLUGIN" \
+            -Xmulti-platform \
+            -Xexpect-actual-classes \
+            -module-name parityplatform \
+            -Xfriend-modules=paritycommon \
+            build/srcB/*.kt -d build/platform.jar 2>&1 | tee -a build/build.log
 
       - name: Run parity harness over fixtures
         if: success()
         run: |
           set -o pipefail
-          java -cp build/parity.jar:/tmp/jars/ser-json.jar:/tmp/jars/ser-core.jar:/tmp/jars/coroutines.jar \
+          java -cp build/common.jar:build/platform.jar:/tmp/jars/ser-json.jar:/tmp/jars/ser-core.jar:/tmp/jars/coroutines.jar \
             parityharness.ParityMainKt parity/fixtures build/gen 2>&1 | tee build/run.log
           ls -laR build/gen
 
@@ -144,9 +156,9 @@ jobs:
           git add parity-diag
           if ! git diff --cached --quiet; then
             git commit -q -m "TEMP parity diag logs (remove after bootstrap)"
-            git fetch -q origin "${{ github.ref_name }}"
-            git rebase -X theirs FETCH_HEAD
-            git push -q origin "HEAD:refs/heads/${{ github.ref_name }}"
+            for attempt in 1 2 3; do
+              git fetch -q origin "${{ github.ref_name }}" && git rebase -X theirs FETCH_HEAD && git push -q origin "HEAD:refs/heads/${{ github.ref_name }}" && break || sleep 5
+            done
           fi
 
       - name: Upload parity output artifact

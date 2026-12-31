@@ -70,9 +70,9 @@ jobs:
           git add rust-diag
           if ! git diff --cached --quiet; then
             git commit -q -m "TEMP rust diag log (remove after bootstrap)"
-            git fetch -q origin "${{ github.ref_name }}"
-            git rebase -X theirs FETCH_HEAD
-            git push -q origin "HEAD:refs/heads/${{ github.ref_name }}"
+            for attempt in 1 2 3; do
+              git fetch -q origin "${{ github.ref_name }}" && git rebase -X theirs FETCH_HEAD && git push -q origin "HEAD:refs/heads/${{ github.ref_name }}" && break || sleep 5
+            done
           fi
 
   test:
