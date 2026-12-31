@@ -1,0 +1,101 @@
+{
+    "case": "s17_seasons_string_numbers",
+    "kind": "stream",
+    "result": [
+        {
+            "name": null,
+            "title": null,
+            "description": null,
+            "url": null,
+            "infoHash": null,
+            "fileIdx": null,
+            "externalUrl": null,
+            "ytId": null,
+            "sources": [],
+            "sourceName": null,
+            "addonName": "Probe Addon",
+            "addonId": "addon:probe",
+            "addonLogo": null,
+            "streamType": null,
+            "behaviorHints": {
+                "bingeGroup": null,
+                "notWebReady": false,
+                "videoHash": null,
+                "videoSize": null,
+                "filename": null,
+                "proxyHeaders": null,
+                "clearKeys": null
+            },
+            "clientResolve": {
+                "type": "debrid",
+                "infoHash": null,
+                "fileIdx": null,
+                "magnetUri": null,
+                "sources": [],
+                "torrentName": null,
+                "filename": null,
+                "mediaType": null,
+                "mediaId": null,
+                "mediaOnlyId": null,
+                "title": null,
+                "season": null,
+                "episode": null,
+                "service": "svc",
+                "serviceIndex": null,
+                "serviceExtension": null,
+                "isCached": true,
+                "stream": {
+                    "raw": {
+                        "torrentName": null,
+                        "filename": null,
+                        "size": null,
+                        "folderSize": null,
+                        "tracker": null,
+                        "indexer": null,
+                        "network": null,
+                        "parsed": {
+                            "rawTitle": null,
+                            "parsedTitle": null,
+                            "year": null,
+                            "resolution": null,
+                            "seasons": [
+                                1,
+                                2
+                            ],
+                            "episodes": [
+                                3
+                            ],
+                            "quality": null,
+                            "hdr": [],
+                            "codec": null,
+                            "audio": [],
+                            "channels": [],
+                            "languages": [],
+                            "group": null,
+                            "network": null,
+                            "edition": null,
+                            "duration": null,
+                            "bitDepth": null,
+                            "extended": null,
+                            "theatrical": null,
+                            "remastered": null,
+                            "unrated": null
+                        }
+                    }
+                }
+            },
+            "debridCacheStatus": null,
+            "externalSubtitles": [],
+            "badges": [],
+            "serverTarget": null,
+            "usenetLabel": null,
+            "debridResolved": false,
+            "nzbUrl": null,
+            "nzbServers": [],
+            "fileMustInclude": null,
+            "publishedAt": null,
+            "usenetSeason": null,
+            "usenetEpisode": null
+        }
+    ]
+}

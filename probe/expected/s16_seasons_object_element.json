@@ -1,0 +1,10 @@
+{
+    "case": "s16_seasons_object_element",
+    "kind": "stream",
+    "result": {
+        "error": {
+            "type": "java.lang.IllegalArgumentException",
+            "message": "Element class kotlinx.serialization.json.JsonObject is not a JsonPrimitive"
+        }
+    }
+}

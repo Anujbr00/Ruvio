@@ -1,0 +1,10 @@
+{
+    "case": "m9_resources_array_element",
+    "kind": "manifest",
+    "result": {
+        "error": {
+            "type": "java.lang.IllegalArgumentException",
+            "message": "Element class kotlinx.serialization.json.JsonArray is not a JsonObject"
+        }
+    }
+}
