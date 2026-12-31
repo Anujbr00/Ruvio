@@ -11,8 +11,16 @@ fn obj(v: &Value) -> Result<&Map<String, Value>> {
     v.as_object().ok_or_else(|| anyhow!("expected JSON object"))
 }
 
+/// Kotlin `optionalString`: `jsonPrimitive.contentOrNull` -- strings
+/// verbatim, numbers/booleans by lexeme, null -> None. (Non-primitives
+/// throw in Kotlin; Rust yields None -- accepted deviation, see probe.)
 fn opt_string(o: &Map<String, Value>, name: &str) -> Option<String> {
-    o.get(name).and_then(|v| v.as_str()).map(|s| s.to_string())
+    match o.get(name)? {
+        Value::String(s) => Some(s.clone()),
+        Value::Number(n) => Some(n.to_string()),
+        Value::Bool(b) => Some(b.to_string()),
+        _ => None,
+    }
 }
 
 fn req_string(o: &Map<String, Value>, name: &str) -> Result<String> {
@@ -26,9 +34,15 @@ fn string_list(o: &Map<String, Value>, name: &str) -> Vec<String> {
         .and_then(|v| v.as_array())
         .map(|arr| {
             arr.iter()
-                .filter_map(|e| e.as_str())
+                // Kotlin: jsonPrimitive.contentOrNull per element (lexeme
+                // coercion for numbers/booleans; nulls dropped).
+                .filter_map(|e| match e {
+                    Value::String(s) => Some(s.clone()),
+                    Value::Number(n) => Some(n.to_string()),
+                    Value::Bool(b) => Some(b.to_string()),
+                    _ => None,
+                })
                 .filter(|s| !s.trim().is_empty())
-                .map(|s| s.to_string())
                 .collect()
         })
         .unwrap_or_default()
@@ -51,10 +65,13 @@ fn primitive_content(o: &Map<String, Value>, name: &str) -> Option<String> {
     }
 }
 
+/// Kotlin `JsonObject.int`: `contentOrNull?.toIntOrNull()` -- primitive
+/// content parsed as Int with NO trim (" 3" -> None, "1.0" -> None,
+/// out-of-Int-range -> None).
 fn int_field(o: &Map<String, Value>, name: &str) -> Option<i64> {
     match o.get(name)? {
-        Value::Number(n) => n.as_i64().or_else(|| n.as_f64().map(|f| f as i64)),
-        Value::String(s) => s.trim().parse::<i64>().ok(),
+        Value::String(s) => s.parse::<i32>().ok().map(i64::from),
+        Value::Number(n) => n.to_string().parse::<i32>().ok().map(i64::from),
         _ => None,
     }
 }
@@ -164,13 +181,18 @@ pub fn parse_manifest_str(manifest_url: &str, payload: &str) -> Result<AddonMani
     parse_manifest(manifest_url, &value)
 }
 
-/// Ports Kotlin `resolveAgainstManifest`.
+/// Ports Kotlin `resolveAgainstManifest` literally -- including its
+/// origin-extraction quirk: `origin` is the substring before the first
+/// '/', which for an absolute manifest URL is just the scheme ("https:"),
+/// so the scheme://host branch never fires in practice and
+/// root-relative logos resolve against the manifest's directory. The
+/// probe golden files (m5_root_logo) lock in this behavior.
 pub fn resolve_against_manifest(value: &str, manifest_url: &str) -> String {
     if value.starts_with("http://") || value.starts_with("https://") || value.starts_with("data:") {
         return value.to_string();
     }
-    if let Some(rest) = value.strip_prefix("//") {
-        return format!("https:{rest}");
+    if value.starts_with("//") {
+        return format!("https:{value}");
     }
     let manifest_base = manifest_url
         .split('?')
@@ -179,10 +201,14 @@ pub fn resolve_against_manifest(value: &str, manifest_url: &str) -> String {
         .rsplit_once('/')
         .map(|(head, _)| head.to_string())
         .unwrap_or_default();
-    if let Some(_suffix) = value.strip_prefix('/') {
-        // scheme://host + value
-        if let Some((scheme, rest)) = manifest_base.split_once("://") {
-            let host = rest.split('/').next().unwrap_or(rest);
+    if value.starts_with('/') {
+        let origin = manifest_base.split('/').next().unwrap_or(&manifest_base);
+        if origin.contains("://") {
+            let scheme = origin.split("://").next().unwrap_or(origin);
+            let host = manifest_base
+                .split_once("://")
+                .map(|(_, rest)| rest.split('/').next().unwrap_or(rest))
+                .unwrap_or(&manifest_base);
             return format!("{scheme}://{host}{value}");
         }
         return format!("{manifest_base}{value}");
@@ -317,9 +343,11 @@ mod tests {
             resolve_against_manifest("logo.png", "https://a.b/path/manifest.json"),
             "https://a.b/path/logo.png"
         );
+        // Kotlin-literal behavior (probe m5): origin is "https:" (no
+        // "://"), so root-relative logos resolve against the manifest dir.
         assert_eq!(
             resolve_against_manifest("/logo.png", "https://a.b/path/manifest.json"),
-            "https://a.b/logo.png"
+            "https://a.b/path/logo.png"
         );
     }
 }

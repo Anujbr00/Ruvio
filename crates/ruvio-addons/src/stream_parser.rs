@@ -1,21 +1,40 @@
 //! Stream payload parsing.
-//! Port of `features/streams/StreamParser.kt` (+ `StreamClearKeys.kt` helper
-//! semantics via `StreamBehaviorHints::clear_key_pairs` in ruvio-models).
+//! Port of `features/streams/StreamParser.kt` (+ `StreamClearKeys.kt`).
 
 use serde_json::{Map, Value};
 
 use ruvio_models::*;
 
-fn s(o: &Map<String, Value>, name: &str) -> Option<String> {
-    o.get(name).and_then(|v| v.as_str()).map(|v| v.to_string())
-}
-
-fn i64_field(o: &Map<String, Value>, name: &str) -> Option<i64> {
-    match o.get(name)? {
-        Value::Number(n) => n.as_i64().or_else(|| n.as_f64().map(|f| f as i64)),
-        Value::String(v) => v.trim().parse::<i64>().ok(),
+/// Content of a primitive JSON value the way kotlinx `contentOrNull`
+/// sees it: strings verbatim, numbers/booleans by lexeme, null -> None.
+/// (Kotlin throws on non-primitives here; Rust yields None -- accepted
+/// deviation, see probe README.)
+fn primitive_content(v: &Value) -> Option<String> {
+    match v {
+        Value::String(s) => Some(s.clone()),
+        Value::Number(n) => Some(n.to_string()),
+        Value::Bool(b) => Some(b.to_string()),
         _ => None,
     }
+}
+
+fn s(o: &Map<String, Value>, name: &str) -> Option<String> {
+    o.get(name).and_then(primitive_content)
+}
+
+/// Kotlin `JsonObject.int`: primitive content parsed as Int, no trim,
+/// Int-range only.
+fn int_field(o: &Map<String, Value>, name: &str) -> Option<i64> {
+    o.get(name)
+        .and_then(primitive_content)?
+        .parse::<i32>()
+        .ok()
+        .map(i64::from)
+}
+
+/// Kotlin `JsonObject.long`: same shape as `int`, Long range.
+fn long_field(o: &Map<String, Value>, name: &str) -> Option<i64> {
+    o.get(name).and_then(primitive_content)?.parse::<i64>().ok()
 }
 
 fn bool_field(o: &Map<String, Value>, name: &str) -> Option<bool> {
@@ -27,9 +46,8 @@ fn string_list(o: &Map<String, Value>, name: &str) -> Vec<String> {
         .and_then(|v| v.as_array())
         .map(|arr| {
             arr.iter()
-                .filter_map(|e| e.as_str())
+                .filter_map(|e| primitive_content(e))
                 .filter(|v| !v.trim().is_empty())
-                .map(|v| v.to_string())
                 .collect()
         })
         .unwrap_or_default()
@@ -44,7 +62,11 @@ fn int_list(o: &Map<String, Value>, name: &str) -> Vec<i64> {
 
 fn string_map(o: &Map<String, Value>) -> std::collections::BTreeMap<String, String> {
     o.iter()
-        .filter_map(|(k, v)| v.as_str().filter(|s| !s.trim().is_empty()).map(|s| (k.clone(), s.to_string())))
+        .filter_map(|(k, v)| {
+            primitive_content(v)
+                .filter(|s| !s.trim().is_empty())
+                .map(|s| (k.clone(), s))
+        })
         .collect()
 }
 
@@ -85,9 +107,9 @@ fn client_resolve_of(o: &Map<String, Value>) -> Option<StreamClientResolve> {
     let stream = cr.get("stream").and_then(|v| v.as_object()).map(|stream_obj| {
         let raw = stream_obj.get("raw").and_then(|v| v.as_object()).map(|raw_obj| {
             let parsed = raw_obj.get("parsed").and_then(|v| v.as_object()).map(|p| StreamClientResolveParsed {
-                raw_title: s(p, "rawTitle"),
-                parsed_title: s(p, "parsedTitle"),
-                year: i64_field(p, "year"),
+                raw_title: s(p, "raw_title"),
+                parsed_title: s(p, "parsed_title"),
+                year: int_field(p, "year"),
                 resolution: s(p, "resolution"),
                 seasons: int_list(p, "seasons"),
                 episodes: int_list(p, "episodes"),
@@ -100,8 +122,8 @@ fn client_resolve_of(o: &Map<String, Value>) -> Option<StreamClientResolve> {
                 group: s(p, "group"),
                 network: s(p, "network"),
                 edition: s(p, "edition"),
-                duration: i64_field(p, "duration"),
-                bit_depth: s(p, "bitDepth"),
+                duration: long_field(p, "duration"),
+                bit_depth: s(p, "bit_depth"),
                 extended: bool_field(p, "extended"),
                 theatrical: bool_field(p, "theatrical"),
                 remastered: bool_field(p, "remastered"),
@@ -110,8 +132,8 @@ fn client_resolve_of(o: &Map<String, Value>) -> Option<StreamClientResolve> {
             StreamClientResolveRaw {
                 torrent_name: s(raw_obj, "torrentName"),
                 filename: s(raw_obj, "filename"),
-                size: i64_field(raw_obj, "size"),
-                folder_size: i64_field(raw_obj, "folderSize"),
+                size: long_field(raw_obj, "size"),
+                folder_size: long_field(raw_obj, "folderSize"),
                 tracker: s(raw_obj, "tracker"),
                 indexer: s(raw_obj, "indexer"),
                 network: s(raw_obj, "network"),
@@ -123,7 +145,7 @@ fn client_resolve_of(o: &Map<String, Value>) -> Option<StreamClientResolve> {
     Some(StreamClientResolve {
         resolve_type: s(cr, "type"),
         info_hash: s(cr, "infoHash"),
-        file_idx: i64_field(cr, "fileIdx"),
+        file_idx: int_field(cr, "fileIdx"),
         magnet_uri: s(cr, "magnetUri"),
         sources: string_list(cr, "sources"),
         torrent_name: s(cr, "torrentName"),
@@ -132,30 +154,114 @@ fn client_resolve_of(o: &Map<String, Value>) -> Option<StreamClientResolve> {
         media_id: s(cr, "mediaId"),
         media_only_id: s(cr, "mediaOnlyId"),
         title: s(cr, "title"),
-        season: i64_field(cr, "season"),
-        episode: i64_field(cr, "episode"),
+        season: int_field(cr, "season"),
+        episode: int_field(cr, "episode"),
         service: s(cr, "service"),
-        service_index: i64_field(cr, "serviceIndex"),
+        service_index: int_field(cr, "serviceIndex"),
         service_extension: s(cr, "serviceExtension"),
         is_cached: bool_field(cr, "isCached"),
         stream,
     })
 }
 
-/// ClearKeys arrive as `kid:key,kid:key` string or object map — normalize to
-/// the string form Kotlin's `toStreamClearKeys()` produces.
+/// Port of `JsonElement?.toStreamClearKeys()` (StreamClearKeys.kt):
+/// accepts a `{kid: key}` object, a `[{kid, k}]` array, or a
+/// `kid:key,...` string; each side must be hex (UUID dashes allowed) or
+/// base64/base64url decoding to 16 bytes. Invalid pairs are dropped,
+/// duplicates removed, output is lowercase hex `kid:key,...` or null.
 fn clear_keys_of(hints: &Map<String, Value>) -> Option<String> {
-    match hints.get("clearKeys")? {
-        Value::String(v) => Some(v.clone()).filter(|v| !v.trim().is_empty()),
-        Value::Object(map) => {
-            let pairs: Vec<String> = map
-                .iter()
-                .filter_map(|(k, v)| v.as_str().map(|key| format!("{k}:{key}")))
-                .collect();
-            (!pairs.is_empty()).then(|| pairs.join(","))
+    let raw = hints.get("clearKeys")?;
+    let pairs: Vec<(Option<String>, Option<String>)> = match raw {
+        Value::Object(map) => map
+            .iter()
+            .map(|(kid, key)| (Some(kid.clone()), primitive_content(key)))
+            .collect(),
+        Value::Array(arr) => arr
+            .iter()
+            .filter_map(|entry| entry.as_object())
+            .map(|o| {
+                (
+                    o.get("kid").and_then(primitive_content),
+                    o.get("k").and_then(primitive_content),
+                )
+            })
+            .collect(),
+        // JsonPrimitive (incl. null -> empty): split on ','/';', then on
+        // the first ':' (missing ':' -> key is "").
+        _ => {
+            let text = primitive_content(raw).unwrap_or_default();
+            text.split(|c: char| c == ',' || c == ';')
+                .map(|pair| match pair.split_once(':') {
+                    Some((kid, key)) => (Some(kid.to_string()), Some(key.to_string())),
+                    None => (Some(pair.to_string()), Some(String::new())),
+                })
+                .collect()
         }
-        _ => None,
+    };
+    let mut out: Vec<String> = Vec::new();
+    for (kid, key) in pairs {
+        if let (Some(k), Some(v)) = (
+            clear_key_hex(kid.as_deref()),
+            clear_key_hex(key.as_deref()),
+        ) {
+            let pair = format!("{k}:{v}");
+            if !out.contains(&pair) {
+                out.push(pair);
+            }
+        }
     }
+    (!out.is_empty()).then(|| out.join(","))
+}
+
+fn clear_key_hex(value: Option<&str>) -> Option<String> {
+    let text = value.unwrap_or("").trim();
+    let hex: String = text.chars().filter(|c| *c != '-').collect();
+    if hex.len() == 32 && hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Some(hex.to_ascii_lowercase());
+    }
+    let bytes = base64url_decode(&text.replace('+', "-").replace('/', "_"))?;
+    (bytes.len() == 16).then(|| bytes.iter().map(|b| format!("{b:02x}")).collect())
+}
+
+/// Base64url decode with optional padding (Kotlin:
+/// `Base64.UrlSafe.withPadding(ABSENT_OPTIONAL)`). None on invalid input.
+fn base64url_decode(text: &str) -> Option<Vec<u8>> {
+    let bytes = text.as_bytes();
+    let mut end = bytes.len();
+    let mut pad = 0usize;
+    while end > 0 && bytes[end - 1] == b'=' {
+        end -= 1;
+        pad += 1;
+        if pad > 2 {
+            return None;
+        }
+    }
+    let core = &bytes[..end];
+    if core.len() % 4 == 1 || (pad > 0 && (core.len() + pad) % 4 != 0) {
+        return None;
+    }
+    fn val(b: u8) -> Option<u32> {
+        match b {
+            b'A'..=b'Z' => Some((b - b'A') as u32),
+            b'a'..=b'z' => Some((b - b'a' + 26) as u32),
+            b'0'..=b'9' => Some((b - b'0' + 52) as u32),
+            b'-' => Some(62),
+            b'_' => Some(63),
+            _ => None,
+        }
+    }
+    let mut out = Vec::with_capacity(core.len() * 3 / 4 + 3);
+    let mut acc: u32 = 0;
+    let mut nbits: u32 = 0;
+    for &b in core {
+        acc = (acc << 6) | val(b)?;
+        nbits += 6;
+        if nbits >= 8 {
+            nbits -= 8;
+            out.push((acc >> nbits) as u8);
+        }
+    }
+    Some(out)
 }
 
 pub fn parse_streams(payload: &Value, addon_name: &str, addon_id: &str, addon_logo: Option<&str>) -> Vec<StreamItem> {
@@ -189,7 +295,7 @@ pub fn parse_streams(payload: &Value, addon_name: &str, addon_id: &str, addon_lo
                     binge_group: s(h, "bingeGroup"),
                     not_web_ready: bool_field(h, "notWebReady").unwrap_or(false) || proxy.is_some(),
                     video_hash: s(h, "videoHash"),
-                    video_size: i64_field(h, "videoSize"),
+                    video_size: long_field(h, "videoSize"),
                     filename: s(h, "filename"),
                     proxy_headers: proxy,
                     clear_keys: clear_keys_of(h),
@@ -203,7 +309,7 @@ pub fn parse_streams(payload: &Value, addon_name: &str, addon_id: &str, addon_lo
                 description: s(obj, "description").or_else(|| s(obj, "title")),
                 url,
                 info_hash,
-                file_idx: i64_field(obj, "fileIdx"),
+                file_idx: int_field(obj, "fileIdx"),
                 external_url,
                 yt_id,
                 sources: string_list(obj, "sources"),
