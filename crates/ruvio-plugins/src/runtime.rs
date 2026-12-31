@@ -510,23 +510,11 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool, timeout_ms: u64
     // and only then is the runtime freed. This runs even when the JS
     // block above failed (js_result is propagated afterwards).
     runtime.idle().await;
-    // Break JS<->Rust reference cycles before dropping the context: the
-    // host Function objects stored in globals capture Ctx clones
-    // (JS_DupContext), so while they are reachable from globals the
-    // context refcount never reaches zero -- the clones only drop when
-    // the globals are freed. Clearing every global drops them, letting
-    // drop_pending free the context and run_gc collect the rest;
-    // otherwise JS_FreeRuntime aborts on a non-empty gc_obj_list.
-    let _ = async_with!(context => |ctx| {
-        let _ = ctx.eval::<(), _>(
-            "try { var G = globalThis; var ks = Object.keys(G); \
-             for (var i = 0; i < ks.length; i++) { \
-               try { G[ks[i]] = undefined; } catch (e) {} \
-             } } catch (e) {}",
-        );
-        Ok::<(), rquickjs::Error>(())
-    })
-    .await;
+    // No global clearing: host closures capture no Ctx/AsyncContext
+    // clones (timer futures only send on a channel), so nothing reachable
+    // from JS pins the context refcount. Verified by teardown_tests
+    // (prototype / non-configurable / const storage) -- clearing was
+    // removed once those passed without it.
     drop(context);
     runtime.run_gc().await;
     runtime.run_gc().await;
