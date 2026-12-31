@@ -176,7 +176,14 @@ pub fn parse_manifest(manifest_url: &str, payload: &Value) -> Result<AddonManife
                     .filter(|s| !s.is_empty()),
             });
         }
-        let extra_required = string_list(catalog, "extraRequired")?;
+        // Kotlin reads extraRequired string-only: numbers/nulls are
+        // dropped, not lexeme-coerced (probe m3: [1,"x",null,"  "] -> ["x"]).
+        let extra_required = array(catalog, "extraRequired")
+            .iter()
+            .filter_map(|e| e.as_str())
+            .filter(|s| !s.trim().is_empty())
+            .map(|s| s.to_string())
+            .collect();
         catalogs.push(AddonCatalog {
             media_type: opt_string(catalog, "type")?.unwrap_or_default(),
             id: catalog_id.clone(),
