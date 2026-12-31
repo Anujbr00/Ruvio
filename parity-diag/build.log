@@ -1,0 +1,3 @@
+build/srcA/PlayerLanguagePreferences.kt:595:10: error: expected DeviceLanguagePreferences has no actual declaration in module <paritycommon> for JVM
+internal expect object DeviceLanguagePreferences {
+         ^^^^^^
