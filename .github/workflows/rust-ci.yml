@@ -1,14 +1,15 @@
 name: Rust workspace CI
 
-# Phase 0 gate for the Rust port: prove the workspace builds and tests
-# pass, and that ruvio-ffi cross-compiles for Android (arm64-v8a).
-# Runs on every push; see docs/rust-port-gaps.md for status.
+# Phase 0 compile gate (build plan v3): cargo check --workspace
+# --all-targets --keep-going, fixing ALL errors each round until the
+# tree is green, then frozen/tagged. No cargo test in this phase
+# (Phase 0.5). The Android job cross-builds ruvio-ffi for arm64-v8a.
 #
-# Log access note: on failure, steps commit the tail of the cargo log
-# to ci-logs/*.txt on this branch (message contains [skip ci] so it
-# does not retrigger). This keeps failure output readable from plain
-# git clones in restricted environments where the Actions log
-# download host is unreachable.
+# Log access note: on failure, the check step commits the error index
+# plus log tail to ci-logs/check.log.txt on this branch (message
+# contains [skip ci] so it does not retrigger). ci-logs contains
+# compiler output only, never secrets; remove ci-logs and the publish
+# steps before any merge (plan v3, Phase 0 rule 7).
 
 on:
   push:
@@ -25,8 +26,8 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  build-and-test:
-    name: cargo build + test --workspace
+  check:
+    name: cargo check --workspace --all-targets --keep-going
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -39,8 +40,10 @@ jobs:
 
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
+        with:
+          key: phase0-check
 
-      # Native libraries needed to compile the eframe/winit desktop shell.
+      # Native libraries needed to check the eframe/winit desktop shell.
       - name: Install native libraries (eframe/winit)
         run: |
           sudo apt-get update
@@ -48,49 +51,25 @@ jobs:
             libx11-dev libxcursor-dev libxrandr-dev libxi-dev \
             libxkbcommon-dev libwayland-dev libegl1-mesa-dev
 
-      - name: cargo build --workspace
-        id: cargo-build
+      - name: cargo check --workspace --all-targets --keep-going
+        id: cargo-check
         run: |
           set -o pipefail
-          cargo build --workspace 2>&1 | tee build.log
+          cargo check --workspace --all-targets --keep-going 2>&1 | tee check.log
 
-      - name: cargo test --workspace
-        id: cargo-test
+      - name: Publish check log on failure
+        if: failure() && steps.cargo-check.outcome == 'failure'
         run: |
-          set -o pipefail
-          cargo test --workspace 2>&1 | tee test.log
-
-      - name: Publish build log on failure
-        if: failure() && steps.cargo-build.outcome == 'failure'
-        run: |
-          mkdir -p ci-logs
-          { echo "cargo build --workspace failed; tail of build.log:"; grep -c '^error' build.log | sed 's/^/error-lines: /'; tail -n 1200 build.log; } | sed 's/\x1b\[[0-9;]*m//g' > "$RUNNER_TEMP/build.log.txt"
+          { echo "cargo check --workspace --all-targets --keep-going failed"; grep -c '^error' check.log | sed 's/^/error-lines: /'; echo '--- error index ---'; grep '^error' check.log; echo '--- tail ---'; tail -n 3000 check.log; } | sed 's/\x1b\[[0-9;]*m//g' > "$RUNNER_TEMP/check.log.txt"
           git config user.name "github-actions[bot]"
           git config user.email "41898280+github-actions[bot]@users.noreply.github.com"
           for attempt in 1 2 3; do
             git fetch -q origin "${{ github.ref_name }}"
             git checkout -qB ci-publish "origin/${{ github.ref_name }}"
             mkdir -p ci-logs
-            cp "$RUNNER_TEMP/build.log.txt" ci-logs/build.log.txt
-            git add ci-logs/build.log.txt
-            git commit -q -m "ci: cargo build log [skip ci]" || break
-            git push -q origin HEAD:"${{ github.ref_name }}" && break
-          done
-
-      - name: Publish test log on failure
-        if: failure() && steps.cargo-test.outcome == 'failure'
-        run: |
-          mkdir -p ci-logs
-          { echo "cargo test --workspace failed; tail of test.log:"; tail -n 1200 test.log; } | sed 's/\x1b\[[0-9;]*m//g' > "$RUNNER_TEMP/test.log.txt"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898280+github-actions[bot]@users.noreply.github.com"
-          for attempt in 1 2 3; do
-            git fetch -q origin "${{ github.ref_name }}"
-            git checkout -qB ci-publish "origin/${{ github.ref_name }}"
-            mkdir -p ci-logs
-            cp "$RUNNER_TEMP/test.log.txt" ci-logs/test.log.txt
-            git add ci-logs/test.log.txt
-            git commit -q -m "ci: cargo test log [skip ci]" || break
+            cp "$RUNNER_TEMP/check.log.txt" ci-logs/check.log.txt
+            git add ci-logs/check.log.txt
+            git commit -q -m "ci: cargo check log [skip ci]" || break
             git push -q origin HEAD:"${{ github.ref_name }}" && break
           done
 

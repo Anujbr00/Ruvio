@@ -237,7 +237,7 @@ impl AppUpdaterRepository {
         if status == 404 {
             return Err(anyhow::Error::new(NoChannelRelease));
         }
-        if !(200..300).contains(&status as i32) {
+        if !(200..300).contains(&status) {
             return Err(anyhow!("GitHub API error: HTTP {status}"));
         }
         let body = resp.text().await?;
