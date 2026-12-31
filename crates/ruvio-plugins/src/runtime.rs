@@ -785,7 +785,7 @@ globalThis.getStreams = async function() {
             respect_search_pause: false,
         };
         let results = execute_scraper(call).await.unwrap();
-        teardown_marker("e2e-returned");
+        super::teardown_marker("e2e-returned");
         assert_eq!(results.len(), 1);
         assert_eq!(results[0].quality.as_deref(), Some("a9993e364706816aba3e25717850c26c9cd0d89d|900150983cd24fb0d6963f7d28e17f72|ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad|true"));
     }
