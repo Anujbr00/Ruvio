@@ -625,14 +625,14 @@ pub const CALL_JS: &str = r#"
 (async function() {
   try {
     var getStreams = module.exports.getStreams || globalThis.getStreams;
-    if (!getStreams) { __capture_result(JSON.stringify([])); return; }
+    if (!getStreams) { await __capture_result(JSON.stringify([])); return; }
     var args = JSON.parse(__get_call_args());
     var season = args.season == null ? undefined : args.season;
     var episode = args.episode == null ? undefined : args.episode;
     var result = await getStreams(args.tmdbId, args.mediaType, season, episode);
-    __capture_result(JSON.stringify(result || []));
+    await __capture_result(JSON.stringify(result || []));
   } catch (e) {
-    __capture_result(JSON.stringify([]));
+    await __capture_result(JSON.stringify([]));
   }
 })();
 "#;
@@ -643,12 +643,12 @@ pub const SETTINGS_CALL_JS: &str = r#"
     var onSettings = (typeof module !== 'undefined' && module.exports && module.exports.onSettings) || globalThis.onSettings;
     if (typeof onSettings === 'function') {
       var layout = await onSettings();
-      __capture_result(JSON.stringify(layout || []));
+      await __capture_result(JSON.stringify(layout || []));
     } else {
-      __capture_result("[]");
+      await __capture_result("[]");
     }
   } catch (e) {
-    __capture_result("[]");
+    await __capture_result("[]");
   }
 })();
 "#;
