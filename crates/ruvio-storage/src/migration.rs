@@ -645,6 +645,7 @@ pub async fn import_legacy_dir(
             match serde_json::from_str(&raw) {
                 Ok(doc) => doc,
                 Err(e) => {
+                    tracing::warn!(store = %store.name, error = %e, "corrupt legacy store");
                     return Err(fail(
                         target,
                         MigrationError::CorruptStore {
@@ -674,6 +675,12 @@ pub async fn import_legacy_dir(
     if unmapped.is_empty() {
         write_migration_state(target, &MigrationState::Complete).await?;
         report.complete = true;
+        tracing::info!(
+            stores = report.store_counts.len(),
+            secret_keys = report.secret_keys,
+            skipped_existing = report.skipped_existing,
+            "legacy import complete"
+        );
     } else {
         write_migration_state(
             target,
@@ -722,6 +729,11 @@ pub async fn import_ruvio_kv_file(
             Err(e) => return Err(fail(target, e).await),
         };
     write_migration_state(target, &MigrationState::Complete).await?;
+    tracing::info!(
+        secret_keys = secrets,
+        skipped_existing = skipped,
+        "ruvio-kv import complete"
+    );
     Ok(MigrationReport {
         complete: true,
         store_counts: BTreeMap::from([(RUVIO_KV_STORE.to_string(), imported)]),

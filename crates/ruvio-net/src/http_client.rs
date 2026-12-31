@@ -274,3 +274,123 @@ impl HttpClient for ReqwestHttpClient {
         }
     }
 }
+
+// ---- Log redaction (Phase 2 §1.6) ----
+
+/// Query-parameter names whose values are masked by [`redacted`].
+const REDACTED_PARAMS: &[&str] = &[
+    "api_key", "apikey", "api-key", "token", "access_token", "refresh_token",
+    "auth", "password", "passwd", "pwd", "secret", "key", "sig",
+    "signature", "session", "session_id", "sessionid", "pin",
+    "credential", "credentials",
+];
+
+/// Mask secret material in a string destined for logs: URL userinfo
+/// passwords (`user:pass@` → `user:***@`) and values of secret-named
+/// query parameters (`token=...` → `token=***`). Structure (hosts,
+/// paths, non-secret params) is preserved for debuggability. Strings
+/// without URL-like spans pass through unchanged.
+pub fn redacted(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut rest = input;
+    loop {
+        let Some(pos) = rest.find("://") else {
+            out.push_str(rest);
+            break;
+        };
+        let bytes = rest.as_bytes();
+        let mut start = pos;
+        while start > 0
+            && (bytes[start - 1].is_ascii_alphanumeric()
+                || matches!(bytes[start - 1], b'+' | b'-' | b'.'))
+        {
+            start -= 1;
+        }
+        let mut end = pos + 3;
+        while end < rest.len() {
+            let c = bytes[end] as char;
+            if c.is_whitespace() || c == '"' || c == '<' {
+                break;
+            }
+            end += 1;
+        }
+        out.push_str(&rest[..start]);
+        out.push_str(&redact_url_span(&rest[start..end]));
+        rest = &rest[end..];
+    }
+    out
+}
+
+fn redact_url_span(url: &str) -> String {
+    let Some(scheme_end) = url.find("://").map(|i| i + 3) else {
+        return url.to_string();
+    };
+    let (scheme, rest) = url.split_at(scheme_end);
+    let (before_frag, frag) = match rest.find('#') {
+        Some(i) => (&rest[..i], Some(&rest[i..])),
+        None => (rest, None),
+    };
+    let auth_end = before_frag
+        .find(|c| c == '/' || c == '?')
+        .unwrap_or(before_frag.len());
+    let (authority, tail) = before_frag.split_at(auth_end);
+    let authority = match authority.rfind('@') {
+        Some(at) => {
+            let userinfo = &authority[..at];
+            match userinfo.split_once(':') {
+                Some((user, _pass)) => format!("{user}:***@{}", &authority[at + 1..]),
+                None => authority.to_string(),
+            }
+        }
+        None => authority.to_string(),
+    };
+    let mut cleaned_tail = tail.to_string();
+    if let Some(q) = tail.find('?') {
+        let (p, query) = tail.split_at(q + 1);
+        let masked: Vec<String> = query
+            .split('&')
+            .map(|pair| {
+                let name = pair.split('=').next().unwrap_or("");
+                if REDACTED_PARAMS.contains(&name.to_lowercase().as_str()) {
+                    format!("{name}=***")
+                } else {
+                    pair.to_string()
+                }
+            })
+            .collect();
+        cleaned_tail = format!("{p}{}", masked.join("&"));
+    }
+    let mut out = format!("{scheme}{authority}{cleaned_tail}");
+    if let Some(f) = frag {
+        out.push_str(f);
+    }
+    out
+}
+
+#[cfg(test)]
+mod redaction_tests {
+    use super::redacted;
+
+    #[test]
+    fn masks_userinfo_password_and_secret_params() {
+        assert_eq!(
+            redacted("https://user:s3cret@host:8443/p?api_key=AK&mode=1"),
+            "https://user:***@host:8443/p?api_key=***&mode=1"
+        );
+        assert_eq!(
+            redacted("get https://h/x?token=abc&ok=1 done"),
+            "get https://h/x?token=***&ok=1 done"
+        );
+    }
+
+    #[test]
+    fn leaves_plain_text_and_clean_urls_unchanged() {
+        assert_eq!(redacted("nothing to hide"), "nothing to hide");
+        assert_eq!(
+            redacted("https://h/x?mode=1#frag"),
+            "https://h/x?mode=1#frag"
+        );
+        // Userinfo without password is not masked.
+        assert_eq!(redacted("https://user@h/"), "https://user@h/");
+    }
+}

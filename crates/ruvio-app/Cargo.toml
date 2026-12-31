@@ -16,6 +16,8 @@ futures-util.workspace = true
 ruvio-models = { path = "../ruvio-models" }
 ruvio-config = { path = "../ruvio-config" }
 ruvio-storage = { path = "../ruvio-storage" }
+tracing.workspace = true
+tracing-subscriber.workspace = true
 ruvio-net = { path = "../ruvio-net" }
 ruvio-supabase = { path = "../ruvio-supabase" }
 ruvio-auth = { path = "../ruvio-auth" }

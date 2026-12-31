@@ -36,6 +36,33 @@ use ruvio_usenet::NewznabIndexerStates;
 
 pub const DEFAULT_APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// Install the global tracing subscriber (Phase 2 §1.6: subscriber at
+/// the composition root only; libraries only emit). Idempotent: the
+/// first call wins, later calls are no-ops, so `RuvioApp::open` (FFI,
+/// desktop, tests) may call it freely. `filter` is a
+/// `tracing_subscriber` EnvFilter directive (e.g. `"info"`,
+/// `"ruvio_sync=debug,info"`); invalid filters fall back to `info`.
+/// Never log secrets — pass URL/token-bearing strings through
+/// `ruvio_net::redacted` first.
+pub fn init_logging(filter: &str) {
+    static LOGGING_INIT: std::sync::Once = std::sync::Once::new();
+    LOGGING_INIT.call_once(|| {
+        let subscriber = tracing_subscriber::fmt()
+            .with_env_filter(
+                tracing_subscriber::EnvFilter::try_new(filter)
+                    .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
+            )
+            .finish();
+        let _ = tracing::subscriber::set_global_default(subscriber);
+    });
+}
+
+/// `init_logging` with the filter from `RUVIO_LOG` (default `info`).
+pub fn init_logging_from_env() {
+    let filter = std::env::var("RUVIO_LOG").unwrap_or_else(|_| "info".to_string());
+    init_logging(&filter);
+}
+
 /// How the app is opened (FFI config JSON / desktop settings).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AppConfig {
@@ -77,6 +104,13 @@ pub struct RuvioApp {
 impl RuvioApp {
     /// Open against disk stores (or memory when `data_dir` is `None`).
     pub async fn open(config: AppConfig) -> Result<Self> {
+        init_logging_from_env();
+        tracing::info!(
+            platform = %config.platform,
+            has_data_dir = config.data_dir.is_some(),
+            data_backend = "json",
+            "ruvio app opening"
+        );
         let configs = ruvio_config::RuntimeConfigs::from_env();
         let server = config.server.clone().unwrap_or_else(|| configs.official_configuration());
         let version = config.app_version.clone().unwrap_or_else(|| DEFAULT_APP_VERSION.to_string());
@@ -171,6 +205,52 @@ impl RuvioApp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn logging_capture_via_local_subscriber() {
+        use std::io::Write;
+        use std::sync::{Arc, Mutex};
+
+        #[derive(Clone)]
+        struct SharedWriter(Arc<Mutex<Vec<u8>>>);
+        impl Write for SharedWriter {
+            fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+                self.0.lock().unwrap().extend_from_slice(buf);
+                Ok(buf.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for SharedWriter {
+            type Writer = SharedWriter;
+            fn make_writer(&'a self) -> SharedWriter {
+                self.clone()
+            }
+        }
+
+        let buffer = Arc::new(Mutex::new(Vec::new()));
+        let subscriber = tracing_subscriber::fmt()
+            .with_writer(SharedWriter(buffer.clone()))
+            .with_max_level(tracing::Level::TRACE)
+            .finish();
+        tracing::subscriber::with_default(subscriber, || {
+            tracing::info!(marker = "hello-logging", "captured event");
+            tracing::info!(url = %ruvio_net::redacted("https://u:pw@h/x?token=sekret&mode=1"), "redacted url");
+        });
+        let text = String::from_utf8(buffer.lock().unwrap().clone()).unwrap();
+        assert!(text.contains("hello-logging"), "capture missing event: {text}");
+        assert!(text.contains("token=***"), "redacted token missing: {text}");
+        assert!(!text.contains("sekret"), "secret leaked into log: {text}");
+        assert!(!text.contains("pw@"), "password leaked into log: {text}");
+    }
+
+    #[test]
+    fn init_logging_is_idempotent() {
+        init_logging("info");
+        init_logging("debug");
+        init_logging_from_env();
+    }
 
     #[tokio::test]
     async fn in_memory_app_opens() {
