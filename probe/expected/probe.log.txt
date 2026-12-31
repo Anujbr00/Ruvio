@@ -1,0 +1,11 @@
+== build.log ==
+build/src/AddonManifestParser.kt:13:45: error: unresolved reference 'addons_manifest_missing_field'.
+import nuvio.composeapp.generated.resources.addons_manifest_missing_field
+                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+build/src/AddonModels.kt:5:45: error: unresolved reference 'generic_addon'.
+import nuvio.composeapp.generated.resources.generic_addon
+                                            ^^^^^^^^^^^^^
+build/src/ProbeMain.kt:220:60: error: unresolved reference 'jsonObject'.
+        val env = envJson.parseToJsonElement(f.readText()).jsonObject
+                                                           ^^^^^^^^^^
+== run.log ==
