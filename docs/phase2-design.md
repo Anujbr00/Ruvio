@@ -355,3 +355,113 @@ UserDefaults migration source, HTTP/2 or connection-pool tuning.
   impl lands (tests/desktop only), or block secret use until then?
 - **D7** SQLite backend default flip: after migration tests + one clean
   CI cycle (recommended), or keep `json` default through Phase 2.
+
+---
+
+## Amendments after approval (2026-12-31)
+
+Decisions: **D1** rusqlite `bundled` accepted. **D2** per-call
+`RequestOptions` accepted. **D3** `tracing-subscriber` accepted.
+**D4** hand-rolled mock/tempdir/loopback accepted (zero new dev-deps).
+**D5** no Settings trait accepted. **D6: `FileSecureStore` is
+development-only** — secure OS storage (keyring/Keystore/Keychain) is a
+release gate; release builds must not persist secrets through the file
+fallback (enforced at composition-root selection when that module is
+implemented). **D7: JSON stays the default backend**; SQLite remains
+behind the `storage_backend` flag until the gates below pass.
+
+### Migration gates (blocking requirements)
+
+- **G1 — sync-block:** a failed or incomplete migration must block sync
+  pushes. Design: migration writes `meta.migration_state`
+  (`complete` | `incomplete:<stores>` | `failed:<error>`) in the
+  destination store; every sync-push entry point (`ruvio-sync`) checks
+  the gate before pushing and refuses (typed error, no network calls)
+  unless state is `complete`. Must be covered by a test with an
+  incomplete-migration fixture.
+- **G2 — secrets never enter kv:** the importer classifies keys;
+  token/credential/password/PIN-classified values go to `SecureStore`
+  only. Test: after migrating a fixture legacy dir, the `kv` table
+  contains no secret-classified keys and the secure store holds them.
+- **G3 — completeness rule:** migration may be marked `complete` only
+  when every Kotlin store that holds user data is mapped. Unmapped
+  stores are listed below; a store may be declared droppable only
+  explicitly, per store, with justification recorded at importer
+  implementation (caches/ephemeral state are candidates, not defaults).
+- **JSON → SQLite order (D7):** the same importer entry accepts the
+  Rust `JsonFileStore` shape (`ruvio-kv.json`, already-prefixed flat
+  map) as a source. Both migrations (Kotlin prefs→SQLite,
+  JSON store→SQLite) are designed and tested while `json` remains the
+  default; no default switch is proposed in Phase 2.
+
+### Kotlin constants check (cap + timeouts, cited)
+
+| Constant | Kotlin source | Value | Rust alignment |
+|---|---|---|---|
+| Raw-body cap default | `features/addons/AddonPlatform.kt:23` (def), `:46` (default param of `httpRequestRaw`) | 1 MiB | `RequestOptions` default `max_bytes` for raw calls |
+| Cap enforcement (Android raw path) | `androidMain/.../AddonPlatform.android.kt:328` (`readAtMostBytes`) | — | `read_bounded` semantics kept |
+| Text path used by subtitle loader | `AddonPlatform.android.kt:204-235` (`executeTextRequest`: no max parameter; reads via `readResponseBody`) | uncapped | loader passes `usize::MAX` (matches today) |
+| Transport timeouts (Android) | `AddonPlatform.android.kt:117-119` | 60s connect/read/write | `RequestOptions` default timeout 60s |
+| Transport timeouts (iOS) | `iosMain/.../AddonPlatform.ios.kt:86-88` | 60s request/connect | same |
+| Loader caller timeout | `features/player/AddonSubtitleLoader.kt:118` | 10s (`withTimeoutOrNull(10_000L)`) | loader passes 10s |
+| Subtitle download timeout | no Kotlin `SubtitlesDownloader` timeout found (downloads ride the text/raw paths above) | transport 60s | downloader uses 60s (was 30s in Rust; aligned) |
+
+### Kotlin store inventory (51 stores: 51 expect = 51 Android actuals)
+
+Heuristic mapping to Rust key prefixes / SecureStore; key-level mapping
+is importer-module work. **17 stores remain UNMAPPED** and block
+migration completeness under G3 until mapped or explicitly declared
+droppable.
+
+| `AddonStorage` | `nuvio_addons` | no | kv:addons_* | mapped |
+| `AuthStorage` | `nuvio_auth` | yes | SecureStore | mapped |
+| `AvatarStorage` | `nuvio_avatar_cache` | yes | UNMAPPED | **UNMAPPED** |
+| `BingeGroupCacheStorage` | `nuvio_binge_group_cache` | yes | UNMAPPED | **UNMAPPED** |
+| `CalendarStorage` | `nuvio_calendar` | yes | kv:calendar_* | mapped |
+| `CardDepthStyleStorage` | `nuvio_card_depth_style` | yes | UNMAPPED | **UNMAPPED** |
+| `CollectionMobileSettingsStorage` | `nuvio_collection_mobile_settings` | yes | kv:collections_* | mapped |
+| `CollectionStorage` | `nuvio_collections` | yes | kv:collections_* | mapped |
+| `ContinueWatchingEnrichmentStorage` | `nuvio_cw_enrichment` | yes | UNMAPPED | **UNMAPPED** |
+| `ContinueWatchingPreferencesStorage` | `nuvio_continue_watching_preferences` | yes | UNMAPPED | **UNMAPPED** |
+| `CustomPosterUrlStorage` | `nuvio_custom_poster_url` | yes | UNMAPPED | **UNMAPPED** |
+| `DebridSettingsStorage` | `nuvio_debrid_settings` | yes | kv:settings_* | mapped |
+| `DiscoverSelectionStorage` | `nuvio_discover_selection` | yes | UNMAPPED | **UNMAPPED** |
+| `DownloadSubtitleStorage` | `—` | yes | kv:downloads_* | mapped |
+| `DownloadsStorage` | `nuvio_downloads` | yes | kv:downloads_* | mapped |
+| `EpisodeReleaseNotificationsStorage` | `nuvio_episode_release_notifications` | yes | UNMAPPED | **UNMAPPED** |
+| `EpisodeShuffleStorage` | `episode_shuffle` | yes | UNMAPPED | **UNMAPPED** |
+| `HomeCatalogSettingsStorage` | `nuvio_home_catalog_settings` | yes | kv:settings_* | mapped |
+| `LibraryDisplaySettingsStorage` | `nuvio_library_display_settings` | yes | kv:library_* | mapped |
+| `LibraryStorage` | `nuvio_library` | yes | kv:library_* | mapped |
+| `MdbListSettingsStorage` | `nuvio_mdblist_settings` | yes | kv:settings_* | mapped |
+| `MemberAssetStorage` | `nuvio_member_access` | yes | UNMAPPED | **UNMAPPED** |
+| `MetaScreenSettingsStorage` | `nuvio_meta_screen_settings` | yes | kv:settings_* | mapped |
+| `P2pSettingsStorage` | `torrent_settings` | yes | kv:settings_* | mapped |
+| `PlatformMdbListSyncStorage` | `nuvio_mdblist_sync` | no | kv:mdblist_* | mapped |
+| `PlayerSettingsStorage` | `nuvio_player_settings` | yes | kv:settings_* | mapped |
+| `PlayerTrackPreferenceStorage` | `nuvio_player_track_preferences` | yes | kv:settings_* (player settings domain) | mapped |
+| `PosterCardStyleStorage` | `nuvio_poster_card_style` | yes | UNMAPPED | **UNMAPPED** |
+| `ProfilePinCacheStorage` | `nuvio_profile_pin_cache` | yes | SecureStore (PIN material — never kv) | mapped (secure) |
+| `ProfileStorage` | `nuvio_profile_cache` | yes | kv:profiles_* | mapped |
+| `ResumePromptStorage` | `nuvio_resume_prompt` | yes | UNMAPPED | **UNMAPPED** |
+| `SearchHistoryStorage` | `nuvio_search_history` | yes | UNMAPPED | **UNMAPPED** |
+| `SeasonViewModeStorage` | `nuvio_season_view_mode` | yes | UNMAPPED | **UNMAPPED** |
+| `SentrySettingsStorage` | `nuvio_sentry_settings` | yes | kv:settings_* | mapped |
+| `ServerConfigurationStorage` | `server_configuration` | yes | kv:servers_* (persisted custom servers) | mapped |
+| `ServerStorage` | `nuvio_servers` | yes | kv:servers_* | mapped |
+| `SimklAuthStorage` | `—` | no | kv:simkl_* | mapped |
+| `SimklSyncStorage` | `—` | yes | kv:simkl_* | mapped |
+| `StreamBadgeSettingsStorage` | `nuvio_stream_badge_settings` | yes | kv:settings_* | mapped |
+| `StreamLinkCacheStorage` | `nuvio_stream_link_cache` | yes | UNMAPPED | **UNMAPPED** |
+| `SubtitleFontStorage` | `—` | no | UNMAPPED | **UNMAPPED** |
+| `SyncClientIdentityStorage` | `nuvio_sync_client_identity` | yes | UNMAPPED | **UNMAPPED** |
+| `ThemeSettingsStorage` | `nuvio_theme_settings` | yes | kv:settings_* | mapped |
+| `TmdbSettingsStorage` | `nuvio_tmdb_settings` | yes | kv:settings_* | mapped |
+| `TraktAuthStorage` | `nuvio_trakt_auth` | yes | kv:trakt_* | mapped |
+| `TraktCommentsStorage` | `nuvio_trakt_comments` | yes | kv:trakt_* | mapped |
+| `TraktLibraryStorage` | `nuvio_trakt_library` | yes | kv:library_* | mapped |
+| `TraktSettingsStorage` | `nuvio_trakt_settings` | yes | kv:settings_* | mapped |
+| `TraktSyncStorage` | `—` | yes | kv:trakt_* | mapped |
+| `WatchProgressStorage` | `nuvio_watch_progress` | yes | kv:watch_progress_* | mapped |
+| `WatchedStorage` | `nuvio_watched` | yes | kv:watched_* | mapped |
+

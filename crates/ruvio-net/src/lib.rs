@@ -379,3 +379,14 @@ mod tests {
         assert!(!should_apply_backend_cooldown(500, Some("3")));
     }
 }
+
+// Phase 2 HTTP client trait (docs/phase2-design.md §1.1).
+pub mod http_client;
+pub use http_client::{
+    HttpClient, HttpError, RequestOptions, ReqwestHttpClient, DEFAULT_MAX_BYTES, DEFAULT_TIMEOUT,
+};
+
+#[cfg(feature = "test-support")]
+pub mod mock_http;
+#[cfg(feature = "test-support")]
+pub use mock_http::{CannedResponse, MockHttpClient, RecordedRequest};
