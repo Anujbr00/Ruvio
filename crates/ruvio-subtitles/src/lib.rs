@@ -308,7 +308,16 @@ fn language_label_for_normalized(code: &str) -> Option<String> {
 /// True when `code` is a normalized AvailableLanguageOptions code
 /// (Kotlin NewznabLanguages' known set).
 pub fn is_available_language_code(code: &str) -> bool {
-    LANGUAGE_LABELS.iter().any(|(known, _)| *known == code)
+    // Kotlin's availability check goes through normalizeLanguageCode
+    // (languageLabelResForCode): AvailableLanguageOptions contains the
+    // mixed-case codes zh-CN/zh-TW/pt-BR, whose normalized forms are
+    // the LANGUAGE_LABELS keys. Normalizing here makes "pt-BR" (and
+    // aliases like "pob") available, matching Kotlin; already-normalized
+    // inputs are unaffected (normalization is idempotent on label keys).
+    match normalize_language_code(code) {
+        Some(normalized) => LANGUAGE_LABELS.iter().any(|(known, _)| *known == normalized),
+        None => false,
+    }
 }
 
 /// `languageMatchesPreference`: normalized equality, or equal primary
