@@ -429,7 +429,7 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
                 let caught = ctx.catch();
                 let msg = caught.clone().into_object()
                     .and_then(rquickjs::Exception::from_object)
-                    .map(|ex| ex.message().to_string())
+                    .map(|ex| ex.message().unwrap_or_default())
                     .unwrap_or_else(|| format!("{caught:?}"));
                 teardown_marker(&format!("eval-wrapped-err: {e:?} msg={msg}"));
                 return Err(e);
