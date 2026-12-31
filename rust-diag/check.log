@@ -1,21 +1,52 @@
----
-[1m[96mhelp[0m: consider removing the dependency on `ruvio-models`
-[1m[33mwarning[0m: `ruvio-plugins` (manifest) generated 1 warning
-[1m[33mwarning[0m[1m: unused dependency `ruvio-storage`[0m
-  [1m[94m--> [0mcrates/ruvio-tracking/Cargo.toml:18:1
-   [1m[94m|[0m
-[1m[94m18[0m [1m[94m|[0m ruvio-storage = { path = "../ruvio-storage" }
-   [1m[94m|[0m [1m[33m^^^^^^^^^^^^^[0m
-   [1m[94m|[0m
-   [1m[94m= [0m[1mnote[0m: `cargo::unused_dependencies` is set to `warn` by default
-[1m[96mhelp[0m: consider removing the dependency on `ruvio-storage`
-[1m[33mwarning[0m: `ruvio-tracking` (manifest) generated 1 warning
-[1m[33mwarning[0m[1m: unused dependency `async-trait`[0m
-  [1m[94m--> [0mcrates/ruvio-trailer/Cargo.toml:12:1
-   [1m[94m|[0m
-[1m[94m12[0m [1m[94m|[0m async-trait.workspace = true
-   [1m[94m|[0m [1m[33m^^^^^^^^^^^[0m
-   [1m[94m|[0m
-   [1m[94m= [0m[1mnote[0m: `cargo::unused_dependencies` is set to `warn` by default
-[1m[96mhelp[0m: consider removing the dependency on `async-trait`
-[1m[33mwarning[0m: `ruvio-trailer` (manifest) generated 1 warning
+error: unexpected closing delimiter: `]`
+ --> crates/ruvio-subtitles/tests/parity.rs:1:28
+  |
+1 | #![recursion_limit = "256")]
+  |   -                       -^ unexpected closing delimiter
+  |   |                       |
+  |   |                       missing open `(` for this delimiter
+  |   the nearest open delimiter
+
+--
+error: could not compile `ruvio-subtitles` (test "parity") due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+warning: `ruvio-audiosync` (lib test) generated 1 warning (1 duplicate)
+error: unexpected closing delimiter: `]`
+ --> crates/ruvio-addons/tests/parity.rs:1:28
+  |
+1 | #![recursion_limit = "256")]
+  |   -                       -^ unexpected closing delimiter
+  |   |                       |
+  |   |                       missing open `(` for this delimiter
+  |   the nearest open delimiter
+
+error: could not compile `ruvio-addons` (test "parity") due to 1 previous error
+warning: `ruvio-downloads` (lib) generated 2 warnings (2 duplicates)
+warning: variable does not need to be mutable
+   --> crates/ruvio-usenet/src/protocol.rs:399:13
+    |
+399 |     let mut set_param = |url: &mut url::Url, k: &str, v: &str| {
+    |         ----^^^^^^^^^
+    |         |
+    |         help: remove this `mut`
+---TAIL---
+help: consider removing the dependency on `ruvio-models`
+warning: `ruvio-plugins` (manifest) generated 1 warning
+warning: unused dependency `ruvio-storage`
+  --> crates/ruvio-tracking/Cargo.toml:18:1
+   |
+18 | ruvio-storage = { path = "../ruvio-storage" }
+   | ^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `ruvio-storage`
+warning: `ruvio-tracking` (manifest) generated 1 warning
+warning: unused dependency `async-trait`
+  --> crates/ruvio-trailer/Cargo.toml:12:1
+   |
+12 | async-trait.workspace = true
+   | ^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `async-trait`
+warning: `ruvio-trailer` (manifest) generated 1 warning
