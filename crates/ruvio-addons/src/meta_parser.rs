@@ -546,12 +546,14 @@ fn embedded_streams(v: &Map<String, Value>) -> Result<Vec<StreamItem>> {
                 .then_some(StreamProxyHeaders { request, response })
         });
         let stream_data = obj.get("streamData").and_then(|x| x.as_object());
-        let addon_name = match stream_data.and_then(|sd| s(sd, "addon").ok()).flatten() {
+        let mut addon_name: Option<String> = None;
+        if let Some(sd) = stream_data {
+            // Kotlin `streamData?.string("addon")` throws on non-primitive.
+            addon_name = s(sd, "addon")?;
+        }
+        let addon_name = match addon_name {
             Some(n) => n,
-            None => match s(obj, "name")? {
-                Some(n) => n,
-                None => SOURCE_EMBEDDED.to_string(),
-            },
+            None => s(obj, "name")?.unwrap_or_else(|| SOURCE_EMBEDDED.to_string()),
         };
         let hints = match hints_obj {
             Some(h) => StreamBehaviorHints {
@@ -983,6 +985,20 @@ mod tests {
 
         let not_object = parse_meta_details(&serde_json::json!([])).unwrap_err().to_string();
         assert!(not_object.contains("Expected top-level JSON object"), "got: {not_object}");
+    }
+
+    #[test]
+    fn embedded_stream_addon_nonprimitive_throws() {
+        let value = serde_json::json!({
+            "id": "tt1", "type": "movie", "name": "N",
+            "videos": [{"id": "v1", "title": "E", "streams": [
+                {"url": "https://x/v.mp4", "streamData": {"addon": {"bad": 1}}}
+            ]}]
+        });
+        // Kotlin streamData.string("addon") throws on a non-primitive;
+        // the error propagates out of the whole meta parse.
+        let err = parse_meta_details(&value).unwrap_err().to_string();
+        assert!(err.contains("is not a JsonPrimitive"), "got: {err}");
     }
 
     #[test]
