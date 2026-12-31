@@ -55,8 +55,6 @@ jobs:
     name: cargo test --workspace --no-fail-fast
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -103,21 +101,6 @@ jobs:
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as fh:
               fh.write(out)
           PYEOF
-      # Temporary triage aid: publish test output to ci-logs (remove before final report).
-      - name: Publish test log to ci-logs
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p ci-logs
-          cp test.log ci-logs/test.log.txt || true
-          git config user.name "ci-bot"
-          git config user.email "ci-bot@users.noreply.github.com"
-          git add ci-logs
-          if ! git diff --cached --quiet; then
-            git commit -q -m "ci: publish test log (run ${{ github.run_id }})"
-            git push -q origin "HEAD:refs/heads/${{ github.ref_name }}" || true
-          fi
 
   android-ffi:
     name: cargo-ndk build ruvio-ffi (arm64-v8a)
