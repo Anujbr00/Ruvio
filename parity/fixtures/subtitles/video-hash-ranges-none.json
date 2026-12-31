@@ -1,10 +1,1 @@
-{
-  "expected": null,
-  "input": {
-    "acceptRanges": "none",
-    "rustComparable": false,
-    "seed": 7,
-    "size": 200000
-  },
-  "note": "Kotlin-only: Rust sampler is pure (no HTTP layer yet)."
-}
+{"expected":{"fileSize":null,"hash":null,"requests":[{"method":"HEAD","range":null}]},"input":{"acceptRanges":"none","rustComparable":false,"seed":7,"size":200000},"note":"Kotlin-only: Rust sampler is pure (no HTTP layer yet)."}

@@ -1,11 +1,1 @@
-{
-  "expected": null,
-  "input": {
-    "catalogId": "top",
-    "genre": "Drama",
-    "manifestUrl": "https://addon.example.com/manifest.json",
-    "search": "  ",
-    "skip": 0,
-    "type": "movie"
-  }
-}
+{"expected":{"url":"https://addon.example.com/catalog/movie/top/genre=Drama.json"},"input":{"catalogId":"top","genre":"Drama","manifestUrl":"https://addon.example.com/manifest.json","search":"  ","skip":0,"type":"movie"}}

@@ -1,8 +1,1 @@
-{
-  "expected": null,
-  "input": {
-    "entry": "parseFromText",
-    "fileName": "test.srt",
-    "text": "1\n00:00:01,000 --> 00:00:01,000\nZero duration cue\n\n2\n00:00:02,000 --> 00:00:05,000\nValid cue"
-  }
-}
+{"expected":{"cues":[{"end":5000,"start":2000,"text":"Valid cue"}]},"input":{"entry":"parseFromText","fileName":"test.srt","text":"1\n00:00:01,000 --> 00:00:01,000\nZero duration cue\n\n2\n00:00:02,000 --> 00:00:05,000\nValid cue"}}

@@ -1,11 +1,1 @@
-{
-  "expected": null,
-  "input": {
-    "catalogId": "now-playing",
-    "genre": "Sci Fi & Fantasy",
-    "manifestUrl": "https://addon.example.com/manifest.json",
-    "search": "the matrix",
-    "skip": 100,
-    "type": "series"
-  }
-}
+{"expected":{"url":"https://addon.example.com/catalog/series/now-playing/search=the%20matrix&genre=Sci%20Fi%20%26%20Fantasy&skip=100.json"},"input":{"catalogId":"now-playing","genre":"Sci Fi & Fantasy","manifestUrl":"https://addon.example.com/manifest.json","search":"the matrix","skip":100,"type":"series"}}

@@ -1,9 +1,1 @@
-{
-  "expected": null,
-  "input": {
-    "entry": "parse",
-    "fileName": "sub.ass",
-    "text": "[Script Info]\nTitle: Parity\nScriptType: v4.00+\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Arial,20,&H00FFFFFF,&H0000FFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,0,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:04.50,Default,,0,0,0,,Hello <i>world</i>\nDialogue: 0,0:00:05.00,0:00:08.00,Default,,0,0,0,,Second line\n"
-  },
-  "note": "Hand-authored ASS input; expected captured from Kotlin."
-}
+{"expected":{"cues":[{"end":4500,"start":1000,"text":"Hello world"},{"end":8000,"start":5000,"text":"Second line"}]},"input":{"entry":"parse","fileName":"sub.ass","text":"[Script Info]\nTitle: Parity\nScriptType: v4.00+\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Arial,20,&H00FFFFFF,&H0000FFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,0,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:04.50,Default,,0,0,0,,Hello <i>world</i>\nDialogue: 0,0:00:05.00,0:00:08.00,Default,,0,0,0,,Second line\n"},"note":"Hand-authored ASS input; expected captured from Kotlin."}

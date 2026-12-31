@@ -1,7 +1,1 @@
-{
-  "expected": null,
-  "input": {
-    "seed": 11,
-    "size": 131072
-  }
-}
+{"expected":{"fileSize":131072,"hash":"2060a0df1f618000","requests":[{"method":"HEAD","range":null},{"method":"GET","range":"bytes=0-65535"},{"method":"GET","range":"bytes=65536-131071"}]},"input":{"seed":11,"size":131072}}
