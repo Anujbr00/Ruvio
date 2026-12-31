@@ -64,12 +64,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p rust-diag
-          { grep -E "^error" -A 8 check.log | head -300; echo ---; tail -20 check.log; } > rust-diag/check.log || true
+          { sed -e 's/\x1b\[[0-9;]*m//g' check.log | grep -E "^error" -A 8 | head -300; echo ---TAIL---; sed -e 's/\x1b\[[0-9;]*m//g' check.log | tail -20; } > rust-diag/check.log || true
           git config user.name "ci-bot"
           git config user.email "ci-bot@users.noreply.github.com"
           git add rust-diag
           if ! git diff --cached --quiet; then
             git commit -q -m "TEMP rust diag log (remove after bootstrap)"
+            git fetch -q origin "${{ github.ref_name }}"
+            git rebase -X theirs FETCH_HEAD
             git push -q origin "HEAD:refs/heads/${{ github.ref_name }}"
           fi
 
