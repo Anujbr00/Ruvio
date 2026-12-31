@@ -98,7 +98,7 @@ internal fun formatProbeArgs(text: String, args: Array<out Any>): String {
     if (args.isEmpty()) return text
     var out = text
     for ((index, arg) in args.withIndex()) {
-        out = out.replace("%${index + 1}$s", arg.toString())
+        out = out.replace("%" + (index + 1).toString() + '$' + "s", arg.toString())
     }
     return out
 }
