@@ -237,6 +237,7 @@ fn people_of(extras: Option<&Map<String, Value>>, name: &str) -> Result<Vec<Meta
                 .collect(),
             None => Vec::new(),
         }),
+        None => Ok(Vec::new()),
     }
 }
 
@@ -527,24 +528,21 @@ fn embedded_streams(v: &Map<String, Value>) -> Result<Vec<StreamItem>> {
             continue;
         }
         let hints_obj = obj.get("behaviorHints").and_then(|x| x.as_object());
-        let proxy_headers = match hints_obj {
-            Some(h) => {
-                let Some(proxy) = h.get("proxyHeaders").and_then(|x| x.as_object()) else {
-                    None
-                };
-                let request = proxy
-                    .and_then(|p| p.get("request").and_then(|x| x.as_object()))
-                    .map(kotlin_string_map)
-                    .filter(|m| !m.is_empty());
-                let response = proxy
-                    .and_then(|p| p.get("response").and_then(|x| x.as_object()))
-                    .map(kotlin_string_map)
-                    .filter(|m| !m.is_empty());
-                (request.is_some() || response.is_some())
-                    .then_some(StreamProxyHeaders { request, response })
-            }
-            None => None,
-        };
+        let proxy_headers = hints_obj.and_then(|h| {
+            let proxy = h.get("proxyHeaders").and_then(|x| x.as_object())?;
+            let request = proxy
+                .get("request")
+                .and_then(|x| x.as_object())
+                .map(kotlin_string_map)
+                .filter(|m| !m.is_empty());
+            let response = proxy
+                .get("response")
+                .and_then(|x| x.as_object())
+                .map(kotlin_string_map)
+                .filter(|m| !m.is_empty());
+            (request.is_some() || response.is_some())
+                .then_some(StreamProxyHeaders { request, response })
+        });
         let stream_data = obj.get("streamData").and_then(|x| x.as_object());
         let addon_name = match stream_data.and_then(|sd| s(sd, "addon").ok()).flatten() {
             Some(n) => n,
