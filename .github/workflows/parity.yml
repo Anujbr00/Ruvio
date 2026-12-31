@@ -93,6 +93,7 @@ jobs:
             -Xplugin="$SER_PLUGIN" \
             -opt-in=kotlin.io.encoding.ExperimentalEncodingApi \
             -Xmulti-platform \
+            -Xexpect-actual-classes \
             build/src/*.kt -include-runtime -d build/parity.jar 2>&1 | tee build/build.log
 
       - name: Run parity harness over fixtures
