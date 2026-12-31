@@ -470,6 +470,7 @@ fn trailers_of(o: &Map<String, Value>) -> Result<Vec<MetaTrailer>> {
                 key: yt_id,
                 name: Some(name.unwrap_or_else(|| GENERIC_TRAILER.to_string())),
                 site: Some("YouTube".to_string()),
+                trailer_type: Some(GENERIC_TRAILER.to_string()),
                 thumbnail,
                 description,
                 ..Default::default()
@@ -488,6 +489,7 @@ fn trailers_of(o: &Map<String, Value>) -> Result<Vec<MetaTrailer>> {
             key: url.clone(),
             name: Some(name.unwrap_or_else(|| GENERIC_TRAILER.to_string())),
             site: Some("Direct".to_string()),
+            trailer_type: Some(GENERIC_TRAILER.to_string()),
             url: Some(url),
             thumbnail,
             description,
@@ -968,8 +970,15 @@ mod tests {
         assert_eq!(details.id, "tt1");
         assert_eq!(details.media_type, "movie");
 
+        // Root without name is not a looks-like-meta candidate at all.
         let missing = serde_json::json!({"id": "tt1", "type": "movie"});
         let err = parse_meta_details(&missing).unwrap_err().to_string();
+        assert!(err.contains("Response did not contain a valid meta object"), "got: {err}");
+
+        // A `meta` wrapper object is selected unconditionally, so a
+        // missing name inside it hits the required-field error.
+        let wrapped_missing = serde_json::json!({"meta": {"id": "tt1", "type": "movie"}});
+        let err = parse_meta_details(&wrapped_missing).unwrap_err().to_string();
         assert!(err.contains("Missing required field 'name'"), "got: {err}");
 
         let not_object = parse_meta_details(&serde_json::json!([])).unwrap_err().to_string();
