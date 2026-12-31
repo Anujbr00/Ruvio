@@ -114,11 +114,11 @@ impl PluginRepository {
     }
 
     pub async fn load_state(&self) -> PluginsState {
-        self.store.get_json::<PluginsState>(PLUGINS_STORAGE_KEY).await.ok().flatten().unwrap_or_default()
+        self.store.get_json_value(PLUGINS_STORAGE_KEY).await.ok().flatten().and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default()
     }
 
     pub async fn save_state(&self, state: &PluginsState) -> Result<()> {
-        self.store.put_json(PLUGINS_STORAGE_KEY, state).await.map_err(anyhow::Error::from)
+        self.store.put_json_value(PLUGINS_STORAGE_KEY, &serde_json::to_value(state).map_err(anyhow::Error::from)?).await.map_err(anyhow::Error::from)
     }
 
     /// Code cache key per scraper id.

@@ -122,10 +122,7 @@ mod inner {
         pub fn html_of(&self, doc_id: &str, element_id: &str) -> String {
             if element_id.is_empty() {
                 let Some(doc) = self.docs.get(doc_id) else { return String::new() };
-                return match doc.root_element() {
-                    Some(root) => format!("<html>{}</html>", root.inner_html()),
-                    None => String::new(),
-                };
+                return format!("<html>{}</html>", doc.root_element().inner_html());
             }
             match self.resolve(element_id) {
                 Some((_, el)) => el.inner_html(),
@@ -202,7 +199,7 @@ mod inner {
     }
 
     fn resolve_path<'a>(doc: &'a Html, path: &[usize]) -> Option<ElementRef<'a>> {
-        let mut current = doc.root_element()?;
+        let mut current = doc.root_element();
         // Path[0] is the index of <html> among document element children (0).
         for &idx in path.iter().skip(1) {
             current = current.children().filter_map(ElementRef::wrap).nth(idx)?;
@@ -265,7 +262,7 @@ mod inner {
         needles.iter().all(|n| text.contains(n.as_str()))
     }
 
-    fn query_all(doc: &Html, selector: &str) -> Vec<ElementRef<'_>> {
+    fn query_all<'a>(doc: &'a Html, selector: &str) -> Vec<ElementRef<'a>> {
         let (cleaned, needles) = strip_contains(selector);
         let Ok(sel) = Selector::parse(&cleaned) else { return Vec::new() };
         doc.select(&sel).filter(|el| text_contains(*el, &needles)).collect()
@@ -316,12 +313,6 @@ impl DomBridge {
     }
     pub fn prev_id(&mut self, _doc_id: &str, _element_id: &str) -> String {
         "__NONE__".to_string()
-    }
-}
-
-impl Default for DomBridge {
-    fn default() -> Self {
-        Self::new()
     }
 }
 

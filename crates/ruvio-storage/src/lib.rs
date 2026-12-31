@@ -70,6 +70,23 @@ pub trait KeyValueStore: Send + Sync {
     {
         self.put(key, &serde_json::to_string(value)?).await
     }
+
+    /// Object-safe erased JSON read (for `dyn KeyValueStore` holders).
+    async fn get_json_value(&self, key: &str) -> StoreResult<Option<serde_json::Value>> {
+        match self.get(key).await? {
+            Some(raw_text) => Ok(Some(serde_json::from_str(&raw_text)?)),
+            None => Ok(None),
+        }
+    }
+
+    /// Object-safe erased JSON write.
+    async fn put_json_value(&self, key: &str, value: &serde_json::Value) -> StoreResult<()> {
+        self.put(key, &value.to_string()).await
+    }
+
+    async fn delete(&self, key: &str) -> StoreResult<()> {
+        self.remove(key).await
+    }
 }
 
 #[async_trait]

@@ -127,16 +127,17 @@ async fn run_scraper_inner(call: ScraperCall) -> Result<Vec<PluginRuntimeResult>
 
 #[cfg(feature = "js")]
 async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<String> {
-    use rquickjs::{
-        async_with, AsyncContext, AsyncRuntime, CatchResultExt, Function, Promise,
-    };
+    use rquickjs::function::Async;
+    use rquickjs::{async_with, AsyncContext, AsyncRuntime, Function, Promise};
     use std::collections::BTreeMap;
     use std::sync::Mutex as StdMutexSafe;
 
+    use std::sync::atomic::{AtomicBool, Ordering as AtomicOrd};
+
     #[derive(Default)]
     struct TimerState {
-        timeouts: BTreeMap<i64, tokio::task::AbortHandle>,
-        intervals: BTreeMap<i64, tokio::task::AbortHandle>,
+        timeouts: BTreeMap<i64, Arc<AtomicBool>>,
+        intervals: BTreeMap<i64, Arc<AtomicBool>>,
         next_id: i64,
     }
 
@@ -144,7 +145,7 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
     let timers: Arc<StdMutexSafe<TimerState>> = Arc::new(StdMutexSafe::new(TimerState::default()));
 
     let runtime = AsyncRuntime::new().map_err(|e| anyhow!("runtime: {e:?}"))?;
-    let context = AsyncContext::full(&runtime).map_err(|e| anyhow!("context: {e:?}"))?;
+    let context = AsyncContext::full(&runtime).await.map_err(|e| anyhow!("context: {e:?}"))?;
 
     let call_args = json!({
         "tmdbId": call.tmdb_id,
@@ -196,18 +197,18 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
         // __capture_result
         {
             let cap = captured.clone();
-            let f = Function::new(ctx.clone(), move |text: String| {
+            let f = Function::new(ctx.clone(), Async(move |text: String| {
                 let cap = cap.clone();
                 async move {
                     *cap.lock().unwrap() = Some(text);
                 }
-            })?;
+            }))?;
             ctx.globals().set("__capture_result", f)?;
         }
         // __host_fetch(method, url, headers_json, body) -> JSON string
         {
             let state = fetch_state.clone();
-            let f = Function::new(ctx.clone(), move |method: String, url: String, headers_json: String, body: Option<String>| {
+            let f = Function::new(ctx.clone(), Async(move |method: String, url: String, headers_json: String, body: Option<String>| {
                 let state = state.clone();
                 async move {
                     let client = state.client.clone();
@@ -250,14 +251,14 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
                         }
                     }
                 }
-            })?;
+            }))?;
             ctx.globals().set("__host_fetch", f)?;
         }
         // __host_crypto_digest(algo, bytes[]) -> hex. The JS polyfill normalizes
         // strings/ArrayBuffers/TypedArrays to a plain byte array before calling.
         // SHA-224/256/384/512 are real; SHA-1/MD5 fall back to SHA-256 (see gaps doc).
         {
-            let f = Function::new(ctx.clone(), move |algo: String, bytes: Vec<u8>| {
+            let f = Function::new(ctx.clone(), Async(move |algo: String, bytes: Vec<u8>| {
                 async move {
                     use sha2::Digest as _;
                     let normalized: String = algo.to_ascii_lowercase().chars().filter(|c| c.is_ascii_alphanumeric()).collect();
@@ -269,64 +270,65 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
                     };
                     digest.iter().map(|b| format!("{b:02x}")).collect::<String>()
                 }
-            })?;
+            }))?;
             ctx.globals().set("__host_crypto_digest", f)?;
         }
-        // Timers
+        // Timers: the host sleeps inside the async JS function (same task
+        // that owns the context), then fires __fire_timer on the captured
+        // Ctx. Cancellation is cooperative via shared AtomicBool flags.
         {
             let timers_set = timers.clone();
             let ctx_set = ctx.clone();
-            let f = Function::new(ctx.clone(), move |id: i64, delay: i64| {
+            let f = Function::new(ctx.clone(), Async(move |id: i64, delay: i64| {
                 let timers = timers_set.clone();
                 let ctx = ctx_set.clone();
                 async move {
                     let delay_u = (delay.max(0) as u64).min(60_000);
-                    let handle = tokio::spawn(async move {
-                        tokio::time::sleep(std::time::Duration::from_millis(delay_u)).await;
-                        let _ = async_with!(ctx => |ctx| {
-                            let fire: Function = ctx.globals().get("__fire_timer")?;
-                            let _: () = fire.call((id,))?;
-                            Ok::<(), rquickjs::Error>(())
-                        });
-                    });
-                    let abort = handle.abort_handle();
-                    timers.lock().unwrap().timeouts.insert(id, abort);
+                    let cancelled = Arc::new(AtomicBool::new(false));
+                    timers.lock().unwrap().timeouts.insert(id, cancelled.clone());
+                    tokio::time::sleep(std::time::Duration::from_millis(delay_u)).await;
+                    if cancelled.load(AtomicOrd::SeqCst) {
+                        return Ok::<(), rquickjs::Error>(());
+                    }
+                    let fire: Function = ctx.globals().get("__fire_timer")?;
+                    fire.call::<_, ()>((id,))?;
+                    Ok::<(), rquickjs::Error>(())
                 }
-            })?;
+            }))?;
             ctx.globals().set("__host_set_timeout", f)?;
 
             let timers_clear = timers.clone();
-            let f = Function::new(ctx.clone(), move |id: i64| {
+            let f = Function::new(ctx.clone(), Async(move |id: i64| {
                 let timers = timers_clear.clone();
                 async move {
-                    if let Some(h) = timers.lock().unwrap().timeouts.remove(&id) {
-                        h.abort();
+                    if let Some(flag) = timers.lock().unwrap().timeouts.remove(&id) {
+                        flag.store(true, AtomicOrd::SeqCst);
                     }
+                    Ok::<(), rquickjs::Error>(())
                 }
-            })?;
+            }))?;
             ctx.globals().set("__host_clear_timeout", f)?;
 
             let timers_int = timers.clone();
             let ctx_int = ctx.clone();
-            let f = Function::new(ctx.clone(), move |id: i64, delay: i64| {
+            let f = Function::new(ctx.clone(), Async(move |id: i64, delay: i64| {
                 let timers = timers_int.clone();
                 let ctx = ctx_int.clone();
                 async move {
                     let delay_u = (delay.max(1) as u64).min(60_000);
-                    let handle = tokio::spawn(async move {
-                        loop {
-                            tokio::time::sleep(std::time::Duration::from_millis(delay_u)).await;
-                            let _ = async_with!(ctx => |ctx| {
-                                let fire: Function = ctx.globals().get("__fire_timer")?;
-                                let _: () = fire.call((id,))?;
-                                Ok::<(), rquickjs::Error>(())
-                            });
+                    let cancelled = Arc::new(AtomicBool::new(false));
+                    timers.lock().unwrap().intervals.insert(id, cancelled.clone());
+                    loop {
+                        tokio::time::sleep(std::time::Duration::from_millis(delay_u)).await;
+                        if cancelled.load(AtomicOrd::SeqCst) {
+                            break;
                         }
-                    });
-                    let abort = handle.abort_handle();
-                    timers.lock().unwrap().intervals.insert(id, abort);
+                        let fire: Function = ctx.globals().get("__fire_timer")?;
+                        fire.call::<_, ()>((id,))?;
+                    }
+                    Ok::<(), rquickjs::Error>(())
                 }
-            })?;
+            }))?;
             ctx.globals().set("__host_set_interval", f)?;
         }
 
@@ -339,52 +341,52 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
             let f = Function::new(ctx.clone(), move |html: String| d.lock().unwrap().load(&html))?;
             ctx.globals().set("__cheerio_load", f)?;
             let d = dom.clone();
-            let f = Function::new(ctx.clone(), move |doc_id: String, selector: String| {
+            let f = Function::new(ctx.clone(), Async(move |doc_id: String, selector: String| {
                 let d = d.clone();
                 async move { d.lock().unwrap().select_json(&doc_id, &selector) }
-            })?;
+            }))?;
             ctx.globals().set("__cheerio_select", f)?;
             let d = dom.clone();
-            let f = Function::new(ctx.clone(), move |doc_id: String, element_id: String, selector: String| {
+            let f = Function::new(ctx.clone(), Async(move |doc_id: String, element_id: String, selector: String| {
                 let d = d.clone();
                 async move { d.lock().unwrap().find_json(&doc_id, &element_id, &selector) }
-            })?;
+            }))?;
             ctx.globals().set("__cheerio_find", f)?;
             let d = dom.clone();
-            let f = Function::new(ctx.clone(), move |doc_id: String, ids: String| {
+            let f = Function::new(ctx.clone(), Async(move |doc_id: String, ids: String| {
                 let d = d.clone();
                 async move { d.lock().unwrap().text_of(&doc_id, &ids) }
-            })?;
+            }))?;
             ctx.globals().set("__cheerio_text", f)?;
             let d = dom.clone();
-            let f = Function::new(ctx.clone(), move |doc_id: String, element_id: String| {
+            let f = Function::new(ctx.clone(), Async(move |doc_id: String, element_id: String| {
                 let d = d.clone();
                 async move { d.lock().unwrap().html_of(&doc_id, &element_id) }
-            })?;
+            }))?;
             ctx.globals().set("__cheerio_html", f)?;
             let d = dom.clone();
-            let f = Function::new(ctx.clone(), move |doc_id: String, element_id: String| {
+            let f = Function::new(ctx.clone(), Async(move |doc_id: String, element_id: String| {
                 let d = d.clone();
                 async move { d.lock().unwrap().inner_html_of(&doc_id, &element_id) }
-            })?;
+            }))?;
             ctx.globals().set("__cheerio_inner_html", f)?;
             let d = dom.clone();
-            let f = Function::new(ctx.clone(), move |doc_id: String, element_id: String, name: String| {
+            let f = Function::new(ctx.clone(), Async(move |doc_id: String, element_id: String, name: String| {
                 let d = d.clone();
                 async move { d.lock().unwrap().attr_of(&doc_id, &element_id, &name) }
-            })?;
+            }))?;
             ctx.globals().set("__cheerio_attr", f)?;
             let d = dom.clone();
-            let f = Function::new(ctx.clone(), move |doc_id: String, element_id: String| {
+            let f = Function::new(ctx.clone(), Async(move |doc_id: String, element_id: String| {
                 let d = d.clone();
                 async move { d.lock().unwrap().next_id(&doc_id, &element_id) }
-            })?;
+            }))?;
             ctx.globals().set("__cheerio_next", f)?;
             let d = dom.clone();
-            let f = Function::new(ctx.clone(), move |doc_id: String, element_id: String| {
+            let f = Function::new(ctx.clone(), Async(move |doc_id: String, element_id: String| {
                 let d = d.clone();
                 async move { d.lock().unwrap().prev_id(&doc_id, &element_id) }
-            })?;
+            }))?;
             ctx.globals().set("__cheerio_prev", f)?;
         }
 
@@ -393,20 +395,21 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool) -> Result<Strin
         let wrapped = wrap_plugin_module(&call.code);
         ctx.eval::<(), _>(wrapped.as_str())?;
         let trampoline = if settings_mode { SETTINGS_CALL_JS } else { CALL_JS };
-        let promise: Promise<()> = ctx.eval(trampoline)?;
-        promise.resolve().await catch ctx;
+        let promise: Promise = ctx.eval(trampoline)?;
+        let _: () = promise.into_future().await?;
         Ok::<(), rquickjs::Error>(())
     })
+    .await
     .map_err(|e| anyhow!("js: {e:?}"))?;
 
     // Abort pending timers (interrupted context safety).
     {
         let mut state = timers.lock().unwrap();
-        for (_, h) in state.timeouts.drain() {
-            h.abort();
+        for (_, flag) in std::mem::take(&mut state.timeouts) {
+            flag.store(true, AtomicOrd::SeqCst);
         }
-        for (_, h) in state.intervals.drain() {
-            h.abort();
+        for (_, flag) in std::mem::take(&mut state.intervals) {
+            flag.store(true, AtomicOrd::SeqCst);
         }
         let _ = &mut state.next_id;
     }

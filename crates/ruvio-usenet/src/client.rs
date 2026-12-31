@@ -243,7 +243,7 @@ impl NewznabClient {
         let fetched = now_ms();
         let stored_caps = caps.clone();
         self.states.update(indexer, move |mut s| {
-            s.caps = Some(stored_caps);
+            s.caps = Some(stored_caps.clone());
             s.caps_fetched_at = fetched;
             s
         }).await;
