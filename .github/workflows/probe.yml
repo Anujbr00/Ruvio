@@ -1,15 +1,23 @@
 name: probe-capture
 
-# Option (b): run the verbatim Kotlin parsers under a standalone kotlinc
-# (with the shims in probe/harness/shims/) over the committed synthetic
-# inputs, and bot-commit the generated expected JSON to probe/expected/.
-# The Rust probe test diffs against those files. See probe/README.md.
+# Option (b), read-only by default: run the verbatim Kotlin parsers under a
+# standalone kotlinc (with the shims in probe/harness/shims/) over the
+# committed synthetic inputs and FAIL if the generated output differs from
+# the committed probe/expected/ files (or if the recorded source hashes
+# drift). The job never writes to the branch in verify mode.
+# Regeneration happens only via manual dispatch with regenerate=true,
+# which bot-commits fresh expected output. See probe/README.md.
 
 on:
-  push:
-    branches: [arena/34f0dc40-ruvio]
   workflow_dispatch:
+    inputs:
+      regenerate:
+        description: "Commit freshly generated expected output to probe/expected/"
+        type: boolean
+        default: false
 
+# Only the manual-regenerate publish step writes; verify mode is read-only
+# in effect (no step pushes unless regenerate=true).
 permissions:
   contents: write
 
@@ -39,15 +47,19 @@ jobs:
       - name: Stage verbatim parser sources + shims + harness (record hashes)
         run: |
           set -e
-          mkdir -p build/src probe/expected
+          mkdir -p build/src build/gen
           S=composeApp/src/commonMain/kotlin/com/nuvio/app/features
           cp "$S/streams/StreamParser.kt" "$S/streams/StreamModels.kt" "$S/streams/StreamClearKeys.kt" build/src/
           cp "$S/addons/AddonManifestParser.kt" "$S/addons/AddonModels.kt" build/src/
           cp probe/harness/shims/*.kt probe/harness/ProbeMain.kt build/src/
           for f in streams/StreamParser.kt streams/StreamModels.kt streams/StreamClearKeys.kt addons/AddonManifestParser.kt addons/AddonModels.kt; do
             sha256sum "$S/$f"
-          done > probe/expected/SOURCES.sha256
-          cat probe/expected/SOURCES.sha256
+          done > build/gen/SOURCES.sha256
+          cat build/gen/SOURCES.sha256
+
+      - name: Verify source hashes match committed record
+        if: ${{ !inputs.regenerate }}
+        run: sha256sum -c probe/expected/SOURCES.sha256
 
       - name: Compile probe (verbatim sources + shims + harness)
         run: |
@@ -65,27 +77,31 @@ jobs:
         run: |
           set -o pipefail
           java -cp build/probe.jar:/tmp/jars/ser-json.jar:/tmp/jars/ser-core.jar:/tmp/jars/coroutines.jar \
-            ProbeMainKt probe/inputs probe/expected 2>&1 | tee build/run.log
-          ls -la probe/expected
+            ProbeMainKt probe/inputs build/gen 2>&1 | tee build/run.log
+          ls -la build/gen
 
-      # Always commit whatever was produced (expected JSON on success,
-      # hashes + log on failure) so the result is visible on the branch.
-      - name: Publish probe output to branch
-        if: always()
+      - name: Fail on any diff vs committed expected output
+        if: ${{ success() && !inputs.regenerate }}
+        run: |
+          if ! diff -r probe/expected build/gen; then
+            echo "::error::generated probe output differs from committed probe/expected (content, or missing/extra files). Re-generate via manual workflow dispatch with regenerate=true."
+            exit 1
+          fi
+          echo "probe output matches committed expected files"
+
+      - name: Publish regenerated output (manual dispatch only)
+        if: ${{ inputs.regenerate && success() }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p probe/expected
-          {
-            echo "== build.log =="; cat build/build.log 2>/dev/null || true
-            echo "== run.log =="; cat build/run.log 2>/dev/null || true
-          } > probe/expected/probe.log.txt
+          cp build/gen/*.json build/gen/SOURCES.sha256 probe/expected/
           git config user.name "ci-bot"
           git config user.email "ci-bot@users.noreply.github.com"
           git add probe/expected
           if ! git diff --cached --quiet; then
-            git commit -q -m "probe: capture Kotlin expected output (run ${{ github.run_id }})"
-            git push -q origin "HEAD:refs/heads/${{ github.ref_name }}" || true
+            git commit -q -m "probe: regenerate Kotlin expected output (manual dispatch ${{ github.run_id }})"
+            git push -q origin "HEAD:refs/heads/${{ github.ref_name }}"
           fi
 
       - name: Upload probe output artifact
@@ -93,5 +109,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: probe-expected
-          path: probe/expected
+          path: |
+            build/gen
+            build/build.log
+            build/run.log
           if-no-files-found: ignore

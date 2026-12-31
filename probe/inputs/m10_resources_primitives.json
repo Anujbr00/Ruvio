@@ -1,0 +1,5 @@
+{
+  "kind": "manifest",
+  "manifestUrl": "https://example.org/m10.json",
+  "payload": "{\n  \"id\": \"org.example.m10\", \"name\": \"M10\", \"version\": \"1\",\n  \"types\": [\"movie\"], \"idPrefixes\": [\"tt\"],\n  \"resources\": [42, true, null, \"catalog\"]\n}"
+}
