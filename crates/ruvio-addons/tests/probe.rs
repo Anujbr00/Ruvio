@@ -314,15 +314,29 @@ fn probe_matches_kotlin_golden() {
                 let addon_name = env_v["addonName"].as_str().unwrap();
                 let addon_id = env_v["addonId"].as_str().unwrap();
                 let logo = env_v.get("addonLogo").and_then(|v| v.as_str());
-                let items = parse_streams(&payload, addon_name, addon_id, logo);
-                let actual =
-                    Value::Array(items.iter().map(stream_value).collect());
-                if canonical(&actual) != canonical(exp_result) {
-                    failures.push(format!(
-                        "{case}:\n  expected {}\n  actual   {}",
-                        canonical(exp_result),
-                        canonical(&actual)
-                    ));
+                match (parse_streams(&payload, addon_name, addon_id, logo), exp_result.get("error")) {
+                    (Ok(items), None) => {
+                        let actual =
+                            Value::Array(items.iter().map(stream_value).collect());
+                        if canonical(&actual) != canonical(exp_result) {
+                            failures.push(format!(
+                                "{case}:\n  expected {}\n  actual   {}",
+                                canonical(exp_result),
+                                canonical(&actual)
+                            ));
+                        }
+                    }
+                    (Err(e), Some(err)) => {
+                        if let Some(f) = error_mismatch(case, &format!("{e}"), err) {
+                            failures.push(f);
+                        }
+                    }
+                    (Ok(_), Some(_)) => {
+                        failures.push(format!("{case}: expected Kotlin error, Rust parsed OK"))
+                    }
+                    (Err(e), None) => {
+                        failures.push(format!("{case}: Rust error {e}, Kotlin parsed OK"))
+                    }
                 }
             }
             other => failures.push(format!("{case}: unknown kind {other}")),
