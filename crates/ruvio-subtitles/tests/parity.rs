@@ -17,6 +17,7 @@ use ruvio_models::{
     AddonBehaviorHints, AddonManifest, AddonResource, ManagedAddon, StreamBehaviorHints,
     StreamItem,
 };
+use ruvio_subtitles::format::parse_any;
 use ruvio_subtitles::*;
 
 fn fixtures_dir() -> PathBuf {

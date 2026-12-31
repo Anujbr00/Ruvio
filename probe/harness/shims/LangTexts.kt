@@ -84,7 +84,7 @@ internal val LANG_TEXTS: Map<Int, String> = mapOf(
     1075 to "Vietnamese",
     1076 to "Welsh",
     1077 to "Zulu",
-    1078 to "%1$s (%2$s)",
+    1078 to "%1${'$'}s (%2${'$'}s)",
     1079 to "Default (media file)",
     1080 to "Device language",
     1081 to "Forced",

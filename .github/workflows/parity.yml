@@ -66,8 +66,9 @@ jobs:
           cp "$S/catalog/CatalogData.kt" build/src/
           cp "$S/streams/StreamModels.kt" "$S/streams/StreamClearKeys.kt" build/src/
           cp "$S/home/HomeCatalogParser.kt" "$S/home/HomeModels.kt" build/src/
+          cp "$S/details/MetaDetailsParser.kt" "$S/details/MetaDetailsModels.kt" "$S/details/RuntimeFormat.kt" "$S/details/SeriesSeasonSupport.kt" build/src/
           cp probe/harness/shims/*.kt parity/harness/shims/*.kt parity/harness/ParityMain.kt build/src/
-          for f in player/PlayerLanguagePreferences.kt player/PlayerSubtitleCueParser.kt player/AddonSubtitleLoader.kt addons/AddonModels.kt addons/AddonTransportUrls.kt addons/AddonHttpClient.kt catalog/CatalogData.kt streams/StreamModels.kt streams/StreamClearKeys.kt home/HomeCatalogParser.kt home/HomeModels.kt; do
+          for f in player/PlayerLanguagePreferences.kt player/PlayerSubtitleCueParser.kt player/AddonSubtitleLoader.kt addons/AddonModels.kt addons/AddonTransportUrls.kt addons/AddonHttpClient.kt catalog/CatalogData.kt streams/StreamModels.kt streams/StreamClearKeys.kt home/HomeCatalogParser.kt home/HomeModels.kt details/MetaDetailsParser.kt details/MetaDetailsModels.kt details/RuntimeFormat.kt details/SeriesSeasonSupport.kt; do
             sha256sum "$S/$f"
           done > build/SOURCES.sha256
           sha256sum "$A/player/OpenSubtitlesHasher.kt" >> build/SOURCES.sha256
@@ -122,6 +123,25 @@ jobs:
           git add parity/fixtures parity/SOURCES.sha256
           if ! git diff --cached --quiet; then
             git commit -q -m "parity: regenerate Kotlin fixture expected output (manual dispatch ${{ github.run_id }})"
+            git push -q origin "HEAD:refs/heads/${{ github.ref_name }}"
+          fi
+
+      # TEMP-DIAG: publish compiler/harness logs into the repo for
+      # sandbox inspection (blob-storage logs are unreachable there).
+      # Remove after parity bootstrap is green.
+      - name: TEMP publish diag logs
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p parity-diag
+          cp build/build.log parity-diag/build.log 2>/dev/null || true
+          cp build/run.log parity-diag/run.log 2>/dev/null || true
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          git add parity-diag
+          if ! git diff --cached --quiet; then
+            git commit -q -m "TEMP parity diag logs (remove after bootstrap)"
             git push -q origin "HEAD:refs/heads/${{ github.ref_name }}"
           fi
 
