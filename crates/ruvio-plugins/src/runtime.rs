@@ -327,8 +327,11 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool, timeout_ms: u64
                         return Ok::<(), rquickjs::Error>(());
                     }
                     // Fire via the AsyncContext slot; None = teardown
-                    // already cleared it, so skip firing.
-                    if let Some(actx) = slot.lock().unwrap().clone() {
+                    // already cleared it, so skip firing. Clone into a
+                    // binding first: a scrutinee temporary guard would
+                    // live across the .await below and deadlock teardown.
+                    let actx = slot.lock().unwrap().clone();
+                    if let Some(actx) = actx {
                         let fired = async_with!(actx => |ctx| {
                             let fire: Function = ctx.globals().get("__fire_timer")?;
                             fire.call::<_, ()>((id,))?;
@@ -381,8 +384,10 @@ async fn run_scraper_raw(call: ScraperCall, settings_mode: bool, timeout_ms: u64
                             break;
                         }
                         // Fire via the AsyncContext slot; None = teardown
-                        // already cleared it, so skip firing.
-                        if let Some(actx) = slot.lock().unwrap().clone() {
+                        // already cleared it, so skip firing (clone first:
+                        // see set_timeout -- scrutinee guards deadlock).
+                        let actx = slot.lock().unwrap().clone();
+                        if let Some(actx) = actx {
                             let fired = async_with!(actx => |ctx| {
                                 let fire: Function = ctx.globals().get("__fire_timer")?;
                                 fire.call::<_, ()>((id,))?;
