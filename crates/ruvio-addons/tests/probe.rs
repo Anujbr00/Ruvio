@@ -234,6 +234,29 @@ fn stream_value(it: &StreamItem) -> Value {
     })
 }
 
+/// Compare a Rust parser error against a Kotlin `{type, message}` error.
+/// Shimmed required-string errors (`probe-shim-string#2(field)`) only
+/// pin the field name; all other messages must match verbatim (the Rust
+/// parsers reproduce Kotlin's `Element class ... is not a
+/// JsonObject/JsonPrimitive` texts).
+fn error_mismatch(case: &str, rust_err: &str, err: &Value) -> Option<String> {
+    let msg = err["message"].as_str().unwrap_or("");
+    if let Some(field) = msg.split('(').nth(1).and_then(|s| s.strip_suffix(')')) {
+        if !rust_err.contains(field) {
+            return Some(format!(
+                "{case}: error should mention field '{field}', got: {rust_err}"
+            ));
+        }
+        return None;
+    }
+    if rust_err != msg {
+        return Some(format!(
+            "{case}:\n  expected error {msg}\n  actual error   {rust_err}"
+        ));
+    }
+    None
+}
+
 #[test]
 fn probe_matches_kotlin_golden() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../probe");
@@ -275,20 +298,8 @@ fn probe_matches_kotlin_golden() {
                         }
                     }
                     (Err(e), Some(err)) => {
-                        // Kotlin requiredString() throws; the Rust parser
-                        // must error too, naming the missing field.
-                        let msg = err["message"].as_str().unwrap_or("");
-                        if let Some(field) = msg
-                            .split('(')
-                            .nth(1)
-                            .and_then(|s| s.strip_suffix(')'))
-                        {
-                            let text = format!("{e}");
-                            if !text.contains(field) {
-                                failures.push(format!(
-                                    "{case}: error should mention field '{field}', got: {text}"
-                                ));
-                            }
+                        if let Some(f) = error_mismatch(case, &format!("{e}"), err) {
+                            failures.push(f);
                         }
                     }
                     (Ok(_), Some(_)) => {

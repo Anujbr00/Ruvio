@@ -95,7 +95,7 @@ impl AddonHttpClient {
     pub async fn fetch_streams(&self, manifest: &AddonManifest, media_type: &str, id: &str) -> Result<Vec<StreamItem>> {
         let url = build_resource_url(&manifest.transport_url, "stream", media_type, id, None);
         let value = self.get_json(&url).await?;
-        Ok(parse_streams(&value, &manifest.name, &format!("addon:{}", manifest.id), manifest.logo_url.as_deref()))
+        Ok(parse_streams(&value, &manifest.name, &format!("addon:{}", manifest.id), manifest.logo_url.as_deref())?)
     }
 
     /// GET /subtitles/{type}/{id}/{extra}.json → subtitles (Stremio subtitles resource).

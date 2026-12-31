@@ -11,41 +11,63 @@ fn obj(v: &Value) -> Result<&Map<String, Value>> {
     v.as_object().ok_or_else(|| anyhow!("expected JSON object"))
 }
 
+/// kotlinx.serialization element class name, as used in Kotlin's
+/// `Element class ... is not a JsonObject/JsonPrimitive` errors (probe
+/// cases m9/m11/m12/m14 lock these messages in verbatim).
+fn element_class(v: &Value) -> &'static str {
+    match v {
+        Value::Object(_) => "kotlinx.serialization.json.JsonObject",
+        Value::Array(_) => "kotlinx.serialization.json.JsonArray",
+        Value::Null => "kotlinx.serialization.json.JsonNull",
+        _ => "kotlinx.serialization.json.JsonLiteral",
+    }
+}
+
+fn not_object_err(v: &Value) -> anyhow::Error {
+    anyhow!("Element class {} is not a JsonObject", element_class(v))
+}
+
+fn not_primitive_err(v: &Value) -> anyhow::Error {
+    anyhow!("Element class {} is not a JsonPrimitive", element_class(v))
+}
+
 /// Kotlin `optionalString`: `jsonPrimitive.contentOrNull` -- strings
-/// verbatim, numbers/booleans by lexeme, null -> None. (Non-primitives
-/// throw in Kotlin; Rust yields None -- accepted deviation, see probe.)
-fn opt_string(o: &Map<String, Value>, name: &str) -> Option<String> {
-    match o.get(name)? {
-        Value::String(s) => Some(s.clone()),
-        Value::Number(n) => Some(n.to_string()),
-        Value::Bool(b) => Some(b.to_string()),
-        _ => None,
+/// verbatim, numbers/booleans by lexeme, null -> None. A present
+/// non-primitive value throws in Kotlin, so it errors here too.
+fn opt_string(o: &Map<String, Value>, name: &str) -> Result<Option<String>> {
+    match o.get(name) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(s)) => Ok(Some(s.clone())),
+        Some(Value::Number(n)) => Ok(Some(n.to_string())),
+        Some(Value::Bool(b)) => Ok(Some(b.to_string())),
+        Some(other) => Err(not_primitive_err(other)),
     }
 }
 
 fn req_string(o: &Map<String, Value>, name: &str) -> Result<String> {
-    opt_string(o, name)
+    opt_string(o, name)?
         .filter(|s| !s.trim().is_empty())
         .ok_or_else(|| anyhow!("manifest missing field: {name}"))
 }
 
-fn string_list(o: &Map<String, Value>, name: &str) -> Vec<String> {
-    o.get(name)
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                // Kotlin: jsonPrimitive.contentOrNull per element (lexeme
-                // coercion for numbers/booleans; nulls dropped).
-                .filter_map(|e| match e {
-                    Value::String(s) => Some(s.clone()),
-                    Value::Number(n) => Some(n.to_string()),
-                    Value::Bool(b) => Some(b.to_string()),
-                    _ => None,
-                })
-                .filter(|s| !s.trim().is_empty())
-                .collect()
-        })
-        .unwrap_or_default()
+/// Kotlin string-list helper: `jsonPrimitive.contentOrNull` per element
+/// (lexeme coercion for numbers/booleans; nulls dropped; blank entries
+/// dropped). A non-primitive element throws (probe m12).
+fn string_list(o: &Map<String, Value>, name: &str) -> Result<Vec<String>> {
+    let Some(arr) = o.get(name).and_then(|v| v.as_array()) else {
+        return Ok(Vec::new());
+    };
+    let mut out = Vec::new();
+    for e in arr {
+        match e {
+            Value::String(s) => out.push(s.clone()),
+            Value::Number(n) => out.push(n.to_string()),
+            Value::Bool(b) => out.push(b.to_string()),
+            Value::Null => {}
+            other => return Err(not_primitive_err(other)),
+        }
+    }
+    Ok(out.into_iter().filter(|s| !s.trim().is_empty()).collect())
 }
 
 fn array<'a>(o: &'a Map<String, Value>, name: &str) -> &'a [Value] {
@@ -57,95 +79,115 @@ fn bool_field(o: &Map<String, Value>, name: &str) -> bool {
 }
 
 /// `primitiveContent`: string or number content of a primitive field.
-fn primitive_content(o: &Map<String, Value>, name: &str) -> Option<String> {
-    match o.get(name)? {
-        Value::String(s) => Some(s.clone()),
-        Value::Number(n) => Some(n.to_string()),
-        _ => None,
+/// Booleans/null -> None; a present non-primitive errors (Kotlin throws).
+fn primitive_content(o: &Map<String, Value>, name: &str) -> Result<Option<String>> {
+    match o.get(name) {
+        None => Ok(None),
+        Some(Value::String(s)) => Ok(Some(s.clone())),
+        Some(Value::Number(n)) => Ok(Some(n.to_string())),
+        Some(Value::Bool(_)) | Some(Value::Null) => Ok(None),
+        Some(other) => Err(not_primitive_err(other)),
     }
 }
 
 /// Kotlin `JsonObject.int`: `contentOrNull?.toIntOrNull()` -- primitive
 /// content parsed as Int with NO trim (" 3" -> None, "1.0" -> None,
-/// out-of-Int-range -> None).
-fn int_field(o: &Map<String, Value>, name: &str) -> Option<i64> {
-    match o.get(name)? {
-        Value::String(s) => s.parse::<i32>().ok().map(i64::from),
-        Value::Number(n) => n.to_string().parse::<i32>().ok().map(i64::from),
-        _ => None,
+/// out-of-Int-range -> None). Non-primitive values error (Kotlin throws).
+fn int_field(o: &Map<String, Value>, name: &str) -> Result<Option<i64>> {
+    match o.get(name) {
+        None => Ok(None),
+        Some(Value::String(s)) => Ok(s.parse::<i32>().ok().map(i64::from)),
+        Some(Value::Number(n)) => Ok(n.to_string().parse::<i32>().ok().map(i64::from)),
+        Some(Value::Bool(_)) | Some(Value::Null) => Ok(None),
+        Some(other) => Err(not_primitive_err(other)),
     }
 }
 
 pub fn parse_manifest(manifest_url: &str, payload: &Value) -> Result<AddonManifest> {
     let root = obj(payload)?;
-    let default_types = string_list(root, "types");
-    let default_prefixes = string_list(root, "idPrefixes");
+    let default_types = string_list(root, "types")?;
+    let default_prefixes = string_list(root, "idPrefixes")?;
 
-    let resources = array(root, "resources")
-        .iter()
-        .filter_map(|resource| match resource {
-            Value::String(name) => Some(AddonResource {
+    // Resource elements (probe m9/m10/m15): primitives become name-only
+    // resources (lexeme coercion; null dropped), objects must carry a
+    // non-blank `name` (requiredString) and inherit manifest defaults,
+    // arrays error with Kotlin's "is not a JsonObject" message.
+    let mut resources = Vec::new();
+    for resource in array(root, "resources") {
+        match resource {
+            Value::Null => {}
+            Value::String(name) => resources.push(AddonResource {
                 name: name.clone(),
                 types: default_types.clone(),
                 id_prefixes: default_prefixes.clone(),
             }),
+            Value::Number(n) => resources.push(AddonResource {
+                name: n.to_string(),
+                types: default_types.clone(),
+                id_prefixes: default_prefixes.clone(),
+            }),
+            Value::Bool(b) => resources.push(AddonResource {
+                name: b.to_string(),
+                types: default_types.clone(),
+                id_prefixes: default_prefixes.clone(),
+            }),
             Value::Object(o) => {
-                let name = opt_string(o, "name").unwrap_or_default();
-                let types = string_list(o, "types");
-                let prefixes = string_list(o, "idPrefixes");
-                Some(AddonResource {
+                let name = req_string(o, "name")?;
+                let types = string_list(o, "types")?;
+                let prefixes = string_list(o, "idPrefixes")?;
+                resources.push(AddonResource {
                     name,
                     types: if types.is_empty() { default_types.clone() } else { types },
                     id_prefixes: if prefixes.is_empty() { default_prefixes.clone() } else { prefixes },
-                })
+                });
             }
-            _ => None,
-        })
+            other => return Err(not_object_err(other)),
+        }
+    }
+    let resources: Vec<AddonResource> = resources
+        .into_iter()
         .filter(|r| !r.name.trim().is_empty())
         .collect();
 
-    let catalogs = array(root, "catalogs")
-        .iter()
-        .filter_map(|c| c.as_object())
-        .map(|catalog| {
-            let catalog_id = opt_string(catalog, "id").unwrap_or_default();
-            let extra = array(catalog, "extra")
-                .iter()
-                .filter_map(|e| e.as_object())
-                .filter_map(|extra_obj| {
-                    let name = opt_string(extra_obj, "name")?;
-                    if name.trim().is_empty() {
-                        return None;
-                    }
-                    Some(AddonExtraProperty {
-                        name,
-                        is_required: bool_field(extra_obj, "isRequired"),
-                        options: string_list(extra_obj, "options"),
-                        options_limit: int_field(extra_obj, "optionsLimit"),
-                        default_value: primitive_content(extra_obj, "default")
-                            .map(|s| s.trim().to_string())
-                            .filter(|s| !s.is_empty()),
-                    })
-                })
-                .collect();
-            let extra_required = array(catalog, "extraRequired")
-                .iter()
-                .filter_map(|e| e.as_str())
-                .filter(|s| !s.trim().is_empty())
-                .map(|s| s.to_string())
-                .collect();
-            AddonCatalog {
-                media_type: opt_string(catalog, "type").unwrap_or_default(),
-                id: catalog_id.clone(),
-                name: opt_string(catalog, "name")
-                    .filter(|s| !s.trim().is_empty())
-                    .unwrap_or(catalog_id),
-                extra,
-                extra_required,
-                show_in_home: catalog.get("showInHome").and_then(|v| v.as_bool()),
+    // Catalog elements and catalog `extra` elements must be objects
+    // (probe m11/m14: string elements throw "is not a JsonObject").
+    let mut catalogs = Vec::new();
+    for c in array(root, "catalogs") {
+        let Some(catalog) = c.as_object() else {
+            return Err(not_object_err(c));
+        };
+        let catalog_id = opt_string(catalog, "id")?.unwrap_or_default();
+        let mut extra = Vec::new();
+        for e in array(catalog, "extra") {
+            let Some(extra_obj) = e.as_object() else {
+                return Err(not_object_err(e));
+            };
+            let Some(name) = opt_string(extra_obj, "name")? else { continue };
+            if name.trim().is_empty() {
+                continue;
             }
-        })
-        .collect();
+            extra.push(AddonExtraProperty {
+                name,
+                is_required: bool_field(extra_obj, "isRequired"),
+                options: string_list(extra_obj, "options")?,
+                options_limit: int_field(extra_obj, "optionsLimit")?,
+                default_value: primitive_content(extra_obj, "default")?
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty()),
+            });
+        }
+        let extra_required = string_list(catalog, "extraRequired")?;
+        catalogs.push(AddonCatalog {
+            media_type: opt_string(catalog, "type")?.unwrap_or_default(),
+            id: catalog_id.clone(),
+            name: opt_string(catalog, "name")?
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or(catalog_id),
+            extra,
+            extra_required,
+            show_in_home: catalog.get("showInHome").and_then(|v| v.as_bool()),
+        });
+    }
 
     let behavior_hints = match root.get("behaviorHints").and_then(|v| v.as_object()) {
         Some(hints) => AddonBehaviorHints {
@@ -164,9 +206,9 @@ pub fn parse_manifest(manifest_url: &str, payload: &Value) -> Result<AddonManife
     Ok(AddonManifest {
         id,
         name,
-        description: opt_string(root, "description").unwrap_or_default(),
+        description: opt_string(root, "description")?.unwrap_or_default(),
         version,
-        logo_url: opt_string(root, "logo").map(|s| resolve_against_manifest(&s, manifest_url)),
+        logo_url: opt_string(root, "logo")?.map(|s| resolve_against_manifest(&s, manifest_url)),
         resources,
         types: default_types,
         id_prefixes: default_prefixes,
