@@ -95,7 +95,7 @@ fn rank_any<T: PartialEq>(values: &[T], preferred: &[T]) -> i64 {
     values.iter().map(|v| rank_clone(v, preferred)).min().unwrap_or(RANK_MAX)
 }
 
-fn rank_clone<T: Clone + PartialEq>(value: &T, preferred: &[T]) -> i64 {
+fn rank_clone<T: PartialEq>(value: &T, preferred: &[T]) -> i64 {
     preferred
         .iter()
         .position(|v| v == value)
