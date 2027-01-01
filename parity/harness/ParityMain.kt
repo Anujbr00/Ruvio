@@ -165,7 +165,7 @@ private fun computeExpected(module: String, case: String, input: JsonObject): Js
     module == "watching" && case == "watched-key" -> watchingWatchedKey(input)
     module == "watching" && case == "playback-video-id" -> watchingPlaybackVideoId(input)
     module == "progress" && case == "identity-keys" -> progressIdentityKeys(input)
-    module == "progress" && case == "newest-by-key" -> progressNewestByKey(input)
+    module == "progress" && case.startsWith("newest-by-key") -> progressNewestByKey(input)
     module == "progress" && case == "fresher" -> progressFresher(input)
     module == "progress" && case.startsWith("resume-entry") -> progressResumeEntry(input)
     module == "progress" && case.startsWith("continue-watching") -> progressContinueWatching(input)

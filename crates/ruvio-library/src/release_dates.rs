@@ -162,7 +162,7 @@ pub fn parse_iso_calendar_date(value: Option<&str>) -> Option<String> {
     }
     let all_digits = [0..4, 5..7, 8..10]
         .iter()
-        .all(|r| date[*r].bytes().all(is_ascii_digit));
+        .all(|r| date[r.clone()].bytes().all(is_ascii_digit));
     if !all_digits {
         return None;
     }
@@ -221,7 +221,7 @@ fn parse_datetime_prefix(bytes: &[u8]) -> Option<(DateTimeComponents, usize)> {
         && bytes[16] == b':'
         && [0..4, 5..7, 8..10, 11..13, 14..16, 17..19]
             .iter()
-            .all(|r| bytes[*r].iter().all(|b| is_ascii_digit(*b)));
+            .all(|r| bytes[r.clone()].iter().all(|b| is_ascii_digit(*b)));
     if !shape_ok {
         return None;
     }
