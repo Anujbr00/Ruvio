@@ -1,30 +1,47 @@
-head: 9322683694458a804cea23680b51091c81c8d76d
+head: ebe8240b017bf8eec2a425459a156c58463f3811
 ===== CHECK =====
 check exit: 101
-error[E0659]: `released_main_season_episodes` is ambiguous
+error: literal out of range for `i32`
+   --> crates/ruvio-library/tests/import_repositories.rs:101:89
+    |
+101 |             {"id": "tt-movie", "type": "movie", "name": "Movie One", "markedAtEpochMs": 1704067200000, "futureItemField": true},
+    |                                                                                         ^^^^^^^^^^^^^
+    |
+    = note: the literal `1704067200000` does not fit into the type `i32` whose range is `-2147483648..=2147483647`
+    = help: consider using the type `i64` instead
+    = note: `#[deny(overflowing_literals)]` on by default
+--
+error: literal out of range for `i32`
+   --> crates/ruvio-library/tests/import_repositories.rs:102:111
+    |
+102 |             {"id": "tt-show", "type": "series", "name": "Show", "season": 1, "episode": 2, "markedAtEpochMs": 1704153600000},
+    |                                                                                                               ^^^^^^^^^^^^^
+    |
+    = note: the literal `1704153600000` does not fit into the type `i32` whose range is `-2147483648..=2147483647`
+    = help: consider using the type `i64` instead
+
+error: literal out of range for `i32`
+   --> crates/ruvio-library/tests/import_repositories.rs:103:87
+    |
+103 |             {"id": "tt-legacy", "type": "movie", "name": "Legacy", "markedAtEpochMs": 20240101120000}
+    |                                                                                       ^^^^^^^^^^^^^^
+    |
+    = note: the literal `20240101120000` does not fit into the type `i32` whose range is `-2147483648..=2147483647`
+    = help: consider using the type `i64` instead
+
+--
+error: could not compile `ruvio-library` (test "import_repositories") due to 3 previous errors; 1 warning emitted
+warning: build failed, waiting for other jobs to finish...
+error[E0433]: cannot find module or crate `watched` in this scope
    --> crates/ruvio-library/tests/parity.rs:203:33
     |
-203 |         let main: Vec<String> = released_main_season_episodes(&episodes, &ctx)
-    |                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
+203 |         let main: Vec<String> = watched::released_main_season_episodes(&episodes, &ctx)
+    |                                 ^^^^^^^ use of unresolved module or unlinked crate `watched`
     |
-    = note: ambiguous because of multiple glob imports of a name in the same module
-note: `released_main_season_episodes` could refer to the function imported here
-   --> crates/ruvio-library/tests/parity.rs:25:5
---
-error[E0716]: temporary value dropped while borrowed
-   --> crates/ruvio-library/tests/import_repositories.rs:179:22
-    |
-179 |       let legacy_row = repo1
-    |  ______________________^
-180 | |         .snapshot()
-    | |___________________^ creates a temporary value which is freed while still in use
-...
-184 |           .expect("legacy row");
---
-error: could not compile `ruvio-library` (test "import_repositories") due to 1 previous error
-warning: build failed, waiting for other jobs to finish...
+    = help: if you wanted to use a crate named `watched`, use `cargo add watched` to add it to your `Cargo.toml`
+
 warning: `ruvio-library` (lib test) generated 2 warnings (1 duplicate) (run `cargo fix --lib -p ruvio-library --tests` to apply 1 suggestion)
-For more information about this error, try `rustc --explain E0659`.
+--
 error: could not compile `ruvio-library` (test "parity") due to 1 previous error
 warning: unused dependency `chrono`
   --> crates/ruvio-models/Cargo.toml:11:1
@@ -36,9 +53,11 @@ warning: unused dependency `chrono`
 help: consider removing the dependency on `chrono`
 ===== TEST ruvio-library =====
 test exit: 101
-error[E0659]: `released_main_season_episodes` is ambiguous
-error[E0716]: temporary value dropped while borrowed
-error: could not compile `ruvio-library` (test "import_repositories") due to 1 previous error
+error: literal out of range for `i32`
+error: literal out of range for `i32`
+error: literal out of range for `i32`
+error: could not compile `ruvio-library` (test "import_repositories") due to 3 previous errors; 1 warning emitted
+error[E0433]: cannot find module or crate `watched` in this scope
 error: could not compile `ruvio-library` (test "parity") due to 1 previous error
 --- failures ---
 --- panics ---
