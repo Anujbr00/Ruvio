@@ -527,11 +527,18 @@ the phase branch only.
    payload) and the manager pull→merge→persist→push cycle
    (exact-count completeness, full-replace ordering,
    account/profile revalidation, §3.3 unreadable-payload
-   gate: undecodable pending payloads decode to no edits,
-   never destructive) sit behind an `AddonSyncTransport`
+   gate) sit behind an `AddonSyncTransport`
    seam; the app wires a disabled transport (push and
-   pull+merge remain off per scope guard) — the
-   `ruvio-sync` shape fix is step 7. The optional
+   pull+merge remain off per scope guard). **§3.3 gate
+   corrected after acceptance** (`5488ac4`): undecodable
+   pending-edits/URL/enabled-state payloads now preserve
+   the stored bytes untouched, report `payload_unreadable`,
+   and refuse edits and pushes — including after a restart
+   (the block is re-derived from the stored bytes at every
+   load) — until the bytes are repaired; pull still fetches
+   but applying rows is refused. A readable payload owned
+   by another account is still dropped silently (Kotlin
+   parity) and does not block. The optional
    `AddonEventDispatcher` (step 9) is also ported with
    byte-exact URL tests. One Rust-shape adaptation: the
    sync cycle snapshots state around storage awaits
@@ -542,6 +549,25 @@ the phase branch only.
    pull/push shapes in `ruvio-sync`, pending-edit lifecycle,
    debounce seam, migration + unreadable gates. Mirror
    `AddonSyncTest` scenarios over mock transport.
+   **Done 2026-12-31**: `ruvio-sync` addon pull/push now
+   carry the Kotlin shapes — pull decodes `AddonRow`s ordered
+   by `sort_order` with the exact total from PostgREST
+   `Content-Range` (`select_with_count`; `None` mirrors
+   `countOrNull()`), push passes the migration gate first,
+   then full-replaces via `sync_push_addons` with reindexed
+   `sort_order`, the origin client id and the secret-marker
+   check. `SupabaseAddonSyncTransport` adapts the client to
+   the manager's seam but is NOT wired in `RuvioApp` (the
+   disabled transport remains — push/pull+merge stay off in
+   the app). All nine `AddonSyncTest` scenarios are mirrored
+   over a controllable stub transport (slow/partial/failed
+   reads, held/failed uploads, edits during upload, stale
+   reorder on a deleted list, guest + foreign-account
+   pending, profile-change stale-read discard), plus a
+   debounce-coalescing test. Lifecycle loads are phased so
+   spawned pull futures stay `Send` (no state guard across
+   storage awaits; stale loads dropped by generation check).
+   Totals 451/0/0 (CI-read).
 8. **CW enrichment cache + projection** (§3.7): importer
    mapping, cache port, overlay + pure projection,
    invalidation callbacks. Mirror
