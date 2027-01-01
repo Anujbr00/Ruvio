@@ -85,7 +85,7 @@ mod tests {
         }
     }
 
-    fn catalog(extra: Vec<AddonExtraProperty>, extra_required: Vec<&str>) -> AddonCatalog {
+    fn make_catalog(extra: Vec<AddonExtraProperty>, extra_required: Vec<&str>) -> AddonCatalog {
         AddonCatalog {
             media_type: "movie".into(),
             id: "c".into(),
@@ -123,30 +123,30 @@ mod tests {
         );
         assert_eq!(required_genre_default(&catalog).as_deref(), Some("Action"));
 
-        let optional_only = catalog(vec![extra("genre", false, Some("Drama"))], vec!["genre"]);
+        let optional_only = make_catalog(vec![extra("genre", false, Some("Drama"))], vec!["genre"]);
         assert_eq!(
             required_genre_default(&optional_only).as_deref(),
             Some("Drama")
         );
 
-        let blank_default = catalog(vec![extra("genre", true, Some("  "))], vec![]);
+        let blank_default = make_catalog(vec![extra("genre", true, Some("  "))], vec![]);
         assert_eq!(required_genre_default(&blank_default), None);
 
-        let not_required = catalog(vec![extra("genre", false, Some("Drama"))], vec![]);
+        let not_required = make_catalog(vec![extra("genre", false, Some("Drama"))], vec![]);
         assert_eq!(required_genre_default(&not_required), None);
     }
 
     #[test]
     fn requestable_with_only_genre() {
-        let genre_only = catalog(vec![extra("genre", true, None)], vec![]);
+        let genre_only = make_catalog(vec![extra("genre", true, None)], vec![]);
         assert!(can_be_requested_with(&genre_only, Some("Action")));
         assert!(!can_be_requested_with(&genre_only, None));
         assert!(!can_be_requested_with(&genre_only, Some(" ")));
 
-        let extra_required = catalog(vec![], vec!["genre", "year"]);
+        let extra_required = make_catalog(vec![], vec!["genre", "year"]);
         assert!(!can_be_requested_with(&extra_required, Some("Action")));
 
-        let none_required = catalog(vec![], vec![]);
+        let none_required = make_catalog(vec![], vec![]);
         assert!(can_be_requested_with(&none_required, None));
     }
 }
