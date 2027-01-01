@@ -564,10 +564,37 @@ applicable), totals read from CI, push to the phase branch.
    Cache (15-min TTL, injected clock, in-flight dedupe,
    forceRefresh) and the preparer (double gate, prioritization,
    6/min + 30/hr budget) ported; file selection inside chains
-   uses the shared picker until step 5's exact selectors.
+   used the shared picker until step 5's exact selectors.
+   Acceptance corrections (553/0/0): a torrent found after an add
+   timeout is **never** flow-owned (an external add of the same
+   hash between the pre-check and the re-list is
+   indistinguishable) and is never deleted; dropped-future
+   cleanup runs on a watchdog armed synchronously at add time
+   with the flow profile's own client (process death before the
+   watchdog runs can still orphan the torrent — documented
+   limit), and profile switches mid-flow keep using the captured
+   profile's key for every request including cleanup.
 5. **Pure helpers + presentation** (§3.7): selectors, magnet,
    encoding, formatter/templates/presentation; Kotlin-test
-   mirrors + parity fixtures.
+   mirrors + parity fixtures. **Done** (616/0/0):
+   `file_selectors` ports `selectDebridFile` semantics-for-
+   semantics (strict tiers incl. ampersand equivalence,
+   extensionless release names, manual-lookaround episode
+   pattern, hint-miss ⇒ null) and the resolver chains use them,
+   with Kotlin-synthesized resolve metadata for local torrents;
+   `template` ports the template engine (conditionals,
+   transforms, byte/time formatting); `presentation` ports
+   metadata facts, effective preferences (full
+   `DebridStreamPreferences` now modeled in `ruvio-models` with
+   Kotlin defaults/normalization), filtering/sorting/limits and
+   group presentation; `formatter` ports values/rendering with
+   Kotlin-exact default templates. TorBox file DTO gained
+   `short_name`/`absolute_path`/`mimetype` + Kotlin `displayName()`;
+   form encoding aligned to Kotlin `encodeFormValue`. Tests mirror
+   the executed Kotlin suites (`DebridFileSelectorTest`,
+   `DebridFileSelectorReleaseTest`, `DebridMagnetBuilderTest`,
+   `DebridStreamFormatterDefaultsTest`,
+   `DebridStreamPresentationTest`).
 6. **Device authorization** (§3.8): start/redeem/poll,
    pending-session SecureStore persistence, Premiumize
    client-id config.
