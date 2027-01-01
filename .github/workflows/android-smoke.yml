@@ -78,7 +78,13 @@ jobs:
           sudo udevadm trigger --name-match=kvm || true
           ls -l /dev/kvm
 
-      - name: Build APKs and run RuvioFfiSmokeTest on emulator
+      - name: Assemble app + test APKs
+        run: |
+          ./gradlew :androidApp:assembleFullDebug :androidApp:assembleFullDebugAndroidTest -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore --stacktrace 2>&1 | tee /tmp/gradle.log
+          test ${PIPESTATUS[0]} -eq 0
+          find androidApp/build/outputs -name '*.apk' | sort
+
+      - name: Run RuvioFfiSmokeTest on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -87,7 +93,6 @@ jobs:
           profile: Nexus 6
           script: |
             set -x
-            ./gradlew :androidApp:assembleFullDebug :androidApp:assembleFullDebugAndroidTest -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore --stacktrace
             APP_APK=androidApp/build/outputs/apk/full/debug/androidApp-full-debug.apk
             TEST_APK=$(find androidApp/build/outputs -name '*androidTest*.apk' | head -1)
             echo "APP_APK=$APP_APK TEST_APK=$TEST_APK"
@@ -97,6 +102,23 @@ jobs:
             adb install -r "$TEST_APK"
             adb shell am instrument -w -r -e class com.nuvio.android.RuvioFfiSmokeTest com.nuvio.app.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/instrument.log
             grep -q "^OK" /tmp/instrument.log
+
+      - name: Dump failure diagnostics as annotations
+        if: failure()
+        run: |
+          python3 - <<'PYEOF'
+          import pathlib
+          for name in ("/tmp/gradle.log", "/tmp/instrument.log"):
+              path = pathlib.Path(name)
+              if not path.exists():
+                  print(f"::error::{name}: missing")
+                  continue
+              lines = path.read_text(errors="replace").splitlines()
+              tail = lines[-60:]
+              for line in tail:
+                  clean = line.replace("", " ")[:400]
+                  print(f"::error::{name} tail::{clean}")
+          PYEOF
 
       - name: Upload APKs for manual phone testing
         if: always()
