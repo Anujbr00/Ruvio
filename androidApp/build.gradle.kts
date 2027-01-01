@@ -224,6 +224,9 @@ dependencies {
     androidTestImplementation(libs.androidx.activity.compose)
     androidTestImplementation(libs.compose.foundation)
     androidTestImplementation("androidx.compose.ui:ui-test-junit4:${libs.versions.composeMultiplatform.get()}")
+    // FFI smoke test only (RuvioFfiSmokeTest): the app itself does
+    // not call Rust yet. @aar carries the Android native libs.
+    androidTestImplementation("net.java.dev.jna:jna:5.14.0@aar")
     debugImplementation("androidx.compose.ui:ui-test-manifest:${libs.versions.composeMultiplatform.get()}")
 }
 
