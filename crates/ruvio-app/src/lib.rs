@@ -27,6 +27,7 @@ use ruvio_addons::{
 };
 use ruvio_auth::{AuthRepository, AuthState, AuthStorage};
 use ruvio_config::{app_user_agent, ServerConfiguration};
+use ruvio_library::ContinueWatchingEnrichmentCache;
 use ruvio_metadata::settings::TmdbSettingsRepository;
 use ruvio_metadata::TmdbClient;
 use ruvio_net::HttpCore;
@@ -115,6 +116,19 @@ pub struct RuvioApp {
     /// accumulate locally instead of pushing.
     pub addon_repository: AddonRepository<ruvio_net::ReqwestHttpClient>,
     pub tmdb: TmdbClient,
+    /// Continue-watching enrichment cache (Phase 4 step 8)
+    /// over the app KV store (imported `nuvio_cw_enrichment`
+    /// keys are verbatim). Cleared for the active profile on
+    /// TMDB key change via the settings callbacks, and
+    /// memory-cleared on profile switch (Kotlin
+    /// `onProfileChanged`).
+    pub cw_enrichment_cache: Arc<ContinueWatchingEnrichmentCache>,
+    /// Indirection for the details-cache clear callback: the
+    /// settings repository lives inside `TmdbClient`, so the
+    /// callback cannot capture the client at construction.
+    /// Holds a `TmdbClient::clear_caches` closure for the
+    /// current client, swapped on every client rebuild.
+    tmdb_clear_slot: Arc<std::sync::Mutex<Option<Arc<dyn Fn() + Send + Sync>>>>,
     pub plugins: PluginRepository,
     pub usenet_states: NewznabIndexerStates,
     pub app_version: String,
@@ -166,6 +180,47 @@ impl AddonProfileProvider for AppAddonProfileProvider {
 
 impl RuvioApp {
     /// Open against disk stores (or memory when `data_dir` is `None`).
+    /// Build a profile's TMDB settings repository with the
+    /// §3.7 invalidation callbacks injected: clear the
+    /// details cache (slot → current `TmdbClient`) and clear
+    /// CW enrichment for the profile (spawned, like Kotlin's
+    /// fire-and-forget storage `apply()`).
+    fn tmdb_settings_repo(
+        store: Arc<dyn KeyValueStore>,
+        secure: Arc<dyn SecureStore>,
+        profile_id: i64,
+        bundled_api_key: String,
+        cw_cache: Arc<ContinueWatchingEnrichmentCache>,
+        tmdb_clear_slot: Arc<std::sync::Mutex<Option<Arc<dyn Fn() + Send + Sync>>>>,
+    ) -> TmdbSettingsRepository {
+        TmdbSettingsRepository::new(store, secure, profile_id, bundled_api_key)
+            .with_metadata_invalidation_callbacks(
+                Arc::new(move |_pid: i64| {
+                    let clear = tmdb_clear_slot.lock().unwrap().clone();
+                    if let Some(clear) = clear {
+                        clear();
+                    }
+                }),
+                Arc::new(move |pid: i64| {
+                    let cache = cw_cache.clone();
+                    if let Ok(handle) = tokio::runtime::Handle::try_current() {
+                        handle.spawn(async move {
+                            let _ = cache.clear_all(pid).await;
+                        });
+                    }
+                }),
+            )
+    }
+
+    /// Point the details-clear slot at this client's caches.
+    fn arm_tmdb_clear_slot(
+        slot: &Arc<std::sync::Mutex<Option<Arc<dyn Fn() + Send + Sync>>>>,
+        client: &TmdbClient,
+    ) {
+        let client = client.clone();
+        *slot.lock().unwrap() = Some(Arc::new(move || client.clear_caches()));
+    }
+
     pub async fn open(config: AppConfig) -> Result<Self> {
         init_logging_from_env();
         tracing::info!(
@@ -242,12 +297,18 @@ impl RuvioApp {
         // TmdbMetadataService.kt:1201), so key changes, removals
         // and account wipes apply without a rebuild; profile
         // switches rebuild via set_active_profile below.
-        let tmdb = TmdbClient::with_settings(TmdbSettingsRepository::new(
+        let cw_enrichment_cache =
+            Arc::new(ContinueWatchingEnrichmentCache::new(store.clone()));
+        let tmdb_clear_slot = Arc::new(std::sync::Mutex::new(None));
+        let tmdb = TmdbClient::with_settings(Self::tmdb_settings_repo(
             store.clone(),
             secure.clone(),
             active_pid,
             configs.tmdb_api_key.clone(),
+            cw_enrichment_cache.clone(),
+            tmdb_clear_slot.clone(),
         ));
+        Self::arm_tmdb_clear_slot(&tmdb_clear_slot, &tmdb);
         let usenet_states = NewznabIndexerStates::load(store.clone()).await;
         let profiles = Arc::new(profiles);
         let addons_http = AddonHttpClient::new();
@@ -279,6 +340,8 @@ impl RuvioApp {
             addons_http,
             addon_repository,
             tmdb,
+            cw_enrichment_cache,
+            tmdb_clear_slot,
             plugins: PluginRepository::new(store.clone(), config.platform.clone()),
             usenet_states,
             app_version: version,
@@ -302,12 +365,15 @@ impl RuvioApp {
     /// stamp-guarded, so pre-change entries become unreachable
     /// and in-flight inserts after a change are dropped.
     pub fn refresh_tmdb_client(&mut self) {
-        self.tmdb = TmdbClient::with_settings(TmdbSettingsRepository::new(
+        self.tmdb = TmdbClient::with_settings(Self::tmdb_settings_repo(
             self.store.clone(),
             self.secure.clone(),
             self.profiles.active_profile_id(),
             self.configs.tmdb_api_key.clone(),
+            self.cw_enrichment_cache.clone(),
+            self.tmdb_clear_slot.clone(),
         ));
+        Self::arm_tmdb_clear_slot(&self.tmdb_clear_slot, &self.tmdb);
     }
 
     /// Switch the active profile and rebuild the TMDB client
@@ -316,6 +382,9 @@ impl RuvioApp {
     pub async fn set_active_profile(&mut self, index: i64) -> Result<()> {
         self.profiles.set_active_index(index).await?;
         self.refresh_tmdb_client();
+        // Kotlin `ContinueWatchingEnrichmentCache.onProfileChanged`:
+        // drop decoded snapshots (storage untouched).
+        self.cw_enrichment_cache.on_profile_changed().await;
         Ok(())
     }
 

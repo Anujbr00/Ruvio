@@ -22,11 +22,13 @@
 //! - Q5: series primary action returns an action *kind*, no label.
 
 pub mod continuity;
+pub mod cw_enrichment;
 pub mod continue_watching;
 pub mod continue_watching_preferences;
 pub mod display;
 pub mod library_repository;
 pub mod library_rules;
+pub mod metadata_projection;
 pub mod policies;
 pub mod progress;
 pub mod release_dates;
@@ -37,11 +39,13 @@ pub mod watched_repository;
 pub mod watching_actions;
 
 pub use continuity::*;
+pub use cw_enrichment::*;
 pub use continue_watching::*;
 pub use continue_watching_preferences::*;
 pub use display::*;
 pub use library_repository::*;
 pub use library_rules::*;
+pub use metadata_projection::*;
 pub use policies::*;
 pub use progress::*;
 pub use release_dates::*;

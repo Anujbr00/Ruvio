@@ -223,6 +223,18 @@ impl<H: HttpClient> TmdbClient<H> {
         }
     }
 
+    /// Drop every cached entry, including the id caches
+    /// (Kotlin `MetaDetailsRepository.clear()` analog; the
+    /// details-cache invalidation callback for TMDB key
+    /// changes, Phase 4 §3.7). The KeyStamp guards already
+    /// make pre-change entries unreachable; this also frees
+    /// the memory and covers the id caches.
+    pub fn clear_caches(&self) {
+        self.imdb_to_tmdb_cache.lock().unwrap().clear();
+        self.tmdb_to_imdb_cache.lock().unwrap().clear();
+        self.caches.clear();
+    }
+
     /// Current cache stamp (see `KeyStamp`).
     pub(crate) async fn key_stamp(&self) -> KeyStamp {
         match &self.key_source {

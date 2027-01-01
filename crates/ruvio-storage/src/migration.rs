@@ -12,7 +12,8 @@
 //! unmapped Kotlin stores from the inventory
 //! (`docs/phase2-design.md`, 17 originally; the continue-watching
 //! preferences and resume-prompt stores were mapped in Phase 3
-//! step 4) are listed in [`UNMAPPED_STORES`]; an
+//! step 4, and `nuvio_cw_enrichment` in Phase 4 step 8) are
+//! listed in [`UNMAPPED_STORES`]; an
 //! unmapped store file in the legacy dir keeps the state `incomplete`
 //! and is named in the state and the report. One store is declared
 //! droppable (Phase 3 close, user-approved): `nuvio_member_access`
@@ -247,6 +248,7 @@ pub const STORE_MAPPINGS: &[StoreMapping] = &[
     StoreMapping { kotlin_store: "CalendarStorage", prefs_file: "nuvio_calendar", target: StoreTarget::Kv("calendar_") },
     StoreMapping { kotlin_store: "CollectionMobileSettingsStorage", prefs_file: "nuvio_collection_mobile_settings", target: StoreTarget::Kv("collections_") },
     StoreMapping { kotlin_store: "CollectionStorage", prefs_file: "nuvio_collections", target: StoreTarget::Kv("collections_") },
+    StoreMapping { kotlin_store: "ContinueWatchingEnrichmentStorage", prefs_file: "nuvio_cw_enrichment", target: StoreTarget::Kv("") },
     StoreMapping { kotlin_store: "ContinueWatchingPreferencesStorage", prefs_file: "nuvio_continue_watching_preferences", target: StoreTarget::Kv("") },
     StoreMapping { kotlin_store: "DebridSettingsStorage", prefs_file: "nuvio_debrid_settings", target: StoreTarget::Kv("settings_") },
     StoreMapping { kotlin_store: "DownloadsStorage", prefs_file: "nuvio_downloads", target: StoreTarget::Kv("downloads_") },
@@ -282,14 +284,14 @@ pub const STORE_MAPPINGS: &[StoreMapping] = &[
 /// discovery; it still blocks any future "all stores mapped" claim.
 /// (`nuvio_continue_watching_preferences` and `nuvio_resume_prompt`
 /// left this list in Phase 3 step 4 — mapped with `""` prefixes per
-/// Q1-A; `nuvio_cw_enrichment` stays unmapped until its own step;
+/// Q1-A; `nuvio_cw_enrichment` was mapped in Phase 4 step 8
+/// (verbatim keys, `""` prefix);
 /// `nuvio_member_access` left this list at Phase 3 close — declared
 /// droppable, see [`DROPPABLE_STORES`].)
 pub const UNMAPPED_STORES: &[&str] = &[
     "nuvio_avatar_cache",
     "nuvio_binge_group_cache",
     "nuvio_card_depth_style",
-    "nuvio_cw_enrichment",
     "nuvio_custom_poster_url",
     "nuvio_discover_selection",
     "nuvio_episode_release_notifications",

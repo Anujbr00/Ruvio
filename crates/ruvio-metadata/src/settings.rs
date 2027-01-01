@@ -251,6 +251,13 @@ pub struct TmdbSettingsRepository {
     secure: Arc<dyn SecureStore>,
     profile_id: i64,
     bundled_api_key: String,
+    /// Kotlin `invalidateMetadata` seams (Phase 4 §3.7): fired
+    /// with this profile's id when the personal key changes
+    /// via [`Self::set_api_key`]. The composition root injects
+    /// "clear details cache" and "clear CW enrichment for the
+    /// active profile" here; no Kotlin-style singletons.
+    clear_details_cache: Option<Arc<dyn Fn(i64) + Send + Sync>>,
+    clear_cw_enrichment: Option<Arc<dyn Fn(i64) + Send + Sync>>,
 }
 
 impl TmdbSettingsRepository {
@@ -265,6 +272,33 @@ impl TmdbSettingsRepository {
             secure,
             profile_id,
             bundled_api_key,
+            clear_details_cache: None,
+            clear_cw_enrichment: None,
+        }
+    }
+
+    /// Inject the key-change invalidation callbacks (Kotlin
+    /// `TmdbSettingsRepository.invalidateMetadata`:
+    /// `MetaDetailsRepository.clear()` +
+    /// `ContinueWatchingEnrichmentCache.clearAll(activeProfileId)`).
+    /// Each receives this repository's profile id. Builder
+    /// style so existing construction sites stay valid.
+    pub fn with_metadata_invalidation_callbacks(
+        mut self,
+        clear_details_cache: Arc<dyn Fn(i64) + Send + Sync>,
+        clear_cw_enrichment: Arc<dyn Fn(i64) + Send + Sync>,
+    ) -> Self {
+        self.clear_details_cache = Some(clear_details_cache);
+        self.clear_cw_enrichment = Some(clear_cw_enrichment);
+        self
+    }
+
+    fn invalidate_metadata(&self) {
+        if let Some(callback) = &self.clear_details_cache {
+            callback(self.profile_id);
+        }
+        if let Some(callback) = &self.clear_cw_enrichment {
+            callback(self.profile_id);
         }
     }
 
@@ -383,14 +417,23 @@ impl TmdbSettingsRepository {
 
     /// Kotlin `setApiKey`: trims; blank clears the personal key
     /// (bundled fallback takes over). Written to SecureStore
-    /// only; kv is never touched.
+    /// only; kv is never touched. An unchanged (trimmed) key is
+    /// a complete no-op — no write, no invalidation — exactly
+    /// like Kotlin's early return. A changed key writes first,
+    /// then fires the injected invalidation callbacks
+    /// (details-cache clear + CW-enrichment clear for this
+    /// profile).
     pub async fn set_api_key(&self, value: &str) -> Result<()> {
         let normalized = value.trim();
+        if self.personal_api_key().await? == normalized {
+            return Ok(());
+        }
         if normalized.is_empty() {
             self.secure.remove(&self.secure_api_key()).await?;
         } else {
             self.secure.put(&self.secure_api_key(), normalized).await?;
         }
+        self.invalidate_metadata();
         Ok(())
     }
 
@@ -890,5 +933,58 @@ mod tests {
         // distinct from absent (which defaults to "en").
         s.kv.put("settings_tmdb_language_1", "  ").await.unwrap();
         assert_eq!(repo.snapshot().await.unwrap().language, "");
+    }
+
+    /// §3.7: a changed personal key fires both injected
+    /// invalidation callbacks (details clear + CW clear for
+    /// this profile); an unchanged key is a no-op (Kotlin
+    /// `setApiKey` early return); clearing to blank counts as
+    /// a change.
+    #[tokio::test]
+    async fn key_change_fires_invalidation_callbacks() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        let s = stores();
+        let details_calls = Arc::new(AtomicUsize::new(0));
+        let cw_calls = Arc::new(AtomicUsize::new(0));
+        let cw_profiles = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let repo = make_repo(&s.kv, &s.secure).with_metadata_invalidation_callbacks(
+            {
+                let calls = details_calls.clone();
+                Arc::new(move |_pid| {
+                    calls.fetch_add(1, Ordering::SeqCst);
+                })
+            },
+            {
+                let calls = cw_calls.clone();
+                let profiles = cw_profiles.clone();
+                Arc::new(move |pid| {
+                    calls.fetch_add(1, Ordering::SeqCst);
+                    profiles.lock().unwrap().push(pid);
+                })
+            },
+        );
+
+        // Unchanged (absent -> blank): no write, no callbacks.
+        repo.set_api_key("").await.unwrap();
+        assert_eq!(details_calls.load(Ordering::SeqCst), 0);
+        assert_eq!(cw_calls.load(Ordering::SeqCst), 0);
+
+        // Changed: both fire once, CW with this profile id.
+        repo.set_api_key(PERSONAL).await.unwrap();
+        assert_eq!(details_calls.load(Ordering::SeqCst), 1);
+        assert_eq!(cw_calls.load(Ordering::SeqCst), 1);
+        assert_eq!(*cw_profiles.lock().unwrap(), vec![1]);
+
+        // Same key again (even padded): no-op.
+        repo.set_api_key(&format!("  {PERSONAL} ")).await.unwrap();
+        assert_eq!(details_calls.load(Ordering::SeqCst), 1);
+        assert_eq!(cw_calls.load(Ordering::SeqCst), 1);
+
+        // Clearing counts as a change.
+        repo.set_api_key("").await.unwrap();
+        assert_eq!(details_calls.load(Ordering::SeqCst), 2);
+        assert_eq!(cw_calls.load(Ordering::SeqCst), 2);
+        assert_eq!(repo.effective_api_key().await.unwrap(), BUNDLED);
     }
 }

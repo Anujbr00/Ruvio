@@ -12,6 +12,9 @@
 //! remote push/pull are sync/shell-phase work deferred by design
 //! (§7 step 3); dirty keys and delta fields are maintained exactly
 //! as Kotlin does so that phase attaches without a format change.
+//! (Phase 4 step 8 note: the pure metadata projection itself is
+//! now ported in `crate::metadata_projection`; resolution fetches
+//! remain details-phase work.)
 //!
 //! Approved divergences (docs/phase3-design.md Appendix A):
 //! - Q1: the payload key is the importer-produced

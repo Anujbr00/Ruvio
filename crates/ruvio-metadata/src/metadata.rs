@@ -2147,6 +2147,24 @@ struct BackdropCache {
 }
 
 impl TmdbCaches {
+    /// Drop every cached entry (Kotlin
+    /// `MetaDetailsRepository.clear()` analog for the TMDB
+    /// metadata caches; Phase 4 §3.7 invalidation callback).
+    pub(crate) fn clear(&self) {
+        self.enrichment.lock().unwrap().clear();
+        self.episodes.lock().unwrap().clear();
+        self.more_like_this.lock().unwrap().clear();
+        self.collections.lock().unwrap().clear();
+        self.trailers.lock().unwrap().clear();
+        self.persons.lock().unwrap().clear();
+        self.entity_browse.lock().unwrap().clear();
+        self.entity_headers.lock().unwrap().clear();
+        self.entity_rails.lock().unwrap().clear();
+        let mut backdrops = self.backdrops.lock().unwrap();
+        backdrops.map.clear();
+        backdrops.order.clear();
+    }
+
     pub(crate) fn new() -> Self {
         Self {
             enrichment: Mutex::new(HashMap::new()),

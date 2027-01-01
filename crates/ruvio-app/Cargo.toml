@@ -23,6 +23,7 @@ ruvio-supabase = { path = "../ruvio-supabase" }
 ruvio-auth = { path = "../ruvio-auth" }
 ruvio-profiles = { path = "../ruvio-profiles" }
 ruvio-addons = { path = "../ruvio-addons" }
+ruvio-library = { path = "../ruvio-library" }
 ruvio-metadata = { path = "../ruvio-metadata" }
 ruvio-plugins = { path = "../ruvio-plugins" }
 ruvio-usenet = { path = "../ruvio-usenet" }
