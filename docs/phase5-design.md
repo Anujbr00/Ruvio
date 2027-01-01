@@ -602,7 +602,24 @@ applicable), totals read from CI, push to the phase branch.
    `DebridStreamPresentationTest`).
 6. **Device authorization** (§3.8): start/redeem/poll,
    pending-session SecureStore persistence, Premiumize
-   client-id config.
+   client-id config. **Done** (628/0/0, `3ea4740`):
+   `device_auth` ports the Kotlin provider layer — TorBox
+   start/token and Premiumize `/token` form flows over an
+   unauthenticated send path (auth-exempt, no `Authorization`
+   header, never consults the mutations gate), Kotlin
+   token-result mappings as-is (TorBox substring/status
+   fallbacks; Premiumize OAuth error mapping), pending
+   session JSON (`encodeDefaults` shape) in SecureStore only
+   with provider-match + blank-trim load filtering, cleared
+   on terminal outcomes, redeemed token stored via the
+   provider API-key SecureStore setter. Premiumize client
+   id from `RUVIO_PREMIUMIZE_CLIENT_ID` (trimmed); blank is
+   the typed `MissingPremiumizeClientId` before any HTTP.
+   Device codes/tokens never reach kv/logs/errors (redacted
+   `Debug`, secret-stripped capped `Failed` messages). Tests
+   mirror `TorboxDeviceAuthTest` + `PremiumizeDeviceAuthTest`
+   (mocks only, gate-off exemption proven). RD stays
+   `Unsupported` (no start endpoint, §3.8).
 
 ## 5. Executed-Kotlin comparison and secret handling
 
