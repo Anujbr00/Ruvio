@@ -1,0 +1,1 @@
+{"expected":null,"input":{"cases":[{"durationMs":3600000,"positionMs":999},{"durationMs":3600000,"positionMs":1000},{"durationMs":60000,"positionMs":60000},{"durationMs":121000,"positionMs":60000},{"durationMs":3600000,"positionMs":0},{"durationMs":3600000,"positionMs":-5},{"durationMs":0,"positionMs":5000},{"durationMs":-100,"positionMs":5000}]}}

@@ -1,0 +1,1 @@
+{"expected":null,"input":{"entries":[{"contentType":"series","durationMs":3600000,"lastPositionMs":1000,"lastUpdatedEpochMs":100,"parentMetaId":"tt1","parentMetaType":"series","title":"Alpha","videoId":"v1"},{"contentType":"series","durationMs":3600000,"lastPositionMs":1000,"lastUpdatedEpochMs":100,"parentMetaId":"tt1","parentMetaType":"series","title":"Beta","videoId":"v1"}]}}

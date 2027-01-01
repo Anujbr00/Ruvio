@@ -277,17 +277,16 @@ impl TrackingProviderApi for SimklClient {
                     let id = ids.imdb_id.clone().or_else(|| ids.simkl_id.map(|v| format!("simkl:{v}"))).unwrap_or_default();
                     if id.is_empty() { continue; }
                     watched.push(WatchedItem {
+                        extra: Default::default(),
                         id,
                         media_type: "movie".to_string(),
                         name: m.get("title").and_then(|v| v.as_str()).unwrap_or("").to_string(),
                         poster: None,
                         release_info: m.get("year").and_then(|v| v.as_i64()).map(|y| y.to_string()),
                         season: None, episode: None, video_id: None,
-                        attribution: TrackingAttribution {
-                            provider_id: Some(SIMKL_PROVIDER_ID.to_string()),
-                            provider_item_id: ids.simkl_id.map(|v| v.to_string()),
-                            source_url: None,
-                        },
+                        tracking_provider_id: Some(SIMKL_PROVIDER_ID.to_string()),
+                        tracking_provider_item_id: ids.simkl_id.map(|v| v.to_string()),
+                        tracking_source_url: None,
                         marked_at_epoch_ms: m.get("watched_at").and_then(|v| v.as_str()).and_then(super::epoch_ms_from_iso).unwrap_or(0),
                     });
                 }
@@ -303,6 +302,7 @@ impl TrackingProviderApi for SimklClient {
                             if let Some(eps) = season.get("episodes").and_then(|v| v.as_array()) {
                                 for ep in eps {
                                     watched.push(WatchedItem {
+                                        extra: Default::default(),
                                         id: show_id.clone(),
                                         media_type: "series".to_string(),
                                         name: s.get("title").and_then(|v| v.as_str()).unwrap_or("").to_string(),
@@ -311,11 +311,9 @@ impl TrackingProviderApi for SimklClient {
                                         season: season.get("number").and_then(|v| v.as_i64()),
                                         episode: ep.get("number").and_then(|v| v.as_i64()),
                                         video_id: ids_from_json(ep).simkl_id.map(|v| format!("simkl:{v}")),
-                                        attribution: TrackingAttribution {
-                                            provider_id: Some(SIMKL_PROVIDER_ID.to_string()),
-                                            provider_item_id: ids_from_json(ep).simkl_id.map(|v| v.to_string()),
-                                            source_url: None,
-                                        },
+                                        tracking_provider_id: Some(SIMKL_PROVIDER_ID.to_string()),
+                                        tracking_provider_item_id: ids_from_json(ep).simkl_id.map(|v| v.to_string()),
+                                        tracking_source_url: None,
                                         marked_at_epoch_ms: ep.get("watched_at").and_then(|v| v.as_str()).and_then(super::epoch_ms_from_iso).unwrap_or(0),
                                     });
                                 }
@@ -334,6 +332,8 @@ impl TrackingProviderApi for SimklClient {
                     let parent_id = ids.imdb_id.clone().or_else(|| ids.simkl_id.map(|v| format!("simkl:{v}"))).unwrap_or_default();
                     let is_episode = item.get("season").is_some();
                     playback.push(WatchProgressEntry {
+                        extra: Default::default(),
+                        last_source_url: None,
                         content_type: if is_episode { "series".into() } else { "movie".into() },
                         parent_meta_id: parent_id.clone(),
                         parent_meta_type: if is_episode { "series".into() } else { "movie".into() },
@@ -353,11 +353,9 @@ impl TrackingProviderApi for SimklClient {
                         progress_percent: Some(progress),
                         completion_fraction: None,
                         source: WATCH_PROGRESS_SOURCE_SIMKL_PLAYBACK.to_string(),
-                        attribution: TrackingAttribution {
-                            provider_id: Some(SIMKL_PROVIDER_ID.to_string()),
-                            provider_item_id: ids.simkl_id.map(|v| v.to_string()),
-                            source_url: None,
-                        },
+                        tracking_provider_id: Some(SIMKL_PROVIDER_ID.to_string()),
+                        tracking_provider_item_id: ids.simkl_id.map(|v| v.to_string()),
+                        tracking_source_url: None,
                         progress_key: None,
                         excluded_next_up_seasons: Default::default(),
                     });

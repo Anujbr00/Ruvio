@@ -1,0 +1,1 @@
+{"expected":null,"input":{"cases":[{"id":"tt1","type":"movie"},{"id":"tt1","type":"Film"},{"episode":1,"id":"tt9","season":0,"type":"anime"},{"id":"d1","type":"documentary"},{"id":" tt2 ","type":" Movie "},{"id":"tt3","type":"TVShow"}]}}

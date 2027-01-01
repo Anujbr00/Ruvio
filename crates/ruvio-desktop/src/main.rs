@@ -129,6 +129,8 @@ fn demo_catalog() -> Vec<MetaPreview> {
 fn demo_continue() -> Vec<WatchProgressEntry> {
     vec![
         WatchProgressEntry {
+            extra: Default::default(),
+            last_source_url: None,
             content_type: "series".into(),
             parent_meta_id: "tmdb:demo6".into(),
             parent_meta_type: "series".into(),
@@ -153,11 +155,15 @@ fn demo_continue() -> Vec<WatchProgressEntry> {
             completion_fraction: Some(0.5),
             progress_percent: Some(50.0),
             source: "local".into(),
-            attribution: Default::default(),
+            tracking_provider_id: None,
+            tracking_provider_item_id: None,
+            tracking_source_url: None,
             progress_key: None,
             excluded_next_up_seasons: Default::default(),
         },
         WatchProgressEntry {
+            extra: Default::default(),
+            last_source_url: None,
             content_type: "movie".into(),
             parent_meta_id: "tmdb:demo0".into(),
             parent_meta_type: "movie".into(),
@@ -182,7 +188,9 @@ fn demo_continue() -> Vec<WatchProgressEntry> {
             completion_fraction: Some(0.54),
             progress_percent: Some(54.0),
             source: "local".into(),
-            attribution: Default::default(),
+            tracking_provider_id: None,
+            tracking_provider_item_id: None,
+            tracking_source_url: None,
             progress_key: None,
             excluded_next_up_seasons: Default::default(),
         },

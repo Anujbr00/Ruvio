@@ -34,6 +34,27 @@ files are read by `cargo test`
 | `subtitles/addon-subtitles-*` | `addonSubtitleRequests` + `loadAddonSubtitles` (fake HTTP) | `addon_subtitle_requests` + `parse_addon_subtitles` |
 | `subtitles/video-hash-*` | `OpenSubtitlesHasher.compute` (fake connection) | `video_hash_sample` |
 | `addons/catalog-url-*` | `buildCatalogUrl` | `build_catalog_url` + `catalog_extra_params` |
+| `watching/completion`, `store-threshold` | `isProgressComplete` (+`completionFractionFor`), `shouldStoreProgress` | `is_watch_progress_complete`, `should_store_progress` |
+| `watching/released-filter`, `surface-next`, `days-until`, `parse-local-date`, `aired` | `releasedEpisodes`/`releasedMainSeasonEpisodes`, `shouldSurfaceNextEpisode`, `daysUntilEpisodeRelease`, `parseEpisodeReleaseLocalDate`, `isEpisodeReleaseAired` | `policies::*`, `release_dates::*` |
+| `watching/latest-completed`, `resume-for-series`, `continue-watching-selection`, `next-released-after`, `decide-action`, `should-prefer-resume` | SeriesContinuity/WatchingPolicies pure domain fns | `continuity::*`, `policies::latest_completed_series_episode` |
+| `watching/watched-key`, `playback-video-id` | `watchedKey`, `buildPlaybackVideoId` | `watched_key`, `build_playback_video_id` |
+| `progress/*` | WatchProgressRules/Identity (identity keys, freshness, newest-per-key, CW selection, snapshot replace, decode migration) | `progress::*` |
+| `watched/*` | `watchedItemKeys`, `normalizeWatchedMarkedAtEpochMs` | `watched::*` |
+| `library/*` | `LibraryStatusRules`, `reconcileLibrary{Snapshot,Delta}`, display-settings sort/projection/codec pure fns | `library_rules::*`, `display::*` |
+
+Phase 3 notes:
+
+- `EpisodeReleaseDatePlatform` runs with a UTC actual + harness fake
+  clock (`parity/harness/shims/Phase3PlatformActual.kt`, staged to
+  srcB like `DeviceLanguage.kt`); fixtures carry explicit
+  `todayIsoDate`/`nowEpochMs` inputs.
+- Action labels are excluded (Phase 3 Q5-A): the i18n shims return the
+  English fallback prefixes and the harness derives the action *kind*
+  from the executed Kotlin result. Rust returns kinds only.
+- Small verbatim type/const copies live in `Phase3{Types,Cloud,LibraryConst,AirDate}.kt` shims for declarations whose home files drag in Compose/HTTP/repository graphs; rule files themselves are staged byte-for-byte and hash-recorded.
+- Unknown JSON fields are dropped by Kotlin (`ignoreUnknownKeys`) but
+  preserved by Rust (flatten catch-alls) — covered by Rust-only tests
+  in `ruvio-models`, not fixtured here.
 
 Inputs are taken from the Kotlin `commonTest` suites where they exist
 (`PlayerLanguagePreferencesTest`, `PlayerSubtitleUtilsTest`,

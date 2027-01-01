@@ -158,6 +158,8 @@ impl TrackingProviderApi for MdbListClient {
                     let is_episode = item.get("season").is_some();
                     if is_episode || item.get("type").and_then(|v| v.as_str()) == Some("episode") {
                         playback.push(WatchProgressEntry {
+                            extra: Default::default(),
+                            last_source_url: None,
                             content_type: "series".to_string(),
                             parent_meta_id: id.clone(),
                             parent_meta_type: "series".to_string(),
@@ -176,27 +178,24 @@ impl TrackingProviderApi for MdbListClient {
                             progress_percent: item.get("progress").and_then(|v| v.as_f64()),
                             completion_fraction: None,
                             source: WATCH_PROGRESS_SOURCE_MDBLIST_PLAYBACK.to_string(),
-                            attribution: TrackingAttribution {
-                                provider_id: Some(MDBLIST_PROVIDER_ID.to_string()),
-                                provider_item_id: ids.trakt_id.map(|v| v.to_string()),
-                                source_url: None,
-                            },
+                            tracking_provider_id: Some(MDBLIST_PROVIDER_ID.to_string()),
+                            tracking_provider_item_id: ids.trakt_id.map(|v| v.to_string()),
+                            tracking_source_url: None,
                             progress_key: None,
                             excluded_next_up_seasons: Default::default(),
                         });
                     } else {
                         watched.push(WatchedItem {
+                            extra: Default::default(),
                             id,
                             media_type: item.get("type").and_then(|v| v.as_str()).unwrap_or("movie").to_string(),
                             name: item.get("title").and_then(|v| v.as_str()).unwrap_or("").to_string(),
                             poster: None,
                             release_info: item.get("year").and_then(|v| v.as_i64()).map(|y| y.to_string()),
                             season: None, episode: None, video_id: None,
-                            attribution: TrackingAttribution {
-                                provider_id: Some(MDBLIST_PROVIDER_ID.to_string()),
-                                provider_item_id: ids.trakt_id.map(|v| v.to_string()),
-                                source_url: None,
-                            },
+                            tracking_provider_id: Some(MDBLIST_PROVIDER_ID.to_string()),
+                            tracking_provider_item_id: ids.trakt_id.map(|v| v.to_string()),
+                            tracking_source_url: None,
                             marked_at_epoch_ms: item.get("watched_at").and_then(|v| v.as_str()).and_then(super::epoch_ms_from_iso).unwrap_or(0),
                         });
                     }

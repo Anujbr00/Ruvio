@@ -227,12 +227,13 @@ mod tests {
 
     fn lib_item(id: &str, at: i64) -> LibraryItem {
         LibraryItem {
+            extra: Default::default(),
             id: id.to_string(), media_type: "movie".into(), name: id.into(), poster: None, banner: None,
             logo: None, description: None, release_info: None, imdb_rating: None, genres: Vec::new(),
             poster_shape: PosterShape::Poster, addon_base_url: None, list_keys: Default::default(),
             trakt_rank: None, list_ranks: Default::default(), imdb_id: None, tmdb_id: None, trakt_id: None,
             media_category: None, raw_poster_url: None, landscape_poster: None,
-            attribution: Default::default(), saved_at_epoch_ms: at, status: None, status_updated_at_epoch_ms: 0,
+            tracking_provider_id: None, tracking_provider_item_id: None, tracking_source_url: None, saved_at_epoch_ms: at, status: None, status_updated_at_epoch_ms: 0,
         }
     }
 

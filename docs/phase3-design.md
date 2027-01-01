@@ -225,7 +225,12 @@ key `ProfileScopedKey.of("library_display_settings_payload")` = `<key>_<profileI
   data and future sync payloads interlock. KV key naming must be
   reconciled with Phase 2's migration prefixes (`library_`,
   `watched_`, `watch_progress_`) before step 2 writes anything —
-  decision **Q1** below. Corrupt payload decode → empty default
+  decision **Q1** below. Payload round-trips must preserve
+  **unknown fields** at payload and member level (serde flatten
+  catch-alls on the payload/member structs), not only known
+  provider fields — a decode→persist cycle must never drop data
+  written by a newer Kotlin build (guarded by the §6.1
+  round-trip assertions). Corrupt payload decode → empty default
   (Kotlin `runCatching…getOrDefault`), plus a `tracing` warn;
   watched payload > 4 Mi chars is discarded *and overwritten with
   empty* on load, exactly as Kotlin (`shouldRestoreWatchedPayload`).
@@ -679,6 +684,7 @@ Execution-compared: **No** for every row.
 | `library_remove_by_id_across_types` | `LibraryLocalState.kt:299` | all type variants removed, per-key pending deletes |
 | `library_automation_once_token_guard` | `LibraryStatusAutomation.kt:22,28`; `LibraryRepository.kt:580` | run-once equals debounced flow result; stale token dropped |
 | `library_profile_switch_discards_stale` | `LibraryLocalState.kt:136` | `beginProfileLoad` generation invalidates prior writes |
+| `progress_effective_source_forced_nuvio_pref_untouched` | `TrackingSources.kt:41-49` **as modified by Q3 approval decision** (divergence, not execution-compared) | effective source is Nuvio even with imported provider credentials; stored preference value is never overwritten (pure assertion step 1; persistence assertion when the progress repository lands step 3) |
 | `cw_preferences_defaults_and_dismissed_keys` | `ContinueWatchingPreferencesRepository.kt:16-31,184,197` | defaults (§4.3); normalisation = trim, drop blanks, strip after `|` |
 | `cw_dismissed_cleared_on_mark_and_completion` | `WatchedRepository.kt:777-779`; `WatchProgressRepository.kt:1459-1461`; `ContinueWatchingPreferencesRepository.kt:184` | episode marks and completed series upserts clear the content's dismissed key |
 | `resume_prompt_lifecycle` | `ResumePromptRepository.kt:14,19,24` | entered/exited-normally/consume semantics |
@@ -707,19 +713,18 @@ Kotlin-persisted data, and not in anything current Rust persists:
   merge placeholders (`crates/ruvio-sync/src/engine.rs:184-191`);
   no repository, fixture or seed data persists watched keys.
 
-**Handling after the format change (step 1, D1):** nothing needs
-migration for genuine Kotlin or current Rust data. Defensively,
-repository load normalises persisted watched key *sets*
-(fully-watched, dirty, extra, expanded): a key that does not
-parse as full-format (last two segments not integers) is treated
-as bare `type:id` — first segment is the type, the remainder
-(colons included, e.g. `tmdb:123`) is the id — and rewritten to
-`type:id:-1:-1` on next persist. Lookup paths generate only
-full-format keys, so normalised sets match immediately. This
-deviates from Kotlin in exactly one hypothetical case (a bare
-key would be *dropped* by Kotlin's compaction,
-`StoredWatchedPayload.kt:120-123`) and only affects data no
-shipped build has ever written. Two lookalike keyspaces are
+**Handling after the format change (step 1, D1):** nothing
+needs migration and **no rewrite/normalisation step is
+performed** (removed by decision at approval: no bare keys
+exist, and ids containing colons — `tmdb:123`, `mal:49233` —
+make bare-key parsing too easy to misread). Lookup paths
+generate only full-format keys; persisted sets are read as-is.
+The hypothetical Kotlin behaviour for a bare key (dropped by
+compaction, `StoredWatchedPayload.kt:120-123`) is unreachable
+in data any shipped build has written, and Ruvio simply never
+produces such keys. (If a future data source ever does, it
+must be handled by an explicit, tested migration — not a
+silent rewrite.) Two lookalike keyspaces are
 **not** watched keys and stay unchanged: library item keys are
 bare `type:id` by design (`LibraryLocalState.kt:455`), and
 progress keys are the `parentMetaId_s{S}e{E}` identity (§4.2).
@@ -741,8 +746,11 @@ time, report + stop between steps per standing instruction)
    `WatchingActions.onProgressEntryUpdated`, source projection.
 4. **Continue watching.** Domain selection + continuity
    (`decideSeriesPrimaryAction`, rewatch), CW item projection,
-   preferences + dismissed keys, resume prompt. Parity:
-   continuity/CW rows.
+   preferences + dismissed keys, resume prompt — **plus the
+   importer mappings** for `nuvio_continue_watching_preferences`
+   and `nuvio_resume_prompt` (`""` prefix, Q1-A) with an importer
+   test (unmapped → incomplete before; mapped → complete after),
+   per the Appendix A Q1 obligation. Parity: continuity/CW rows.
 5. **Library.** Local state + repository local core, payload
    codec, status rules + automation hook, membership lookup,
    pure sort/tab projections (display-settings/repository UI
@@ -780,6 +788,10 @@ each question: Appendix A.
   snapshot maps and per-source fully-watched/extra-key sets are
   carried in payloads but only the Nuvio entries are populated.
   Trakt/SimKL/MDBList adapters belong to their provider phases.
+  **Approved change:** Ruvio's *effective* source is forced to
+  Nuvio even when imported provider credentials exist, and the
+  stored source preference must **not** be overwritten with the
+  effective value (tested — Appendix A, Q3).
 - **Q4 (enrichment).** `ContinueWatchingEnrichmentCache` and
   metadata projection deferred to Phase 4; CW projection uses
   stored entry fields only.
@@ -823,7 +835,16 @@ resume-prompt files are currently **unmapped**
 - **A. Repositories adopt importer-produced keys as canonical**
   (double-prefixed for the three mapped stores; add `""`-prefix
   mappings for CW prefs/resume prompt when steps 2–4 land, giving
-  them exact Kotlin keys). *Proposed default.*
+  them exact Kotlin keys). *Proposed default, approved.*
+  **Approved obligation:** CW preferences
+  (`nuvio_continue_watching_preferences`) and resume-prompt data
+  (`nuvio_resume_prompt`) **must be mapped in the importer when
+  their repositories land (step 4)**, moving out of
+  `UNMAPPED_STORES` (`migration.rs:277,282,289`); until then
+  they stay unmapped and **migration must not be marked
+  complete** while they are left out (a legacy dir containing
+  them imports as `incomplete` — remains the behaviour until
+  the step-4 mappings land, with an importer test alongside).
 - **B. Clean repo keys + one-time adoption copy** from the
   importer keys on first load. Cleaner names; creates two copies
   that diverge — importer reruns keep rewriting the legacy copy
@@ -883,11 +904,23 @@ state is per-source maps/sets
 (`WatchedRepository.kt:723,731-745`;
 `StoredWatchedPayload.kt:34-56` provider payloads).
 
-- **A (proposed).** Nuvio source active only; provider payload
+- **A (approved).** Nuvio source active only; provider payload
   shapes carried and round-tripped untouched; port the pure
   `effectiveWatchProgressSource` fallback so Phase 4 flips one
   switch. Provider *data already in an imported payload* stays
   invisible until its provider phase — preserved, not lost.
+  **Approved change (overrides Kotlin's fallback rule):**
+  Ruvio's effective source is **forced to Nuvio even if
+  imported provider credentials exist** — Kotlin would honour
+  an authenticated TRAKT preference (`TrackingSources.kt:41-49`)
+  — and the **stored preference must not be overwritten** with
+  the effective value: repositories/persistence keep the stored
+  pref verbatim and apply the forcing only at read/projection
+  time (tested: pure effective-source assertion in step 1;
+  stored-pref-untouched persistence assertion with the progress
+  repository in step 3, §6.2). This makes the effective-source
+  function a documented Rust-only divergence, excluded from
+  parity fixtures.
 - **B. A + project imported provider snapshots** (selectable
   source over static payloads, no refresh). More faithful to
   imported Trakt-era data; adds source-selection state now for

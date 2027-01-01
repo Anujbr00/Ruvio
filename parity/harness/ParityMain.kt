@@ -36,6 +36,71 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import com.nuvio.app.core.time.ParityFakeClock
+import com.nuvio.app.core.time.daysUntilEpisodeRelease
+import com.nuvio.app.core.time.isEpisodeReleaseAired
+import com.nuvio.app.core.time.parseEpisodeReleaseLocalDate
+import com.nuvio.app.features.library.LibraryDisplaySettingsUiState
+import com.nuvio.app.features.library.LibraryItem
+import com.nuvio.app.features.library.LibraryLayoutMode
+import com.nuvio.app.features.library.LibrarySection
+import com.nuvio.app.features.library.LibrarySortOption
+import com.nuvio.app.features.library.LibrarySourceMode
+import com.nuvio.app.features.library.LibraryStatusRules
+import com.nuvio.app.features.library.LibraryWatchedFilter
+import com.nuvio.app.features.library.availableLibrarySortOptions
+import com.nuvio.app.features.library.buildLibraryVerticalProjection
+import com.nuvio.app.features.library.decodeLibraryDisplaySettings
+import com.nuvio.app.features.library.effectiveLibrarySortOption
+import com.nuvio.app.features.library.encodeLibraryDisplaySettings
+import com.nuvio.app.features.library.libraryItemKey
+import com.nuvio.app.features.library.reconcileLibraryDelta
+import com.nuvio.app.features.library.reconcileLibrarySnapshot
+import com.nuvio.app.features.library.sortLibraryItems
+import com.nuvio.app.features.library.sync.LibraryDeltaEvent
+import com.nuvio.app.features.library.sync.LibrarySyncKey
+import com.nuvio.app.features.tracking.TrackingListStatus
+import com.nuvio.app.features.watched.WatchedItem
+import com.nuvio.app.features.watched.normalizeWatchedMarkedAtEpochMs
+import com.nuvio.app.features.watched.watchedItemKeys
+import com.nuvio.app.features.watching.domain.WatchingCompletedEpisode
+import com.nuvio.app.features.watching.domain.WatchingContentRef
+import com.nuvio.app.features.watching.domain.WatchingProgressRecord
+import com.nuvio.app.features.watching.domain.WatchingReleasedEpisode
+import com.nuvio.app.features.watching.domain.WatchingSeriesPrimaryAction
+import com.nuvio.app.features.watching.domain.WatchingWatchedRecord
+import com.nuvio.app.features.watching.domain.buildPlaybackVideoId
+import com.nuvio.app.features.watching.domain.completionFractionFor
+import com.nuvio.app.features.watching.domain.continueWatchingProgressEntries
+import com.nuvio.app.features.watching.domain.decideSeriesPrimaryAction
+import com.nuvio.app.features.watching.domain.isProgressComplete
+import com.nuvio.app.features.watching.domain.latestCompletedSeriesEpisode
+import com.nuvio.app.features.watching.domain.nextReleasedEpisodeAfter
+import com.nuvio.app.features.watching.domain.releasedEpisodes
+import com.nuvio.app.features.watching.domain.releasedMainSeasonEpisodes
+import com.nuvio.app.features.watching.domain.resumeProgressForSeries
+import com.nuvio.app.features.watching.domain.shouldPreferResume
+import com.nuvio.app.features.watching.domain.shouldStoreProgress
+import com.nuvio.app.features.watching.domain.shouldSurfaceNextEpisode
+import com.nuvio.app.features.watching.domain.watchedKey
+import com.nuvio.app.features.watching.sync.ProgressSyncRecord
+import com.nuvio.app.features.watchprogress.WatchProgressCodec
+import com.nuvio.app.features.watchprogress.WatchProgressEntry
+import com.nuvio.app.features.watchprogress.continueWatchingEntries
+import com.nuvio.app.features.watchprogress.isFresherThan
+import com.nuvio.app.features.watchprogress.isMalformedNextUpSeedContentId
+import com.nuvio.app.features.watchprogress.isWatchProgressComplete
+import com.nuvio.app.features.watchprogress.newestByProgressKey
+import com.nuvio.app.features.watchprogress.reconcileLocalProgressKeysWithSnapshot
+import com.nuvio.app.features.watchprogress.resolveIdentityForUpsert
+import com.nuvio.app.features.watchprogress.resolveProgressForVideo
+import com.nuvio.app.features.watchprogress.resolvedProgressKey
+import com.nuvio.app.features.watchprogress.resumeEntryForSeries
+import com.nuvio.app.features.watchprogress.shouldReplaceProgressSnapshotEntry
+import com.nuvio.app.features.watchprogress.shouldStoreWatchProgress
+import com.nuvio.app.features.watchprogress.shouldTreatAsInProgressForContinueWatching
+import com.nuvio.app.features.watchprogress.shouldUseAsCompletedSeedForContinueWatching
+import kotlinx.serialization.decodeFromString
 import java.io.File
 import java.net.URL
 
@@ -84,6 +149,46 @@ private fun computeExpected(module: String, case: String, input: JsonObject): Js
     module == "subtitles" && case.startsWith("video-hash-") -> videoHash(input)
     module == "addons" && case == "runtime-minutes" -> runtimeMinutes(input)
     module == "addons" && case.startsWith("catalog-url-") -> catalogUrl(input)
+    module == "watching" && case == "completion" -> watchingCompletion(input)
+    module == "watching" && case == "store-threshold" -> watchingStoreThreshold(input)
+    module == "watching" && case == "released-filter" -> watchingReleasedFilter(input)
+    module == "watching" && case == "surface-next" -> watchingSurfaceNext(input)
+    module == "watching" && case == "days-until" -> watchingDaysUntil(input)
+    module == "watching" && case == "parse-local-date" -> watchingParseLocalDate(input)
+    module == "watching" && case == "aired" -> watchingAired(input)
+    module == "watching" && case.startsWith("latest-completed") -> watchingLatestCompleted(input)
+    module == "watching" && case.startsWith("resume-for-series") -> watchingResumeForSeries(input)
+    module == "watching" && case.startsWith("continue-watching-selection") -> watchingContinueWatchingSelection(input)
+    module == "watching" && case.startsWith("next-released-after") -> watchingNextReleasedAfter(input)
+    module == "watching" && case.startsWith("decide-action") -> watchingDecideAction(input)
+    module == "watching" && case.startsWith("should-prefer-resume") -> watchingShouldPreferResume(input)
+    module == "watching" && case == "watched-key" -> watchingWatchedKey(input)
+    module == "watching" && case == "playback-video-id" -> watchingPlaybackVideoId(input)
+    module == "progress" && case == "identity-keys" -> progressIdentityKeys(input)
+    module == "progress" && case == "newest-by-key" -> progressNewestByKey(input)
+    module == "progress" && case == "fresher" -> progressFresher(input)
+    module == "progress" && case.startsWith("resume-entry") -> progressResumeEntry(input)
+    module == "progress" && case.startsWith("continue-watching") -> progressContinueWatching(input)
+    module == "progress" && case == "snapshot-replace" -> progressSnapshotReplace(input)
+    module == "progress" && case == "normalize-completion" -> progressNormalizeCompletion(input)
+    module == "progress" && case == "resume-position" -> progressResumePosition(input)
+    module == "progress" && case.startsWith("resolve-for-video") -> progressResolveForVideo(input)
+    module == "progress" && case.startsWith("identity-upsert") -> progressIdentityUpsert(input)
+    module == "progress" && case == "reconcile-keys" -> progressReconcileKeys(input)
+    module == "progress" && case == "seed-guards" -> progressSeedGuards(input)
+    module == "progress" && case == "decode-migration" -> progressDecodeMigration(input)
+    module == "progress" && case == "store-complete" -> progressStoreComplete(input)
+    module == "watched" && case == "aliases-keys" -> watchedAliasesKeys(input)
+    module == "watched" && case == "compact-timestamp" -> watchedCompactTimestamp(input)
+    module == "library" && case == "item-key" -> libraryItemKeyCases(input)
+    module == "library" && case == "status-changes" -> libraryStatusChanges(input)
+    module == "library" && case.startsWith("initial-status") -> libraryInitialStatus(input)
+    module == "library" && case == "snapshot-reconcile" -> librarySnapshotReconcile(input)
+    module == "library" && case.startsWith("delta-reconcile") -> libraryDeltaReconcile(input)
+    module == "library" && case.startsWith("sort-options") -> librarySortOptions(input)
+    module == "library" && case.startsWith("sort-items") -> librarySortItems(input)
+    module == "library" && case == "display-codec" -> libraryDisplayCodec(input)
+    module == "library" && case.startsWith("vertical-projection") -> libraryVerticalProjection(input)
     else -> error("no harness handler for fixture $module/$case")
 }
 
@@ -418,6 +523,842 @@ private fun catalogUrl(input: JsonObject): JsonElement {
         skip = input["skip"].longOrNull()?.toInt(),
     )
     return JsonObject(mapOf("url" to JsonPrimitive(url)))
+}
+
+
+// ---------- phase 3: shared fixture decoding helpers ----------
+
+private val phase3Json = Json { ignoreUnknownKeys = true }
+
+private fun JsonElement?.longOrNullValue(): Long? {
+    val prim = this as? JsonPrimitive ?: return null
+    if (prim.isNull) return null
+    return prim.content.toLongOrNull()
+}
+
+private fun JsonElement?.intOrNullValue(): Int? {
+    val prim = this as? JsonPrimitive ?: return null
+    if (prim.isNull) return null
+    return prim.content.toIntOrNull()
+}
+
+private fun JsonElement?.doubleOrNullValue(): Double? {
+    val prim = this as? JsonPrimitive ?: return null
+    if (prim.isNull) return null
+    return prim.content.toDoubleOrNull()
+}
+
+private fun JsonElement?.boolValue(): Boolean =
+    (this as? JsonPrimitive)?.content == "true"
+
+private fun JsonObject.longField(name: String): Long = this[name].longOrNullValue() ?: 0L
+
+private fun JsonObject.intFieldOrNull(name: String): Int? = this[name].intOrNullValue()
+
+private fun JsonObject.boolField(name: String): Boolean = this[name].boolValue()
+
+private fun setFakeNow(input: JsonObject) {
+    ParityFakeClock.nowEpochMs = input["nowEpochMs"].longOrNullValue() ?: 0L
+}
+
+private fun JsonObject.decodeEntry(): WatchProgressEntry =
+    phase3Json.decodeFromString<WatchProgressEntry>(toString())
+
+private fun JsonObject.decodeLibraryItem(): LibraryItem =
+    phase3Json.decodeFromString<LibraryItem>(toString())
+
+private fun JsonObject.decodeWatchedItem(): WatchedItem =
+    phase3Json.decodeFromString<WatchedItem>(toString())
+
+private fun JsonObject.decodeContentRef(): WatchingContentRef = WatchingContentRef(
+    type = this["type"]!!.jsonPrimitive.content,
+    id = this["id"]!!.jsonPrimitive.content,
+)
+
+private fun JsonObject.decodeProgressRecord(): WatchingProgressRecord {
+    val videoId = this["videoId"]!!.jsonPrimitive.content
+    return WatchingProgressRecord(
+        content = this["content"]!!.jsonObject.decodeContentRef(),
+        videoId = videoId,
+        seasonNumber = intFieldOrNull("seasonNumber"),
+        episodeNumber = intFieldOrNull("episodeNumber"),
+        lastUpdatedEpochMs = longField("lastUpdatedEpochMs"),
+        lastPositionMs = this["lastPositionMs"].longOrNullValue() ?: 0L,
+        isCompleted = boolField("isCompleted"),
+        episodeTitle = this["episodeTitle"].strOrNull(),
+        episodeThumbnail = this["episodeThumbnail"].strOrNull(),
+        identityKey = this["identityKey"].strOrNull() ?: videoId,
+    )
+}
+
+private fun JsonObject.decodeWatchedRecord(): WatchingWatchedRecord = WatchingWatchedRecord(
+    content = this["content"]!!.jsonObject.decodeContentRef(),
+    seasonNumber = intFieldOrNull("seasonNumber"),
+    episodeNumber = intFieldOrNull("episodeNumber"),
+    markedAtEpochMs = longField("markedAtEpochMs"),
+)
+
+private fun JsonObject.decodeReleasedEpisode(): WatchingReleasedEpisode = WatchingReleasedEpisode(
+    videoId = this["videoId"]!!.jsonPrimitive.content,
+    seasonNumber = intFieldOrNull("seasonNumber"),
+    episodeNumber = intFieldOrNull("episodeNumber"),
+    title = this["title"].strOrNull(),
+    thumbnail = this["thumbnail"].strOrNull(),
+    releasedDate = this["releasedDate"].strOrNull(),
+    available = this["available"]?.boolValue() ?: true,
+)
+
+private fun JsonObject.decodeProgressRecords(name: String): List<WatchingProgressRecord> =
+    this[name]?.jsonArray.orEmpty().map { it.jsonObject.decodeProgressRecord() }
+
+private fun JsonObject.decodeWatchedRecords(name: String): List<WatchingWatchedRecord> =
+    this[name]?.jsonArray.orEmpty().map { it.jsonObject.decodeWatchedRecord() }
+
+private fun JsonObject.decodeEpisodes(name: String): List<WatchingReleasedEpisode> =
+    this[name]?.jsonArray.orEmpty().map { it.jsonObject.decodeReleasedEpisode() }
+
+private fun JsonObject.decodeEntries(name: String): List<WatchProgressEntry> =
+    this[name]?.jsonArray.orEmpty().map { it.jsonObject.decodeEntry() }
+
+private fun JsonObject.decodeLibraryItems(name: String): List<LibraryItem> =
+    this[name]?.jsonArray.orEmpty().map { it.jsonObject.decodeLibraryItem() }
+
+private fun JsonObject.decodeKeyMap(name: String): Map<String, LibrarySyncKey> =
+    (this[name] as? JsonObject)?.entries.orEmpty().associate { (key, value) ->
+        key to phase3Json.decodeFromString<LibrarySyncKey>(value.toString())
+    }
+
+private fun LibraryItem.statusSummary(): JsonObject = JsonObject(
+    mapOf(
+        "key" to JsonPrimitive(libraryItemKey(id, type)),
+        "id" to JsonPrimitive(id),
+        "type" to JsonPrimitive(type),
+        "status" to JsonPrimitive(status?.name),
+        "statusUpdatedAt" to JsonPrimitive(statusUpdatedAt),
+    )
+)
+
+// ---------- phase 3: watching ----------
+
+private fun watchingCompletion(input: JsonObject): JsonElement {
+    val results = input["cases"]!!.jsonArray.map { el ->
+        val o = el.jsonObject
+        val fraction = completionFractionFor(o["contentEndPercent"].doubleOrNullValue())
+        JsonPrimitive(
+            isProgressComplete(
+                positionMs = o.longField("positionMs"),
+                durationMs = o.longField("durationMs"),
+                isEnded = o.boolField("isEnded"),
+                completionFraction = fraction,
+            )
+        )
+    }
+    return JsonObject(mapOf("results" to JsonArray(results)))
+}
+
+private fun watchingStoreThreshold(input: JsonObject): JsonElement {
+    val results = input["cases"]!!.jsonArray.map { el ->
+        val o = el.jsonObject
+        JsonPrimitive(
+            shouldStoreProgress(
+                positionMs = o.longField("positionMs"),
+                durationMs = o.longField("durationMs"),
+            )
+        )
+    }
+    return JsonObject(mapOf("results" to JsonArray(results)))
+}
+
+private fun watchingReleasedFilter(input: JsonObject): JsonElement {
+    setFakeNow(input)
+    val today = input["todayIsoDate"]!!.jsonPrimitive.content
+    val episodes = input.decodeEpisodes("episodes")
+    return JsonObject(
+        mapOf(
+            "released" to JsonArray(
+                releasedEpisodes(episodes, today).map { JsonPrimitive(it.videoId) }
+            ),
+            "mainSeason" to JsonArray(
+                releasedMainSeasonEpisodes(episodes, today).map { JsonPrimitive(it.videoId) }
+            ),
+        )
+    )
+}
+
+private fun watchingSurfaceNext(input: JsonObject): JsonElement {
+    setFakeNow(input)
+    val today = input["todayIsoDate"]!!.jsonPrimitive.content
+    val results = input["cases"]!!.jsonArray.map { el ->
+        val o = el.jsonObject
+        JsonPrimitive(
+            shouldSurfaceNextEpisode(
+                watchedSeasonNumber = o.intFieldOrNull("watchedSeason"),
+                candidateSeasonNumber = o.intFieldOrNull("candidateSeason"),
+                todayIsoDate = today,
+                releasedDate = o["releasedDate"].strOrNull(),
+                showUnairedNextUp = o.boolField("showUnairedNextUp"),
+                available = o["available"]?.boolValue() ?: true,
+            )
+        )
+    }
+    return JsonObject(mapOf("results" to JsonArray(results)))
+}
+
+private fun watchingDaysUntil(input: JsonObject): JsonElement {
+    val results = input["cases"]!!.jsonArray.map { el ->
+        val o = el.jsonObject
+        daysUntilEpisodeRelease(
+            todayIsoDate = o["todayIsoDate"]!!.jsonPrimitive.content,
+            releasedDate = o["releasedDate"].strOrNull(),
+        )?.toLong().toJson()
+    }
+    return JsonObject(mapOf("results" to JsonArray(results)))
+}
+
+private fun watchingParseLocalDate(input: JsonObject): JsonElement {
+    val results = input["cases"]!!.jsonArray.map { el ->
+        parseEpisodeReleaseLocalDate(el.strOrNull()).toJson()
+    }
+    return JsonObject(mapOf("results" to JsonArray(results)))
+}
+
+private fun watchingAired(input: JsonObject): JsonElement {
+    val now = input.longField("nowEpochMs")
+    val results = input["cases"]!!.jsonArray.map { el ->
+        val aired = isEpisodeReleaseAired(el.strOrNull(), now)
+        aired?.let { JsonPrimitive(it) } ?: JsonNull
+    }
+    return JsonObject(mapOf("results" to JsonArray(results)))
+}
+
+private fun watchingLatestCompleted(input: JsonObject): JsonElement {
+    val result = latestCompletedSeriesEpisode(
+        content = input["content"]!!.jsonObject.decodeContentRef(),
+        progressRecords = input.decodeProgressRecords("progressRecords"),
+        watchedRecords = input.decodeWatchedRecords("watchedRecords"),
+        preferFurthestEpisode = input["preferFurthestEpisode"]?.boolValue() ?: true,
+    )
+    val out = result?.let { episode ->
+        JsonObject(
+            mapOf(
+                "seasonNumber" to JsonPrimitive(episode.seasonNumber),
+                "episodeNumber" to JsonPrimitive(episode.episodeNumber),
+                "markedAtEpochMs" to JsonPrimitive(episode.markedAtEpochMs),
+            )
+        )
+    } ?: JsonNull
+    return JsonObject(mapOf("result" to out))
+}
+
+private fun progressRecordSummary(record: WatchingProgressRecord): JsonObject = JsonObject(
+    mapOf(
+        "videoId" to JsonPrimitive(record.videoId),
+        "seasonNumber" to record.seasonNumber.toJson(),
+        "episodeNumber" to record.episodeNumber.toJson(),
+        "lastUpdatedEpochMs" to JsonPrimitive(record.lastUpdatedEpochMs),
+        "lastPositionMs" to JsonPrimitive(record.lastPositionMs),
+        "isCompleted" to JsonPrimitive(record.isCompleted),
+        "identityKey" to JsonPrimitive(record.identityKey),
+    )
+)
+
+private fun Int?.toJson(): JsonElement = this?.let { JsonPrimitive(it) } ?: JsonNull
+
+private fun watchingResumeForSeries(input: JsonObject): JsonElement {
+    val result = resumeProgressForSeries(
+        content = input["content"]!!.jsonObject.decodeContentRef(),
+        progressRecords = input.decodeProgressRecords("progressRecords"),
+    )
+    return JsonObject(mapOf("result" to (result?.let { progressRecordSummary(it) } ?: JsonNull)))
+}
+
+private fun watchingContinueWatchingSelection(input: JsonObject): JsonElement {
+    val result = continueWatchingProgressEntries(
+        progressRecords = input.decodeProgressRecords("progressRecords"),
+        limit = input["limit"]?.intOrNullValue() ?: 20,
+        preferFurthestEpisode = input["preferFurthestEpisode"]?.boolValue() ?: true,
+    )
+    return JsonObject(
+        mapOf("videoIds" to JsonArray(result.map { JsonPrimitive(it.videoId) }))
+    )
+}
+
+private fun episodeSummary(episode: WatchingReleasedEpisode): JsonObject = JsonObject(
+    mapOf(
+        "videoId" to JsonPrimitive(episode.videoId),
+        "seasonNumber" to episode.seasonNumber.toJson(),
+        "episodeNumber" to episode.episodeNumber.toJson(),
+    )
+)
+
+private fun watchingNextReleasedAfter(input: JsonObject): JsonElement {
+    setFakeNow(input)
+    val result = nextReleasedEpisodeAfter(
+        content = input["content"]!!.jsonObject.decodeContentRef(),
+        episodes = input.decodeEpisodes("episodes"),
+        seasonNumber = input.intFieldOrNull("seasonNumber"),
+        episodeNumber = input.intFieldOrNull("episodeNumber"),
+        todayIsoDate = input["todayIsoDate"]!!.jsonPrimitive.content,
+        showUnairedNextUp = input.boolField("showUnairedNextUp"),
+    )
+    return JsonObject(mapOf("result" to (result?.let { episodeSummary(it) } ?: JsonNull)))
+}
+
+private fun actionSummary(action: WatchingSeriesPrimaryAction): JsonObject {
+    val kind = when {
+        action.isWatchAgain -> {
+            check(action.label.startsWith("Watch again")) { "watchAgain label mismatch: ${action.label}" }
+            "WatchAgain"
+        }
+        action.label.startsWith("Resume") -> "Resume"
+        action.label.startsWith("Next Up") -> "UpNext"
+        action.label.startsWith("Play") -> "Play"
+        else -> error("unknown action label: ${action.label}")
+    }
+    return JsonObject(
+        mapOf(
+            "kind" to JsonPrimitive(kind),
+            "videoId" to JsonPrimitive(action.videoId),
+            "seasonNumber" to action.seasonNumber.toJson(),
+            "episodeNumber" to action.episodeNumber.toJson(),
+            "episodeTitle" to action.episodeTitle.toJson(),
+            "episodeThumbnail" to action.episodeThumbnail.toJson(),
+            "resumePositionMs" to action.resumePositionMs.toJson(),
+            "isWatchAgain" to JsonPrimitive(action.isWatchAgain),
+        )
+    )
+}
+
+private fun watchingDecideAction(input: JsonObject): JsonElement {
+    setFakeNow(input)
+    val result = decideSeriesPrimaryAction(
+        content = input["content"]!!.jsonObject.decodeContentRef(),
+        episodes = input.decodeEpisodes("episodes"),
+        progressRecords = input.decodeProgressRecords("progressRecords"),
+        watchedRecords = input.decodeWatchedRecords("watchedRecords"),
+        todayIsoDate = input["todayIsoDate"]!!.jsonPrimitive.content,
+        preferFurthestEpisode = input["preferFurthestEpisode"]?.boolValue() ?: true,
+        showUnairedNextUp = input.boolField("showUnairedNextUp"),
+        defaultVideoId = input["defaultVideoId"].strOrNull(),
+        allowRewatch = input.boolField("allowRewatch"),
+        rewatchSeasonNumber = input.intFieldOrNull("rewatchSeasonNumber"),
+        rewatchEpisodeNumber = input.intFieldOrNull("rewatchEpisodeNumber"),
+        rewatchMarkedAtEpochMs = input["rewatchMarkedAtEpochMs"].longOrNullValue() ?: 0L,
+    )
+    return JsonObject(mapOf("result" to (result?.let { actionSummary(it) } ?: JsonNull)))
+}
+
+private fun watchingShouldPreferResume(input: JsonObject): JsonElement {
+    val resume = (input["resumeRecord"] as? JsonObject)?.decodeProgressRecord()
+    val completed = (input["latestCompleted"] as? JsonObject)?.let { o ->
+        WatchingCompletedEpisode(
+            seasonNumber = o["seasonNumber"]!!.jsonPrimitive.content.toInt(),
+            episodeNumber = o["episodeNumber"]!!.jsonPrimitive.content.toInt(),
+            markedAtEpochMs = o.longField("markedAtEpochMs"),
+        )
+    }
+    val result = shouldPreferResume(
+        resumeRecord = resume,
+        latestCompletedEpisode = completed,
+        preferFurthestEpisode = input["preferFurthestEpisode"]?.boolValue() ?: true,
+    )
+    return JsonObject(mapOf("result" to JsonPrimitive(result)))
+}
+
+private fun watchingWatchedKey(input: JsonObject): JsonElement {
+    val results = input["cases"]!!.jsonArray.map { el ->
+        val o = el.jsonObject
+        JsonPrimitive(
+            watchedKey(
+                content = WatchingContentRef(
+                    type = o["type"]!!.jsonPrimitive.content,
+                    id = o["id"]!!.jsonPrimitive.content,
+                ),
+                seasonNumber = o.intFieldOrNull("season"),
+                episodeNumber = o.intFieldOrNull("episode"),
+            )
+        )
+    }
+    return JsonObject(mapOf("results" to JsonArray(results)))
+}
+
+private fun watchingPlaybackVideoId(input: JsonObject): JsonElement {
+    val results = input["cases"]!!.jsonArray.map { el ->
+        val o = el.jsonObject
+        JsonPrimitive(
+            buildPlaybackVideoId(
+                content = WatchingContentRef(
+                    type = o["contentType"]?.strOrNull() ?: "series",
+                    id = o["contentId"]!!.jsonPrimitive.content,
+                ),
+                seasonNumber = o.intFieldOrNull("season"),
+                episodeNumber = o.intFieldOrNull("episode"),
+                fallbackVideoId = o["fallback"].strOrNull(),
+            )
+        )
+    }
+    return JsonObject(mapOf("results" to JsonArray(results)))
+}
+
+// ---------- phase 3: progress ----------
+
+private fun entrySummary(entry: WatchProgressEntry): JsonObject = JsonObject(
+    mapOf(
+        "videoId" to JsonPrimitive(entry.videoId),
+        "progressKey" to JsonPrimitive(entry.resolvedProgressKey()),
+        "isCompleted" to JsonPrimitive(entry.isCompleted),
+        "lastPositionMs" to JsonPrimitive(entry.lastPositionMs),
+        "progressPercent" to entry.progressPercent.toJson(),
+    )
+)
+
+private fun Float?.toJson(): JsonElement = this?.let { JsonPrimitive(it) } ?: JsonNull
+
+private fun progressIdentityKeys(input: JsonObject): JsonElement {
+    val results = input["cases"]!!.jsonArray.map { el ->
+        val o = el.jsonObject
+        val entry = WatchProgressEntry(
+            contentType = o["contentType"]?.strOrNull() ?: "series",
+            parentMetaId = o["parentMetaId"]!!.jsonPrimitive.content,
+            parentMetaType = o["parentMetaType"]?.strOrNull() ?: "series",
+            videoId = o["videoId"]?.strOrNull() ?: "v",
+            title = o["title"]?.strOrNull() ?: "t",
+            seasonNumber = o.intFieldOrNull("season"),
+            episodeNumber = o.intFieldOrNull("episode"),
+            lastPositionMs = 0L,
+            durationMs = 0L,
+            lastUpdatedEpochMs = 0L,
+            progressKey = o["progressKey"].strOrNull(),
+        )
+        JsonPrimitive(entry.resolvedProgressKey())
+    }
+    return JsonObject(mapOf("results" to JsonArray(results)))
+}
+
+private fun progressNewestByKey(input: JsonObject): JsonElement {
+    val entries = input.decodeEntries("entries").newestByProgressKey().values
+    return JsonObject(
+        mapOf(
+            "progressKeys" to JsonArray(entries.map { JsonPrimitive(it.resolvedProgressKey()) }),
+            "videoIds" to JsonArray(entries.map { JsonPrimitive(it.videoId) }),
+        )
+    )
+}
+
+private fun progressFresher(input: JsonObject): JsonElement {
+    val results = input["cases"]!!.jsonArray.map { el ->
+        val o = el.jsonObject
+        JsonPrimitive(o["a"]!!.jsonObject.decodeEntry().isFresherThan(o["b"]!!.jsonObject.decodeEntry()))
+    }
+    return JsonObject(mapOf("results" to JsonArray(results)))
+}
+
+private fun progressResumeEntry(input: JsonObject): JsonElement {
+    val result = input.decodeEntries("entries").resumeEntryForSeries(
+        metaId = input["metaId"]!!.jsonPrimitive.content,
+    )
+    return JsonObject(mapOf("result" to (result?.let { entrySummary(it) } ?: JsonNull)))
+}
+
+private fun progressContinueWatching(input: JsonObject): JsonElement {
+    val result = input.decodeEntries("entries").continueWatchingEntries(
+        limit = input["limit"]?.intOrNullValue() ?: 20,
+    )
+    return JsonObject(
+        mapOf("videoIds" to JsonArray(result.map { JsonPrimitive(it.videoId) }))
+    )
+}
+
+private fun progressSnapshotReplace(input: JsonObject): JsonElement {
+    val results = input["cases"]!!.jsonArray.map { el ->
+        val o = el.jsonObject
+        JsonPrimitive(
+            shouldReplaceProgressSnapshotEntry(
+                existing = o["existing"]!!.jsonObject.decodeEntry(),
+                candidate = o["candidate"]!!.jsonObject.decodeEntry(),
+            )
+        )
+    }
+    return JsonObject(mapOf("results" to JsonArray(results)))
+}
+
+private fun progressNormalizeCompletion(input: JsonObject): JsonElement {
+    val results = input["cases"]!!.jsonArray.map { el ->
+        val normalized = el.jsonObject.decodeEntry().normalizedCompletion()
+        JsonObject(
+            mapOf(
+                "isCompleted" to JsonPrimitive(normalized.isCompleted),
+                "lastPositionMs" to JsonPrimitive(normalized.lastPositionMs),
+                "progressPercent" to normalized.progressPercent.toJson(),
+            )
+        )
+    }
+    return JsonObject(mapOf("results" to JsonArray(results)))
+}
+
+private fun progressResumePosition(input: JsonObject): JsonElement {
+    val results = input["cases"]!!.jsonArray.map { el ->
+        val o = el.jsonObject
+        JsonPrimitive(
+            o["entry"]!!.jsonObject.decodeEntry().resolveResumePosition(o.longField("actualDurationMs"))
+        )
+    }
+    return JsonObject(mapOf("results" to JsonArray(results)))
+}
+
+private fun progressResolveForVideo(input: JsonObject): JsonElement {
+    val result = input.decodeEntries("entries").resolveProgressForVideo(
+        videoId = input["videoId"]!!.jsonPrimitive.content,
+        parentMetaId = input["parentMetaId"].strOrNull(),
+        seasonNumber = input.intFieldOrNull("seasonNumber"),
+        episodeNumber = input.intFieldOrNull("episodeNumber"),
+    )
+    return JsonObject(mapOf("result" to (result?.let { entrySummary(it) } ?: JsonNull)))
+}
+
+private fun progressIdentityUpsert(input: JsonObject): JsonElement {
+    val result = input.decodeEntries("entries").resolveIdentityForUpsert(
+        candidate = input["candidate"]!!.jsonObject.decodeEntry(),
+    )
+    return JsonObject(mapOf("result" to entrySummary(result)))
+}
+
+private fun progressReconcileKeys(input: JsonObject): JsonElement {
+    val serverRecords = input["serverRecords"]?.jsonArray.orEmpty().map { el ->
+        val o = el.jsonObject
+        ProgressSyncRecord(
+            contentId = o["contentId"]!!.jsonPrimitive.content,
+            contentType = o["contentType"]!!.jsonPrimitive.content,
+            videoId = o["videoId"]!!.jsonPrimitive.content,
+            season = o.intFieldOrNull("season"),
+            episode = o.intFieldOrNull("episode"),
+            position = o["position"].longOrNullValue() ?: 0L,
+            duration = o["duration"].longOrNullValue() ?: 0L,
+            lastWatched = o["lastWatched"].longOrNullValue() ?: 0L,
+            progressKey = o["progressKey"].strOrNull() ?: "",
+        )
+    }
+    val reconciliation = reconcileLocalProgressKeysWithSnapshot(
+        serverEntries = serverRecords,
+        localEntries = input.decodeEntries("localEntries"),
+    )
+    val migrated = JsonObject(
+        reconciliation.migratedKeys.entries.associate { (from, to) -> from to JsonPrimitive(to) }
+    )
+    return JsonObject(
+        mapOf(
+            "entries" to JsonArray(reconciliation.entries.map { entrySummary(it) }),
+            "migratedKeys" to migrated,
+        )
+    )
+}
+
+private fun progressSeedGuards(input: JsonObject): JsonElement {
+    val entries = input.decodeEntries("entries")
+    return JsonObject(
+        mapOf(
+            "inProgress" to JsonArray(
+                entries.map { JsonPrimitive(it.shouldTreatAsInProgressForContinueWatching()) }
+            ),
+            "completedSeed" to JsonArray(
+                entries.map { JsonPrimitive(it.shouldUseAsCompletedSeedForContinueWatching()) }
+            ),
+            "malformed" to JsonArray(
+                input["malformedCases"]?.jsonArray.orEmpty().map { el ->
+                    JsonPrimitive(isMalformedNextUpSeedContentId(el.strOrNull()))
+                }
+            ),
+        )
+    )
+}
+
+private fun progressDecodeMigration(input: JsonObject): JsonElement {
+    val payload = input["payload"]!!.jsonPrimitive.content
+    val decoded = WatchProgressCodec.decodePayload(payload)
+    return JsonObject(
+        mapOf(
+            "entries" to JsonArray(decoded.entries.map { entrySummary(it) }),
+            "dirtyProgressKeys" to JsonArray(
+                decoded.dirtyProgressKeys.sorted().map { JsonPrimitive(it) }
+            ),
+        )
+    )
+}
+
+private fun progressStoreComplete(input: JsonObject): JsonElement {
+    val stored = mutableListOf<JsonElement>()
+    val completed = mutableListOf<JsonElement>()
+    input["cases"]!!.jsonArray.forEach { el ->
+        val o = el.jsonObject
+        val position = o.longField("positionMs")
+        val duration = o.longField("durationMs")
+        val ended = o.boolField("isEnded")
+        val fraction = o["completionFraction"].doubleOrNullValue()
+        stored += JsonPrimitive(shouldStoreWatchProgress(positionMs = position, durationMs = duration))
+        completed += JsonPrimitive(
+            isWatchProgressComplete(
+                positionMs = position,
+                durationMs = duration,
+                isEnded = ended,
+                completionFraction = fraction,
+            )
+        )
+    }
+    return JsonObject(
+        mapOf(
+            "stored" to JsonArray(stored),
+            "completed" to JsonArray(completed),
+        )
+    )
+}
+
+// ---------- phase 3: watched ----------
+
+private fun watchedAliasesKeys(input: JsonObject): JsonElement {
+    val results = input["cases"]!!.jsonArray.map { el ->
+        val o = el.jsonObject
+        JsonArray(
+            watchedItemKeys(
+                type = o["type"]!!.jsonPrimitive.content,
+                id = o["id"]!!.jsonPrimitive.content,
+                season = o.intFieldOrNull("season"),
+                episode = o.intFieldOrNull("episode"),
+            ).map { JsonPrimitive(it) }
+        )
+    }
+    return JsonObject(mapOf("results" to JsonArray(results)))
+}
+
+private fun watchedCompactTimestamp(input: JsonObject): JsonElement {
+    val results = input["cases"]!!.jsonArray.map { el ->
+        JsonPrimitive(normalizeWatchedMarkedAtEpochMs(el.jsonPrimitive.content.toLong()))
+    }
+    return JsonObject(mapOf("results" to JsonArray(results)))
+}
+
+// ---------- phase 3: library ----------
+
+private fun libraryItemKeyCases(input: JsonObject): JsonElement {
+    val results = input["cases"]!!.jsonArray.map { el ->
+        val o = el.jsonObject
+        JsonPrimitive(
+            libraryItemKey(
+                id = o["id"]!!.jsonPrimitive.content,
+                type = o["type"]!!.jsonPrimitive.content,
+            )
+        )
+    }
+    return JsonObject(mapOf("results" to JsonArray(results)))
+}
+
+private fun decodeFullyWatchedKeys(input: JsonObject): Set<String> =
+    input["fullyWatchedSeriesKeys"]?.jsonArray.orEmpty()
+        .map { it.jsonPrimitive.content }
+        .toSet()
+
+private fun libraryStatusChanges(input: JsonObject): JsonElement {
+    val changes = LibraryStatusRules.changes(
+        items = input.decodeLibraryItems("items"),
+        progress = input.decodeEntries("progress"),
+        watched = input["watched"]?.jsonArray.orEmpty().map { it.jsonObject.decodeWatchedItem() },
+        fullyWatchedSeriesKeys = decodeFullyWatchedKeys(input),
+    )
+    val changeArrays = changes.map { change ->
+        JsonObject(
+            mapOf(
+                "contentId" to JsonPrimitive(change.contentId),
+                "contentType" to JsonPrimitive(change.contentType),
+                "status" to JsonPrimitive(change.status.name),
+                "statusUpdatedAt" to JsonPrimitive(change.statusUpdatedAt),
+            )
+        )
+    }
+    return JsonObject(mapOf("changes" to JsonArray(changeArrays)))
+}
+
+private fun libraryInitialStatus(input: JsonObject): JsonElement {
+    val status = LibraryStatusRules.initialStatus(
+        item = input["item"]!!.jsonObject.decodeLibraryItem(),
+        progress = input.decodeEntries("progress"),
+        watched = input["watched"]?.jsonArray.orEmpty().map { it.jsonObject.decodeWatchedItem() },
+        fullyWatchedSeriesKeys = decodeFullyWatchedKeys(input),
+    )
+    return JsonObject(mapOf("status" to JsonPrimitive(status.name)))
+}
+
+private fun librarySnapshotReconcile(input: JsonObject): JsonElement {
+    val localItemsByKey = (input["localItemsByKey"] as? JsonObject)?.entries.orEmpty()
+        .associate { (key, value) -> key to value.jsonObject.decodeLibraryItem() }
+    val result = reconcileLibrarySnapshot(
+        serverItems = input.decodeLibraryItems("serverItems"),
+        localItemsByKey = localItemsByKey,
+        pendingUpsertKeysByKey = input.decodeKeyMap("pendingUpsertKeys"),
+        pendingDeleteKeysByKey = input.decodeKeyMap("pendingDeleteKeys"),
+    )
+    return JsonObject(
+        mapOf(
+            "items" to JsonArray(
+                result.itemsByKey.entries.sortedBy { it.key }.map { it.value.statusSummary() }
+            ),
+            "pendingUpsertKeys" to JsonArray(
+                result.pendingUpsertKeysByKey.keys.sorted().map { JsonPrimitive(it) }
+            ),
+            "pendingDeleteKeys" to JsonArray(
+                result.pendingDeleteKeysByKey.keys.sorted().map { JsonPrimitive(it) }
+            ),
+            "preservedLocalItems" to JsonPrimitive(result.preservedLocalItems),
+        )
+    )
+}
+
+private fun libraryDeltaReconcile(input: JsonObject): JsonElement {
+    val currentItemsByKey = (input["currentItemsByKey"] as? JsonObject)?.entries.orEmpty()
+        .associate { (key, value) -> key to value.jsonObject.decodeLibraryItem() }
+    val events = input["events"]?.jsonArray.orEmpty().map { el ->
+        val o = el.jsonObject
+        LibraryDeltaEvent(
+            eventId = o.longField("eventId"),
+            operation = o["operation"]!!.jsonPrimitive.content,
+            item = o["item"]!!.jsonObject.decodeLibraryItem(),
+        )
+    }
+    val result = reconcileLibraryDelta(
+        events = events,
+        currentItemsByKey = currentItemsByKey,
+        pendingUpsertKeysByKey = input.decodeKeyMap("pendingUpsertKeys"),
+        pendingDeleteKeysByKey = input.decodeKeyMap("pendingDeleteKeys"),
+        currentCursorEventId = input.longField("cursorEventId"),
+    )
+    return JsonObject(
+        mapOf(
+            "items" to JsonArray(
+                result.itemsByKey.entries.sortedBy { it.key }.map { it.value.statusSummary() }
+            ),
+            "changed" to JsonPrimitive(result.changed),
+            "cursorEventId" to JsonPrimitive(result.cursorEventId),
+        )
+    )
+}
+
+private fun librarySortOptions(input: JsonObject): JsonElement {
+    val sourceMode = LibrarySourceMode.valueOf(input["sourceMode"]!!.jsonPrimitive.content)
+    val effective = LibrarySortOption.entries.associate { option ->
+        option.name to JsonPrimitive(effectiveLibrarySortOption(option, sourceMode).name)
+    }
+    return JsonObject(
+        mapOf(
+            "available" to JsonArray(
+                availableLibrarySortOptions(sourceMode).map { JsonPrimitive(it.name) }
+            ),
+            "effective" to JsonObject(effective),
+        )
+    )
+}
+
+private fun librarySortItems(input: JsonObject): JsonElement {
+    val providerOrder = (input["providerOrder"] as? JsonObject)?.entries?.associate { (key, value) ->
+        key to value.jsonPrimitive.content.toInt()
+    }
+    val result = sortLibraryItems(
+        items = input.decodeLibraryItems("items"),
+        selected = LibrarySortOption.valueOf(input["selected"]!!.jsonPrimitive.content),
+        sourceMode = LibrarySourceMode.valueOf(input["sourceMode"]!!.jsonPrimitive.content),
+        listKey = input["listKey"].strOrNull(),
+        providerOrder = providerOrder,
+    )
+    return JsonObject(mapOf("ids" to JsonArray(result.map { JsonPrimitive(it.id) })))
+}
+
+private fun libraryDisplayCodec(input: JsonObject): JsonElement {
+    val results = input["cases"]!!.jsonArray.map { el ->
+        val o = el.jsonObject
+        val state = LibraryDisplaySettingsUiState(
+            layoutMode = LibraryLayoutMode.valueOf(o["layoutMode"]!!.jsonPrimitive.content),
+            sortOption = LibrarySortOption.valueOf(o["sortOption"]!!.jsonPrimitive.content),
+            selectedSectionKey = o["selectedSectionKey"].strOrNull(),
+            selectedType = o["selectedType"].strOrNull(),
+        )
+        val encodedText = encodeLibraryDisplaySettings(state)
+        val decoded = decodeLibraryDisplaySettings(encodedText)
+        JsonObject(
+            mapOf(
+                "encoded" to Json.parseToJsonElement(encodedText),
+                "layoutMode" to JsonPrimitive(decoded.layoutMode.name),
+                "sortOption" to JsonPrimitive(decoded.sortOption.name),
+                "selectedSectionKey" to decoded.selectedSectionKey.toJson(),
+                "selectedType" to decoded.selectedType.toJson(),
+            )
+        )
+    }
+    return JsonObject(mapOf("results" to JsonArray(results)))
+}
+
+private fun libraryVerticalProjection(input: JsonObject): JsonElement {
+    val sections = input["sections"]?.jsonArray.orEmpty().map { el ->
+        val o = el.jsonObject
+        LibrarySection(
+            type = o["type"]!!.jsonPrimitive.content,
+            displayTitle = o["displayTitle"]!!.jsonPrimitive.content,
+            items = o.decodeLibraryItems("items"),
+        )
+    }
+    val providerOrders = (input["providerOrders"] as? JsonObject)?.entries.orEmpty().associate { (sectionType, value) ->
+        sectionType to value.jsonObject.entries.associate { (key, rank) ->
+            key to rank.jsonPrimitive.content.toInt()
+        }
+    }
+    val watchedIds = input["watchedIds"]?.jsonArray.orEmpty().map { it.jsonPrimitive.content }.toSet()
+    val result = buildLibraryVerticalProjection(
+        sections = sections,
+        sourceMode = LibrarySourceMode.valueOf(input["sourceMode"]!!.jsonPrimitive.content),
+        selectedSectionKey = input["selectedSectionKey"].strOrNull(),
+        selectedType = input["selectedType"].strOrNull(),
+        sortOption = LibrarySortOption.valueOf(input["sortOption"]!!.jsonPrimitive.content),
+        providerOrders = providerOrders,
+        selectedGenre = input["selectedGenre"].strOrNull(),
+        selectedYear = input["selectedYear"].strOrNull(),
+        watchedFilter = LibraryWatchedFilter.valueOf(
+            input["watchedFilter"]?.strOrNull() ?: "ALL"
+        ),
+        isWatched = { item -> item.id in watchedIds },
+    )
+    return JsonObject(
+        mapOf(
+            "availableSectionTypes" to JsonArray(
+                result.availableSections.map { JsonPrimitive(it.type) }
+            ),
+            "selectedSectionKey" to result.selectedSectionKey.toJson(),
+            "availableTypes" to JsonArray(result.availableTypes.map { JsonPrimitive(it) }),
+            "selectedType" to result.selectedType.toJson(),
+            "entryIds" to JsonArray(result.entries.map { JsonPrimitive(it.item.id) }),
+            "typeCounts" to JsonObject(
+                result.typeCounts.entries.associate { (key, count) -> key to JsonPrimitive(count) }
+            ),
+            "allTypesCount" to JsonPrimitive(result.allTypesCount),
+            "availableGenres" to JsonArray(
+                result.availableGenres.map { option ->
+                    JsonObject(
+                        mapOf(
+                            "key" to JsonPrimitive(option.key),
+                            "count" to JsonPrimitive(option.count),
+                        )
+                    )
+                }
+            ),
+            "selectedGenre" to result.selectedGenre.toJson(),
+            "availableYears" to JsonArray(
+                result.availableYears.map { option ->
+                    JsonObject(
+                        mapOf(
+                            "key" to JsonPrimitive(option.key),
+                            "count" to JsonPrimitive(option.count),
+                        )
+                    )
+                }
+            ),
+            "selectedYear" to result.selectedYear.toJson(),
+        )
+    )
 }
 
 // ---------- JSON helpers ----------

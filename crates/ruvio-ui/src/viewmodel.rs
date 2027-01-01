@@ -252,6 +252,8 @@ mod tests {
     #[test]
     fn continue_watching_fraction_and_remaining() {
         let entry = WatchProgressEntry {
+            extra: Default::default(),
+            last_source_url: None,
             content_type: "series".into(),
             parent_meta_id: "tt1".into(),
             parent_meta_type: "series".into(),
@@ -276,7 +278,9 @@ mod tests {
             progress_percent: None,
             completion_fraction: None,
             source: "local".into(),
-            attribution: Default::default(),
+            tracking_provider_id: None,
+            tracking_provider_item_id: None,
+            tracking_source_url: None,
             progress_key: None,
             excluded_next_up_seasons: Default::default(),
         };

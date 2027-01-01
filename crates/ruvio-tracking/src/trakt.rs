@@ -332,6 +332,7 @@ pub fn decode_trakt_watched_movie(m: &Value) -> Option<WatchedItem> {
     let ids = ids_from_json(movie);
     let id = ids.imdb_id.clone().or_else(|| ids.trakt_id.map(|v| format!("trakt:{v}")))?;
     Some(WatchedItem {
+        extra: Default::default(),
         id,
         media_type: "movie".to_string(),
         name: movie.get("title").and_then(|v| v.as_str()).unwrap_or("").to_string(),
@@ -340,11 +341,9 @@ pub fn decode_trakt_watched_movie(m: &Value) -> Option<WatchedItem> {
         season: None,
         episode: None,
         video_id: None,
-        attribution: TrackingAttribution {
-            provider_id: Some(TRAKT_PROVIDER_ID.to_string()),
-            provider_item_id: ids.trakt_id.map(|v| v.to_string()),
-            source_url: movie.get("url").and_then(|v| v.as_str()).map(|s| s.to_string()),
-        },
+        tracking_provider_id: Some(TRAKT_PROVIDER_ID.to_string()),
+        tracking_provider_item_id: ids.trakt_id.map(|v| v.to_string()),
+        tracking_source_url: movie.get("url").and_then(|v| v.as_str()).map(|s| s.to_string()),
         marked_at_epoch_ms: m
             .get("last_watched_at")
             .and_then(|v| v.as_str())
@@ -366,6 +365,7 @@ pub fn decode_trakt_watched_show(s: &Value) -> Vec<WatchedItem> {
                     let ep_no = ep.get("number").and_then(|v| v.as_i64());
                     let ep_ids = ids_from_json(ep);
                     out.push(WatchedItem {
+                        extra: Default::default(),
                         id: show_id.clone(),
                         media_type: "series".to_string(),
                         name: show.get("title").and_then(|v| v.as_str()).unwrap_or("").to_string(),
@@ -374,11 +374,9 @@ pub fn decode_trakt_watched_show(s: &Value) -> Vec<WatchedItem> {
                         season: season_no,
                         episode: ep_no,
                         video_id: ep_ids.trakt_id.map(|v| format!("trakt:{v}")),
-                        attribution: TrackingAttribution {
-                            provider_id: Some(TRAKT_PROVIDER_ID.to_string()),
-                            provider_item_id: ep_ids.trakt_id.map(|v| v.to_string()),
-                            source_url: None,
-                        },
+                        tracking_provider_id: Some(TRAKT_PROVIDER_ID.to_string()),
+                        tracking_provider_item_id: ep_ids.trakt_id.map(|v| v.to_string()),
+                        tracking_source_url: None,
                         marked_at_epoch_ms: ep
                             .get("last_watched_at")
                             .and_then(|v| v.as_str())
@@ -400,6 +398,8 @@ pub fn decode_trakt_playback(item: &Value, ty: &str) -> Option<WatchProgressEntr
         let ids = ids_from_json(movie);
         let id = ids.imdb_id.clone().or_else(|| ids.trakt_id.map(|v| format!("trakt:{v}")))?;
         Some(WatchProgressEntry {
+            extra: Default::default(),
+            last_source_url: None,
             content_type: "movie".to_string(),
             parent_meta_id: id.clone(),
             parent_meta_type: "movie".to_string(),
@@ -417,11 +417,9 @@ pub fn decode_trakt_playback(item: &Value, ty: &str) -> Option<WatchProgressEntr
             progress_percent: Some(progress),
             completion_fraction: None,
             source: WATCH_PROGRESS_SOURCE_TRAKT_PLAYBACK.to_string(),
-            attribution: TrackingAttribution {
-                provider_id: Some(TRAKT_PROVIDER_ID.to_string()),
-                provider_item_id: item.get("id").map(|v| v.to_string()),
-                source_url: None,
-            },
+            tracking_provider_id: Some(TRAKT_PROVIDER_ID.to_string()),
+            tracking_provider_item_id: item.get("id").map(|v| v.to_string()),
+            tracking_source_url: None,
             progress_key: item.get("id").map(|v| format!("trakt_playback:{v}")),
             excluded_next_up_seasons: Default::default(),
         })
@@ -434,6 +432,8 @@ pub fn decode_trakt_playback(item: &Value, ty: &str) -> Option<WatchProgressEntr
         let season = episode.get("season").and_then(|v| v.as_i64());
         let episode_no = episode.get("number").and_then(|v| v.as_i64());
         Some(WatchProgressEntry {
+            extra: Default::default(),
+            last_source_url: None,
             content_type: "series".to_string(),
             parent_meta_id: parent_id.clone(),
             parent_meta_type: "series".to_string(),
@@ -453,11 +453,9 @@ pub fn decode_trakt_playback(item: &Value, ty: &str) -> Option<WatchProgressEntr
             progress_percent: Some(progress),
             completion_fraction: None,
             source: WATCH_PROGRESS_SOURCE_TRAKT_PLAYBACK.to_string(),
-            attribution: TrackingAttribution {
-                provider_id: Some(TRAKT_PROVIDER_ID.to_string()),
-                provider_item_id: item.get("id").map(|v| v.to_string()),
-                source_url: None,
-            },
+            tracking_provider_id: Some(TRAKT_PROVIDER_ID.to_string()),
+            tracking_provider_item_id: item.get("id").map(|v| v.to_string()),
+            tracking_source_url: None,
             progress_key: item.get("id").map(|v| format!("trakt_playback:{v}")),
             excluded_next_up_seasons: Default::default(),
         })

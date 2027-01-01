@@ -3,9 +3,12 @@ name = "ruvio-library"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Library domain logic for Ruvio: watched/progress rules, continue watching, next-up continuity, calendar schedule, episode shuffle. Ports features/library, features/watched, features/watchprogress, features/watching, features/calendar, features/shuffle."
+description = "Pure watching/library/progress rules for Ruvio (Phase 3 step 1): no I/O, no clock access — callers inject today/now/local-zone functions. Ports the pure parts of features/library, features/watched, features/watchprogress, features/watching."
 
 [dependencies]
 serde.workspace = true
-chrono.workspace = true
+serde_json.workspace = true
 ruvio-models = { path = "../ruvio-models" }
+
+[dev-dependencies]
+serde_json.workspace = true

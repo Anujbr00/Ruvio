@@ -7,6 +7,7 @@ description = "Shared data models for the Ruvio (Nuvio) Rust port. Mirrors the K
 
 [dependencies]
 serde.workspace = true
+serde_json.workspace = true
 chrono.workspace = true
 uuid.workspace = true
 

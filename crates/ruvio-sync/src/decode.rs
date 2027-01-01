@@ -113,6 +113,7 @@ pub fn decode_library_rows(value: &Value) -> Vec<LibraryItem> {
 
 fn decode_library_item(o: &Map<String, Value>) -> LibraryItem {
     LibraryItem {
+        extra: Default::default(),
         id: g_str(o, &["id", "content_id"]).unwrap_or_default(),
         media_type: g_str(o, &["type", "content_type"]).unwrap_or_default(),
         name: g_str(o, &["name", "title"]).unwrap_or_default(),
@@ -138,7 +139,9 @@ fn decode_library_item(o: &Map<String, Value>) -> LibraryItem {
         media_category: g_str(o, &["media_category", "mediaCategory"]),
         raw_poster_url: g_str(o, &["raw_poster_url", "rawPosterUrl"]),
         landscape_poster: g_str(o, &["landscape_poster", "landscapePoster"]),
-        attribution: attribution(o),
+        tracking_provider_id: attribution(o).provider_id,
+        tracking_provider_item_id: attribution(o).provider_item_id,
+        tracking_source_url: attribution(o).source_url,
         saved_at_epoch_ms: g_i64(o, &["saved_at_epoch_ms", "savedAtEpochMs", "saved_at"]).unwrap_or(0),
         status: g_str(o, &["status"]).and_then(|s| TrackingListStatus::from_wire_value(Some(&s))),
         status_updated_at_epoch_ms: g_i64(o, &["status_updated_at", "statusUpdatedAt"]).unwrap_or(0),
@@ -152,6 +155,7 @@ pub fn decode_watched_rows(value: &Value) -> Vec<WatchedItem> {
         .map(|o| {
             let inner = o.get("item").and_then(|v| v.as_object()).unwrap_or(o);
             WatchedItem {
+                extra: Default::default(),
                 id: g_str(inner, &["id", "content_id"]).unwrap_or_default(),
                 media_type: g_str(inner, &["type", "content_type"]).unwrap_or_default(),
                 name: g_str(inner, &["name", "title"]).unwrap_or_default(),
@@ -160,7 +164,9 @@ pub fn decode_watched_rows(value: &Value) -> Vec<WatchedItem> {
                 season: g_i64(inner, &["season"]),
                 episode: g_i64(inner, &["episode"]),
                 video_id: g_str(inner, &["video_id", "videoId"]),
-                attribution: attribution(inner),
+                tracking_provider_id: attribution(inner).provider_id,
+                tracking_provider_item_id: attribution(inner).provider_item_id,
+                tracking_source_url: attribution(inner).source_url,
                 marked_at_epoch_ms: g_i64(inner, &["marked_at_epoch_ms", "markedAtEpochMs", "marked_at"]).unwrap_or(0),
             }
         })
@@ -174,6 +180,8 @@ pub fn decode_progress_rows(value: &Value) -> Vec<WatchProgressEntry> {
         .map(|o| {
             let inner = o.get("entry").and_then(|v| v.as_object()).unwrap_or(o);
             WatchProgressEntry {
+                extra: Default::default(),
+                last_source_url: g_str(inner, &["last_source_url", "lastSourceUrl"]),
                 content_type: g_str(inner, &["content_type", "contentType"]).unwrap_or_default(),
                 parent_meta_id: g_str(inner, &["parent_meta_id", "parentMetaId"]).unwrap_or_default(),
                 parent_meta_type: g_str(inner, &["parent_meta_type", "parentMetaType"]).unwrap_or_default(),
@@ -198,7 +206,9 @@ pub fn decode_progress_rows(value: &Value) -> Vec<WatchProgressEntry> {
                 progress_percent: g_f64(inner, &["progress_percent", "progressPercent", "progress"]),
                 completion_fraction: g_f64(inner, &["completion_fraction", "completionFraction"]),
                 source: g_str(inner, &["source"]).unwrap_or_else(|| WATCH_PROGRESS_SOURCE_LOCAL.to_string()),
-                attribution: attribution(inner),
+                tracking_provider_id: attribution(inner).provider_id,
+                tracking_provider_item_id: attribution(inner).provider_item_id,
+                tracking_source_url: attribution(inner).source_url,
                 progress_key: g_str(inner, &["progress_key", "progressKey"]),
                 excluded_next_up_seasons: g_str_list(inner, &["excluded_next_up_seasons", "excludedNextUpSeasons"])
                     .iter()

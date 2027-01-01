@@ -17,6 +17,7 @@ pub mod profile;
 pub mod server;
 pub mod stream;
 pub mod tracking;
+pub mod watching;
 pub mod usenet;
 pub mod misc;
 
@@ -33,4 +34,5 @@ pub use profile::*;
 pub use server::*;
 pub use stream::*;
 pub use tracking::*;
+pub use watching::*;
 pub use usenet::*;
