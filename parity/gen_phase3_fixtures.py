@@ -593,3 +593,21 @@ write("library", "vertical-projection-filtered", {
 })
 
 print("fixtures written:", sorted(str(p.relative_to(ROOT)) for p in ROOT.rglob("*.json")))
+
+# ---------------- watched (step 2: payload codec + compaction) ----------------
+write("watched", "provider-compaction", {"items": [
+    {"id": "tt1", "type": "series", "name": "Show One", "season": 1, "episode": 2, "markedAtEpochMs": 200},
+    {"id": "tt1", "type": "series", "name": "Show One", "season": 1, "episode": 1, "markedAtEpochMs": 100},
+    {"id": "tt1", "type": "series", "name": "Show One", "markedAtEpochMs": 50},
+    {"id": "tt1", "type": "series", "name": "Show One", "season": 2, "episode": 1, "videoId": "tt1:2:1", "markedAtEpochMs": 300},
+    {"id": "tt1", "type": "series", "name": "Show One", "season": 1, "episode": 1, "videoId": "tt1:1:1b", "markedAtEpochMs": 120},
+    {"id": "tt1", "type": "series", "name": "Show One (alt)", "season": 1, "episode": 1, "markedAtEpochMs": 150},
+    {"id": "tt2", "type": "movie", "name": "Movie Two", "poster": "p.jpg", "markedAtEpochMs": 400},
+    {"id": "tt3", "type": "movie", "name": "Tracked", "releaseInfo": "2024", "trackingProviderId": "trakt", "trackingProviderItemId": "42", "trackingSourceUrl": "https://example.invalid/x", "markedAtEpochMs": 500},
+]})
+write("watched", "extra-key-compaction", {"keys": [
+    "series:tt1:1:1", "series:tt1:1:2", "series:tt1:2:1", "series:tt1:-1:-1",
+    "movie:tt2:-1:-1", "tv:tt1:1:1", "series:tmdb:123:1:2",
+    "series:tt1:1:1",
+    "notakey", "a:b", "movie::1:2", "movie:tt9:x:2", ":tt1:1:2",
+]})

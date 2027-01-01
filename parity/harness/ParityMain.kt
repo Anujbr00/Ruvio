@@ -60,7 +60,13 @@ import com.nuvio.app.features.library.sortLibraryItems
 import com.nuvio.app.features.library.sync.LibraryDeltaEvent
 import com.nuvio.app.features.library.sync.LibrarySyncKey
 import com.nuvio.app.features.tracking.TrackingListStatus
+import com.nuvio.app.features.watched.StoredWatchedAliasGroup
+import com.nuvio.app.features.watched.StoredWatchedItemGroup
 import com.nuvio.app.features.watched.WatchedItem
+import com.nuvio.app.features.watched.compactExtraWatchedKeys
+import com.nuvio.app.features.watched.compactProviderWatchedItems
+import com.nuvio.app.features.watched.expandExtraWatchedKeys
+import com.nuvio.app.features.watched.expandProviderWatchedItems
 import com.nuvio.app.features.watched.normalizeWatchedMarkedAtEpochMs
 import com.nuvio.app.features.watched.watchedItemKeys
 import com.nuvio.app.features.watching.domain.WatchingCompletedEpisode
@@ -101,6 +107,7 @@ import com.nuvio.app.features.watchprogress.shouldStoreWatchProgress
 import com.nuvio.app.features.watchprogress.shouldTreatAsInProgressForContinueWatching
 import com.nuvio.app.features.watchprogress.shouldUseAsCompletedSeedForContinueWatching
 import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToJsonElement
 import java.io.File
 import java.net.URL
 
@@ -180,6 +187,8 @@ private fun computeExpected(module: String, case: String, input: JsonObject): Js
     module == "progress" && case == "store-complete" -> progressStoreComplete(input)
     module == "watched" && case == "aliases-keys" -> watchedAliasesKeys(input)
     module == "watched" && case == "compact-timestamp" -> watchedCompactTimestamp(input)
+    module == "watched" && case == "provider-compaction" -> watchedProviderCompaction(input)
+    module == "watched" && case == "extra-key-compaction" -> watchedExtraKeyCompaction(input)
     module == "library" && case == "item-key" -> libraryItemKeyCases(input)
     module == "library" && case == "status-changes" -> libraryStatusChanges(input)
     module == "library" && case.startsWith("initial-status") -> libraryInitialStatus(input)
@@ -1134,6 +1143,31 @@ private fun watchedCompactTimestamp(input: JsonObject): JsonElement {
         JsonPrimitive(normalizeWatchedMarkedAtEpochMs(el.jsonPrimitive.content.toLong()))
     }
     return JsonObject(mapOf("results" to JsonArray(results)))
+}
+
+private fun watchedProviderCompaction(input: JsonObject): JsonElement {
+    val items = input["items"]!!.jsonArray.map { it.jsonObject.decodeWatchedItem() }
+    val groups = compactProviderWatchedItems(items)
+    val expanded = expandProviderWatchedItems(groups)
+    return JsonObject(
+        mapOf(
+            "groups" to JsonArray(groups.map { phase3Json.encodeToJsonElement<StoredWatchedItemGroup>(it) }),
+            "expanded" to JsonArray(expanded.map { phase3Json.encodeToJsonElement<WatchedItem>(it) }),
+        )
+    )
+}
+
+private fun watchedExtraKeyCompaction(input: JsonObject): JsonElement {
+    val keys = input["keys"]!!.jsonArray.map { it.jsonPrimitive.content }
+    val groups = compactExtraWatchedKeys(keys)
+    // Set semantics; sort for a deterministic fixture encoding.
+    val expanded = expandExtraWatchedKeys(groups).sorted()
+    return JsonObject(
+        mapOf(
+            "groups" to JsonArray(groups.map { phase3Json.encodeToJsonElement<StoredWatchedAliasGroup>(it) }),
+            "expanded" to JsonArray(expanded.map { JsonPrimitive(it) }),
+        )
+    )
 }
 
 // ---------- phase 3: library ----------

@@ -29,7 +29,8 @@ use ruvio_library::watched::*;
 use ruvio_models::{
     completion_fraction_for, should_store_progress, watched_key,
     LibraryDeltaEvent, LibraryItem, LibrarySection, LibrarySourceMode, LibrarySyncKey,
-    ProgressSyncRecord, StoredWatchProgressPayload, TrackingListStatus, WatchProgressEntry,
+    ProgressSyncRecord, StoredWatchProgressPayload, StoredWatchedAliasGroup,
+    StoredWatchedItemGroup, TrackingListStatus, WatchProgressEntry,
     WatchedItem, WatchingCompletedEpisode, WatchingContentRef, WatchingProgressRecord,
     WatchingReleasedEpisode, WatchingSeriesPrimaryAction, WatchingWatchedRecord,
 };
@@ -876,6 +877,45 @@ fn watched_aliases_keys_parity() {
             .collect();
         let want: Vec<Vec<String>> = de(&exp["results"]);
         assert_eq!(results, want, "{name}");
+    }
+}
+
+#[test]
+fn watched_provider_compaction_parity() {
+    for (name, doc) in fixtures("watched") {
+        if name != "provider-compaction" {
+            continue;
+        }
+        let Some(exp) = expected(&name, &doc) else { continue };
+        let input = &doc["input"];
+        let items: Vec<WatchedItem> = arr(input, "items").iter().map(de).collect();
+        let groups = compact_provider_watched_items(&items);
+        let expanded = expand_provider_watched_items(&groups);
+        let want_groups: Vec<StoredWatchedItemGroup> = de(&exp["groups"]);
+        let want_expanded: Vec<WatchedItem> = de(&exp["expanded"]);
+        assert_eq!(groups, want_groups, "{name} groups");
+        assert_eq!(expanded, want_expanded, "{name} expanded");
+    }
+}
+
+#[test]
+fn watched_extra_key_compaction_parity() {
+    for (name, doc) in fixtures("watched") {
+        if name != "extra-key-compaction" {
+            continue;
+        }
+        let Some(exp) = expected(&name, &doc) else { continue };
+        let input = &doc["input"];
+        let keys: BTreeSet<String> = arr(input, "keys")
+            .iter()
+            .map(|k| k.as_str().expect("key string").to_string())
+            .collect();
+        let groups = compact_extra_watched_keys(&keys);
+        let expanded: Vec<String> = expand_extra_watched_keys(&groups).into_iter().collect();
+        let want_groups: Vec<StoredWatchedAliasGroup> = de(&exp["groups"]);
+        let want_expanded: Vec<String> = de(&exp["expanded"]);
+        assert_eq!(groups, want_groups, "{name} groups");
+        assert_eq!(expanded, want_expanded, "{name} expanded");
     }
 }
 

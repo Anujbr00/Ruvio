@@ -31,10 +31,11 @@ jobs:
             cargo check -p ruvio-library -p ruvio-models --all-targets --keep-going > diag3/check.log 2>&1
             echo "check exit: $?"
             grep -A8 "^error" diag3/check.log | head -220
-            echo "===== TEST ruvio-library ====="
-            cargo test -p ruvio-library --no-fail-fast > diag3/test.log 2>&1
+            echo "===== TEST workspace ====="
+            cargo test --workspace --no-fail-fast > diag3/test.log 2>&1
             echo "test exit: $?"
             grep -E "^error" diag3/test.log | head -10
+            awk '/^test result: (ok|FAILED)\./ {p+=$4; f+=$6; i+=$8} END {printf "TOTALS passed=%d failed=%d ignored=%d\n", p, f, i}' diag3/test.log
             grep -E "^test result:" diag3/test.log | tail -10
             echo "--- failures ---"
             grep -E "^failures:$|^    [a-z_:]+::" diag3/test.log | head -40

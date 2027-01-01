@@ -39,7 +39,7 @@ files are read by `cargo test`
 | `watching/latest-completed`, `resume-for-series`, `continue-watching-selection`, `next-released-after`, `decide-action`, `should-prefer-resume` | SeriesContinuity/WatchingPolicies pure domain fns | `continuity::*`, `policies::latest_completed_series_episode` |
 | `watching/watched-key`, `playback-video-id` | `watchedKey`, `buildPlaybackVideoId` | `watched_key`, `build_playback_video_id` |
 | `progress/*` | WatchProgressRules/Identity (identity keys, freshness, newest-per-key, CW selection, snapshot replace, decode migration) | `progress::*` |
-| `watched/*` | `watchedItemKeys`, `normalizeWatchedMarkedAtEpochMs` | `watched::*` |
+| `watched/*` | `watchedItemKeys`, `normalizeWatchedMarkedAtEpochMs`, `compact/expandProviderWatchedItems`, `compact/expandExtraWatchedKeys` (`StoredWatchedPayload.kt`) | `watched::*` |
 | `library/*` | `LibraryStatusRules`, `reconcileLibrary{Snapshot,Delta}`, display-settings sort/projection/codec pure fns | `library_rules::*`, `display::*` |
 
 Phase 3 notes:
