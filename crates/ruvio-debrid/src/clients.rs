@@ -10,14 +10,14 @@
 //! `Authorization` bearer (and Torbox's `token=` query secret) can
 //! never be forwarded to another host.
 //!
-//! The mutation gate (§3.3): mutating methods exist on the clients
-//! but check `allow_account_mutations` as their first statement.
-//! With the gate off they refuse with
-//! [`DebridError::MutationsDisabled`] and issue **zero** HTTP
-//! requests. This step wires only the read-only surface; the
-//! mutating flows themselves land in step 4 (resolver), at which
-//! point gate-on calls stop returning
-//! [`DebridError::MutatingFlowUnavailable`].
+//! The mutation gate (§3.3): mutating methods check the live
+//! [`MutationGate`] as their first statement — before every
+//! mutating request — so turning `allow_account_mutations` off
+//! mid-flow stops all further mutations. With the gate off they
+//! refuse with [`DebridError::MutationsDisabled`] and issue
+//! **zero** HTTP requests. Read-only methods never consult the
+//! gate. The settings-backed gate fails closed (a storage error
+//! reads as "mutations off").
 //!
 //! Token hygiene: the API key is sent as an `Authorization: Bearer`
 //! header (Torbox `requestdl` additionally carries it as a `token=`
@@ -25,13 +25,16 @@
 //! raw bodies; provider messages are passed through the shared
 //! redactor and stripped of the key value before surfacing.
 
+use std::sync::Arc;
 use std::time::Duration;
 
+use async_trait::async_trait;
 use ruvio_net::{redacted, HttpClient, HttpError, RawHttpResponse, RequestOptions, TEXT_MAX_BYTES};
 use serde::Deserialize;
 use serde_json::Value;
 
 use crate::percent_encode;
+use crate::settings::DebridSettingsRepository;
 
 const TORBOX_BASE: &str = "https://api.torbox.app";
 const PREMIUMIZE_BASE: &str = "https://www.premiumize.me";
@@ -81,10 +84,14 @@ pub enum DebridError {
     /// is off. No HTTP request was issued.
     #[error("debrid account mutations are disabled")]
     MutationsDisabled,
-    /// The mutation gate is on, but the mutating flows are not
-    /// wired yet (step 4). No HTTP request was issued.
-    #[error("debrid mutating flows are not available yet")]
-    MutatingFlowUnavailable,
+    /// The caller cancelled the flow between stages (cooperative
+    /// cancellation; see `resolver::CancelToken`).
+    #[error("debrid resolve cancelled")]
+    Cancelled,
+    /// Refused to delete a torrent this flow did not create
+    /// (pre-existing account content is never deleted).
+    #[error("refusing to delete a torrent not created by this flow")]
+    NotFlowCreated,
     /// Transport failure (sanitized, token-free message).
     #[error("debrid transport error: {0}")]
     Transport(String),
@@ -105,9 +112,12 @@ pub struct EndpointSpec {
     pub auth_exempt: bool,
 }
 
-/// The full §3.3 inventory (25 endpoints). Tests pin that the
-/// read-only clients only ever issue a subset of the non-mutating
-/// rows, and that every mutating stub refuses before any HTTP.
+/// The full §3.3 inventory (25 endpoints, plus row #26 added in
+/// step 4: RealDebrid torrent listing, read-only, used only for
+/// duplicate checks before/within add flows). Tests pin that the
+/// read-only operations only ever issue non-mutating rows, and
+/// that every mutating method refuses before any HTTP when the
+/// gate is off.
 pub const DEBRID_ENDPOINTS: &[EndpointSpec] = &[
     // Torbox (#1–#12)
     EndpointSpec { provider: "torbox", method: "GET", path: "/v1/api/user/auth/device/start", kotlin_fn: "startDeviceAuthorization", mutating: true, auth_exempt: true },
@@ -137,20 +147,66 @@ pub const DEBRID_ENDPOINTS: &[EndpointSpec] = &[
     EndpointSpec { provider: "realdebrid", method: "POST", path: "/torrents/selectFiles/{id}", kotlin_fn: "selectFiles", mutating: true, auth_exempt: false },
     EndpointSpec { provider: "realdebrid", method: "POST", path: "/unrestrict/link", kotlin_fn: "unrestrictLink", mutating: true, auth_exempt: false },
     EndpointSpec { provider: "realdebrid", method: "DELETE", path: "/torrents/delete/{id}", kotlin_fn: "deleteTorrent", mutating: true, auth_exempt: false },
+    // Step-4 addition (#26): duplicate-check listing (read-only).
+    EndpointSpec { provider: "realdebrid", method: "GET", path: "/torrents", kotlin_fn: "listTorrents (step-4 duplicate check)", mutating: false, auth_exempt: false },
 ];
 
-/// A torrent created by `addMagnet` **within the current resolve
-/// flow** (binding step-4 restriction, design §3.3): the only
-/// value `delete_torrent` accepts, so raw IDs from settings,
-/// streams or cloud listings are unrepresentable at that call
-/// site. Fields are private; only the crate mints these (step 4).
+/// A torrent **created by this flow's add call** (binding step-4
+/// restriction, design §3.3): the only value `delete_torrent`
+/// accepts, so raw IDs from settings, streams or cloud listings
+/// are unrepresentable at that call site. Fields are private;
+/// only the crate mints these. `flow_created` is false only when
+/// ownership could not be established (the pre-add duplicate
+/// check itself failed) — such torrents are treated as foreign
+/// and `delete_torrent` refuses them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CreatedTorrent {
     provider_id: String,
     torrent_id: String,
+    flow_created: bool,
 }
 
 impl CreatedTorrent {
+    pub(crate) fn new(
+        provider_id: impl Into<String>,
+        torrent_id: impl Into<String>,
+        flow_created: bool,
+    ) -> Self {
+        Self {
+            provider_id: provider_id.into(),
+            torrent_id: torrent_id.into(),
+            flow_created,
+        }
+    }
+
+    pub fn provider_id(&self) -> &str {
+        &self.provider_id
+    }
+
+    pub fn torrent_id(&self) -> &str {
+        &self.torrent_id
+    }
+
+    /// True only when this flow's add call created the torrent
+    /// (so failure cleanup may delete it). Pre-existing account
+    /// torrents are represented by [`ExistingTorrent`] instead
+    /// and are never deleted.
+    pub fn is_flow_created(&self) -> bool {
+        self.flow_created
+    }
+}
+
+/// A torrent that already existed in the account before this flow
+/// ran (found by the duplicate check). The flow may read it and
+/// select/unrestrict files in it, but it is **never** deleted —
+/// Ruvio only deletes what it created in the same flow.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExistingTorrent {
+    provider_id: String,
+    torrent_id: String,
+}
+
+impl ExistingTorrent {
     pub(crate) fn new(provider_id: impl Into<String>, torrent_id: impl Into<String>) -> Self {
         Self {
             provider_id: provider_id.into(),
@@ -165,6 +221,18 @@ impl CreatedTorrent {
     pub fn torrent_id(&self) -> &str {
         &self.torrent_id
     }
+}
+
+/// Kotlin `String.stableFingerprint()` from
+/// `DirectDebridResolver.kt`: `fold(1125899906842597) { acc, c ->
+/// acc * 31 + c.code }`, rendered as lowercase hex of the
+/// unsigned value. Self-consistent (in-memory cache keys only).
+fn stable_fingerprint(value: &str) -> String {
+    let mut acc: u64 = 1_125_899_906_842_597;
+    for ch in value.chars() {
+        acc = acc.wrapping_mul(31).wrapping_add(u64::from(ch as u32));
+    }
+    format!("{acc:x}")
 }
 
 fn retry_after_secs(headers: &[(String, String)]) -> Option<Duration> {
@@ -186,22 +254,81 @@ fn status_error(status: u16, headers: &[(String, String)]) -> DebridError {
     }
 }
 
+/// Live source of the §3.3 `allow_account_mutations` setting.
+/// Consulted before **every** mutating request (never cached by
+/// the client), so flipping the setting off — including
+/// mid-flow — stops all further mutations. Implementations must
+/// fail closed: any doubt reads as "off".
+#[async_trait]
+pub trait MutationGate: Send + Sync {
+    async fn account_mutations_allowed(&self) -> bool;
+}
+
+/// Constant gate (tests, scripting, feature-off embedding).
+#[derive(Debug, Clone, Copy)]
+pub struct StaticMutationGate(pub bool);
+
+#[async_trait]
+impl MutationGate for StaticMutationGate {
+    async fn account_mutations_allowed(&self) -> bool {
+        self.0
+    }
+}
+
+/// Settings-backed gate: re-reads the profile's persisted
+/// `allow_account_mutations` (default false, local-only) from the
+/// [`DebridSettingsRepository`] on every check. A storage error
+/// fails closed.
+#[derive(Clone)]
+pub struct SettingsMutationGate {
+    repo: DebridSettingsRepository,
+}
+
+impl SettingsMutationGate {
+    pub fn new(repo: DebridSettingsRepository) -> Self {
+        Self { repo }
+    }
+}
+
+#[async_trait]
+impl MutationGate for SettingsMutationGate {
+    async fn account_mutations_allowed(&self) -> bool {
+        self.repo.allow_account_mutations().await.unwrap_or(false)
+    }
+}
+
+impl std::fmt::Debug for SettingsMutationGate {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SettingsMutationGate").finish_non_exhaustive()
+    }
+}
+
 /// Shared transport core: bearer auth, no-redirect raw sends,
 /// status mapping, sanitized provider messages, and the §3.3
 /// mutation gate check.
 struct ProviderCore<H> {
     http: H,
     api_key: String,
-    allow_account_mutations: bool,
+    gate: Arc<dyn MutationGate>,
 }
 
 impl<H: HttpClient> ProviderCore<H> {
-    fn new(http: H, api_key: impl Into<String>, allow_account_mutations: bool) -> Self {
+    fn new(http: H, api_key: impl Into<String>, gate: Arc<dyn MutationGate>) -> Self {
         Self {
             http,
             api_key: api_key.into().trim().to_string(),
-            allow_account_mutations,
+            gate,
         }
+    }
+
+    fn has_api_key(&self) -> bool {
+        !self.api_key.is_empty()
+    }
+
+    /// Kotlin `stableFingerprint` of the API key (cache-key
+    /// component; the key itself never leaves the client).
+    fn api_key_fingerprint(&self) -> String {
+        stable_fingerprint(&self.api_key)
     }
 
     /// Make text safe for errors: mask secret URL params/userinfo,
@@ -220,19 +347,15 @@ impl<H: HttpClient> ProviderCore<H> {
         )
     }
 
-    /// The §3.3 gate: first statement of every mutating method.
-    fn require_account_mutations(&self) -> Result<(), DebridError> {
-        if self.allow_account_mutations {
+    /// The §3.3 gate: first statement of every mutating method,
+    /// consulted live on each call (mid-flow flips take effect
+    /// at the very next mutating request).
+    async fn require_account_mutations(&self) -> Result<(), DebridError> {
+        if self.gate.account_mutations_allowed().await {
             Ok(())
         } else {
             Err(DebridError::MutationsDisabled)
         }
-    }
-
-    /// Gate check passed — step 4 wires the actual flows.
-    fn mutating_not_yet_wired<T>(&self) -> Result<T, DebridError> {
-        self.require_account_mutations()?;
-        Err(DebridError::MutatingFlowUnavailable)
     }
 
     async fn send_raw(
@@ -334,7 +457,7 @@ impl<H: std::fmt::Debug> std::fmt::Debug for ProviderCore<H> {
         f.debug_struct("ProviderCore")
             .field("http", &self.http)
             .field("api_key", &"***")
-            .field("allow_account_mutations", &self.allow_account_mutations)
+            .field("mutation_gate", &"live")
             .finish()
     }
 }
@@ -381,6 +504,29 @@ fn form_encode(value: &str) -> String {
         }
     }
     out
+}
+
+/// Java `String.hashCode` (Kotlin `magnet.hashCode()`): wrapping
+/// `31 * h + utf16_unit`. Used only for the multipart boundary,
+/// mirroring Kotlin's `NuvioDebrid<hash>` naming.
+fn java_hash_code(value: &str) -> i32 {
+    let mut h: i32 = 0;
+    for unit in value.encode_utf16() {
+        h = h.wrapping_mul(31).wrapping_add(i32::from(unit));
+    }
+    h
+}
+
+/// Kotlin `multipartFormBody` shape.
+fn multipart_body(boundary: &str, fields: &[(&str, &str)]) -> Vec<u8> {
+    let mut out = String::new();
+    for (name, value) in fields {
+        out.push_str(&format!(
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n"
+        ));
+    }
+    out.push_str(&format!("--{boundary}--\r\n"));
+    out.into_bytes()
 }
 
 fn query_string(pairs: &[(&str, Option<&str>)]) -> String {
@@ -452,16 +598,24 @@ pub struct TorBoxCloudItem {
 }
 
 /// Torbox read-only client (design §3.3 rows #3, #4, #6–#12;
-/// mutating #5 stubbed behind the gate).
+/// mutating #5 gated live (step 4)).
 pub struct TorboxApiClient<H> {
     core: ProviderCore<H>,
 }
 
 impl<H: HttpClient> TorboxApiClient<H> {
-    pub fn new(http: H, api_key: impl Into<String>, allow_account_mutations: bool) -> Self {
+    pub fn new(http: H, api_key: impl Into<String>, gate: Arc<dyn MutationGate>) -> Self {
         Self {
-            core: ProviderCore::new(http, api_key, allow_account_mutations),
+            core: ProviderCore::new(http, api_key, gate),
         }
+    }
+
+    pub fn has_api_key(&self) -> bool {
+        self.core.has_api_key()
+    }
+
+    pub fn key_fingerprint(&self) -> String {
+        self.core.api_key_fingerprint()
     }
 
     /// `GET /v1/api/user/me` (#3).
@@ -623,9 +777,59 @@ impl<H: HttpClient> TorboxApiClient<H> {
     }
 
     /// `POST /v1/api/torrents/createtorrent` (#5, mutating):
-    /// gate-checked stub — the resolve flow lands in step 4.
-    pub async fn create_torrent(&self, _magnet: &str) -> Result<CreatedTorrent, DebridError> {
-        self.core.mutating_not_yet_wired()
+    /// multipart magnet add with `add_only_if_cached=true`,
+    /// `allow_zip=false` (Kotlin verbatim). Gate-checked first;
+    /// a 409 surfaces as [`DebridError::HttpStatus`]`(409)` for
+    /// the resolver's `NotCached` mapping.
+    pub async fn create_torrent(&self, magnet: &str) -> Result<CreatedTorrent, DebridError> {
+        self.core.require_account_mutations().await?;
+        let boundary = format!("NuvioDebrid{}", java_hash_code(magnet) as u32);
+        let body = multipart_body(
+            &boundary,
+            &[
+                ("magnet", magnet),
+                ("add_only_if_cached", "true"),
+                ("allow_zip", "false"),
+            ],
+        );
+        let url = format!("{TORBOX_BASE}/v1/api/torrents/createtorrent");
+        let opts = RequestOptions::new(QUERY_TIMEOUT);
+        let raw = self
+            .core
+            .send_raw(
+                "POST",
+                &url,
+                Some(&body),
+                Some(&format!("multipart/form-data; boundary={boundary}")),
+                &opts,
+            )
+            .await?;
+        let data: Value = self.core.torbox_data(&raw)?;
+        let torrent_id = value_str(&data, "torrent_id")
+            .or_else(|| value_str(&data, "id"))
+            .filter(|s| !s.trim().is_empty())
+            .ok_or(DebridError::Malformed)?;
+        Ok(CreatedTorrent::new("torbox", torrent_id, true))
+    }
+
+    /// Duplicate check (#7 read-only): find a torrent already in
+    /// the account by infohash. Used after a create timeout —
+    /// the caller must check here before ever retrying an add.
+    pub async fn find_torrent_by_hash(&self, hash: &str) -> Result<Option<String>, DebridError> {
+        let hash = hash.trim().to_lowercase();
+        if hash.is_empty() {
+            return Ok(None);
+        }
+        let items = self.list_cloud(TorBoxCloudKind::Torrents).await?;
+        Ok(items
+            .into_iter()
+            .find(|item| {
+                item.hash
+                    .as_deref()
+                    .map(|h| h.trim().eq_ignore_ascii_case(&hash))
+                    .unwrap_or(false)
+            })
+            .map(|item| item.id))
     }
 }
 
@@ -671,16 +875,24 @@ fn premiumize_item(value: &Value) -> PremiumizeCloudItem {
 }
 
 /// Premiumize read-only client (design §3.3 rows #15–#17, #19;
-/// mutating #18 stubbed behind the gate).
+/// mutating #18 gated live (step 4)).
 pub struct PremiumizeApiClient<H> {
     core: ProviderCore<H>,
 }
 
 impl<H: HttpClient> PremiumizeApiClient<H> {
-    pub fn new(http: H, api_key: impl Into<String>, allow_account_mutations: bool) -> Self {
+    pub fn new(http: H, api_key: impl Into<String>, gate: Arc<dyn MutationGate>) -> Self {
         Self {
-            core: ProviderCore::new(http, api_key, allow_account_mutations),
+            core: ProviderCore::new(http, api_key, gate),
         }
+    }
+
+    pub fn has_api_key(&self) -> bool {
+        self.core.has_api_key()
+    }
+
+    pub fn key_fingerprint(&self) -> String {
+        self.core.api_key_fingerprint()
     }
 
     /// `GET /api/account/info` (#15).
@@ -758,11 +970,84 @@ impl<H: HttpClient> PremiumizeApiClient<H> {
         }
     }
 
-    /// `POST /api/transfer/directdl` (#18, mutating): gate-checked
-    /// stub — link minting that needs an account change is blocked
-    /// while the gate is off and lands with the resolver in step 4.
-    pub async fn direct_download(&self, _source: &str) -> Result<String, DebridError> {
-        self.core.mutating_not_yet_wired()
+    /// `POST /api/transfer/directdl` (#18, mutating): creates the
+    /// transfer server-side when uncached — gate-checked first,
+    /// so link minting that needs an account change is blocked
+    /// while the gate is off. A `status: "error"` envelope keeps
+    /// its `message` + `code` in the provider error so the
+    /// resolver can apply Kotlin's cache-miss → `NotCached` rule.
+    pub async fn direct_download(
+        &self,
+        source: &str,
+    ) -> Result<Vec<PremiumizeDirectFile>, DebridError> {
+        self.core.require_account_mutations().await?;
+        let body = format!("{}={}", form_encode("src"), form_encode(source));
+        let url = format!("{PREMIUMIZE_BASE}/api/transfer/directdl");
+        let opts = RequestOptions::new(QUERY_TIMEOUT);
+        let raw = self
+            .core
+            .send_raw(
+                "POST",
+                &url,
+                Some(body.as_bytes()),
+                Some("application/x-www-form-urlencoded"),
+                &opts,
+            )
+            .await?;
+        self.core.ensure_ok(&raw)?;
+        let value: Value =
+            serde_json::from_str(&raw.body).map_err(|_| DebridError::Malformed)?;
+        match value.get("status").and_then(Value::as_str) {
+            Some(status) if status.eq_ignore_ascii_case("success") => {
+                match value.get("content") {
+                    None => Ok(Vec::new()),
+                    Some(Value::Array(files)) => Ok(files
+                        .iter()
+                        .filter(|f| f.is_object())
+                        .map(|f| PremiumizeDirectFile {
+                            path: value_str(f, "path"),
+                            size: value_i64(f, "size"),
+                            link: value_str(f, "link"),
+                        })
+                        .collect()),
+                    Some(_) => Err(DebridError::Malformed),
+                }
+            }
+            Some(_) => {
+                let mut parts: Vec<String> = Vec::new();
+                for key in ["message", "code"] {
+                    if let Some(part) = value.get(key).and_then(Value::as_str) {
+                        if !part.trim().is_empty() {
+                            parts.push(part.to_string());
+                        }
+                    }
+                }
+                Err(self.core.provider_error(
+                    Some(parts.join(" ")),
+                    "premiumize direct download failed",
+                ))
+            }
+            None => Err(DebridError::Malformed),
+        }
+    }
+}
+
+/// One file of a Premiumize `directdl` response (`content[]`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PremiumizeDirectFile {
+    pub path: Option<String>,
+    pub size: Option<i64>,
+    pub link: Option<String>,
+}
+
+impl PremiumizeDirectFile {
+    /// File name from `path` (Kotlin `displayName()` uses the
+    /// trailing path segment for direct-download files).
+    pub fn display_name(&self) -> Option<String> {
+        self.path
+            .as_deref()
+            .map(|p| p.rsplit('/').next().unwrap_or(p).trim().to_string())
+            .filter(|s| !s.is_empty())
     }
 }
 
@@ -801,19 +1086,30 @@ pub struct RealDebridTorrentInfo {
     pub hash: Option<String>,
     pub status: Option<String>,
     pub files: Vec<RealDebridFileInfo>,
+    /// Host links from the info payload (first non-blank wins in
+    /// the resolver's `firstDownloadLink`).
+    pub links: Vec<String>,
 }
 
 /// RealDebrid read-only client (design §3.3 rows #20, #22;
-/// mutating #21, #23, #24, #25 stubbed behind the gate).
+/// mutating #21, #23, #24, #25 gated live (step 4)).
 pub struct RealDebridApiClient<H> {
     core: ProviderCore<H>,
 }
 
 impl<H: HttpClient> RealDebridApiClient<H> {
-    pub fn new(http: H, api_key: impl Into<String>, allow_account_mutations: bool) -> Self {
+    pub fn new(http: H, api_key: impl Into<String>, gate: Arc<dyn MutationGate>) -> Self {
         Self {
-            core: ProviderCore::new(http, api_key, allow_account_mutations),
+            core: ProviderCore::new(http, api_key, gate),
         }
+    }
+
+    pub fn has_api_key(&self) -> bool {
+        self.core.has_api_key()
+    }
+
+    pub fn key_fingerprint(&self) -> String {
+        self.core.api_key_fingerprint()
     }
 
     /// `GET /user` (#20).
@@ -857,42 +1153,201 @@ impl<H: HttpClient> RealDebridApiClient<H> {
                     .collect()
             })
             .unwrap_or_default();
+        let links = value
+            .get("links")
+            .and_then(Value::as_array)
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|v| v.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default();
         Ok(RealDebridTorrentInfo {
             id: value_str(&value, "id").unwrap_or_default(),
             filename: value_str(&value, "filename"),
             hash: value_str(&value, "hash"),
             status: value_str(&value, "status"),
             files,
+            links,
         })
     }
 
     /// `POST /torrents/addMagnet` (#21, mutating): gate-checked
-    /// stub — the resolve flow lands in step 4 and will mint the
-    /// returned [`CreatedTorrent`].
-    pub async fn add_magnet(&self, _magnet: &str) -> Result<CreatedTorrent, DebridError> {
-        self.core.mutating_not_yet_wired()
+    /// first. On success the returned [`CreatedTorrent`] is
+    /// flow-created (the caller establishes ownership via the
+    /// duplicate check before calling).
+    pub async fn add_magnet(&self, magnet: &str) -> Result<CreatedTorrent, DebridError> {
+        self.core.require_account_mutations().await?;
+        let body = format!("{}={}", form_encode("magnet"), form_encode(magnet));
+        let url = format!("{REAL_DEBRID_BASE}/torrents/addMagnet");
+        let opts = RequestOptions::new(QUERY_TIMEOUT);
+        let raw = self
+            .core
+            .send_raw(
+                "POST",
+                &url,
+                Some(body.as_bytes()),
+                Some("application/x-www-form-urlencoded"),
+                &opts,
+            )
+            .await?;
+        let value = self.core.realdebrid_value(&raw)?;
+        let torrent_id = value_str(&value, "id")
+            .filter(|s| !s.trim().is_empty())
+            .ok_or(DebridError::Malformed)?;
+        Ok(CreatedTorrent::new("realdebrid", torrent_id, true))
+    }
+
+    /// `GET /torrents?offset=&limit=` (#26, read-only): one page
+    /// of the account torrent list, for duplicate checks.
+    pub async fn list_torrents(
+        &self,
+        offset: usize,
+        limit: usize,
+    ) -> Result<Vec<RealDebridListItem>, DebridError> {
+        let url = format!("{REAL_DEBRID_BASE}/torrents?offset={offset}&limit={limit}");
+        let opts = RequestOptions::new(QUERY_TIMEOUT);
+        let raw = self.core.send_raw("GET", &url, None, None, &opts).await?;
+        let value = self.core.realdebrid_value(&raw)?;
+        match value.as_array() {
+            Some(items) => Ok(items
+                .iter()
+                .filter(|v| v.is_object())
+                .map(|v| RealDebridListItem {
+                    id: value_str(v, "id").unwrap_or_default(),
+                    hash: value_str(v, "hash"),
+                    status: value_str(v, "status"),
+                })
+                .collect()),
+            None => Err(DebridError::Malformed),
+        }
+    }
+
+    /// Duplicate check: find a torrent already in the account by
+    /// infohash (bounded paging). Callers run this before adding
+    /// and after an add timeout — never retry an add blindly.
+    pub async fn find_torrent_by_hash(
+        &self,
+        hash: &str,
+    ) -> Result<Option<RealDebridListItem>, DebridError> {
+        let hash = hash.trim().to_lowercase();
+        if hash.is_empty() {
+            return Ok(None);
+        }
+        let mut offset = 0usize;
+        for _ in 0..MAX_DUPLICATE_SEARCH_PAGES {
+            let page = self.list_torrents(offset, DUPLICATE_SEARCH_PAGE).await?;
+            if let Some(found) = page.iter().find(|item| {
+                item.hash
+                    .as_deref()
+                    .map(|h| h.trim().eq_ignore_ascii_case(&hash))
+                    .unwrap_or(false)
+            }) {
+                return Ok(Some(found.clone()));
+            }
+            if page.len() < DUPLICATE_SEARCH_PAGE {
+                return Ok(None);
+            }
+            offset += page.len();
+        }
+        Ok(None)
     }
 
     /// `POST /torrents/selectFiles/{id}` (#23, mutating):
-    /// gate-checked stub (step 4).
-    pub async fn select_files(&self, _id: &str, _files: &str) -> Result<(), DebridError> {
-        self.core.mutating_not_yet_wired()
+    /// gate-checked first. HTTP 202 (accepted) is a 2xx success.
+    pub async fn select_files(&self, torrent_id: &str, files: &str) -> Result<(), DebridError> {
+        self.core.require_account_mutations().await?;
+        let body = format!("{}={}", form_encode("files"), form_encode(files));
+        let url = format!(
+            "{REAL_DEBRID_BASE}/torrents/selectFiles/{}",
+            percent_encode(torrent_id)
+        );
+        let opts = RequestOptions::new(QUERY_TIMEOUT);
+        let raw = self
+            .core
+            .send_raw(
+                "POST",
+                &url,
+                Some(body.as_bytes()),
+                Some("application/x-www-form-urlencoded"),
+                &opts,
+            )
+            .await?;
+        self.core.ensure_ok(&raw)?;
+        Ok(())
     }
 
     /// `POST /unrestrict/link` (#24, mutating per Q3):
-    /// gate-checked stub — link minting that needs an account
-    /// change is blocked while the gate is off and lands with the
-    /// resolver in step 4.
-    pub async fn unrestrict_link(&self, _link: &str) -> Result<String, DebridError> {
-        self.core.mutating_not_yet_wired()
+    /// gate-checked first — minting that needs an account change
+    /// is blocked while the gate is off.
+    pub async fn unrestrict_link(
+        &self,
+        link: &str,
+    ) -> Result<RealDebridUnrestrict, DebridError> {
+        self.core.require_account_mutations().await?;
+        let body = format!("{}={}", form_encode("link"), form_encode(link));
+        let url = format!("{REAL_DEBRID_BASE}/unrestrict/link");
+        let opts = RequestOptions::new(QUERY_TIMEOUT);
+        let raw = self
+            .core
+            .send_raw(
+                "POST",
+                &url,
+                Some(body.as_bytes()),
+                Some("application/x-www-form-urlencoded"),
+                &opts,
+            )
+            .await?;
+        let value = self.core.realdebrid_value(&raw)?;
+        Ok(RealDebridUnrestrict {
+            download: value_str(&value, "download"),
+            link: value_str(&value, "link"),
+            filename: value_str(&value, "filename"),
+            filesize: value_i64(&value, "filesize"),
+        })
     }
 
-    /// `DELETE /torrents/delete/{id}` (#25, mutating): gate-checked
-    /// stub (step 4). Accepts only a flow-created
-    /// [`CreatedTorrent`] — never a raw ID (design §3.3 binding).
-    pub async fn delete_torrent(&self, _created: &CreatedTorrent) -> Result<(), DebridError> {
-        self.core.mutating_not_yet_wired()
+    /// `DELETE /torrents/delete/{id}` (#25, mutating): the §3.3
+    /// cleanup delete. Gate-checked first, then ownership:
+    /// refuses (`NotFlowCreated`, no HTTP) anything this flow did
+    /// not create — pre-existing account torrents are never
+    /// deleted. Accepts only [`CreatedTorrent`], never a raw ID.
+    pub async fn delete_torrent(&self, created: &CreatedTorrent) -> Result<(), DebridError> {
+        self.core.require_account_mutations().await?;
+        if !created.is_flow_created() {
+            return Err(DebridError::NotFlowCreated);
+        }
+        let url = format!(
+            "{REAL_DEBRID_BASE}/torrents/delete/{}",
+            percent_encode(created.torrent_id())
+        );
+        let opts = RequestOptions::new(QUERY_TIMEOUT);
+        let raw = self.core.send_raw("DELETE", &url, None, None, &opts).await?;
+        self.core.ensure_ok(&raw)?;
+        Ok(())
     }
+}
+
+/// Page size / bound for duplicate searches (100 × 20 pages).
+const DUPLICATE_SEARCH_PAGE: usize = 100;
+const MAX_DUPLICATE_SEARCH_PAGES: usize = 20;
+
+/// One entry of the RealDebrid torrent list (`GET /torrents`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RealDebridListItem {
+    pub id: String,
+    pub hash: Option<String>,
+    pub status: Option<String>,
+}
+
+/// Parsed `POST /unrestrict/link` response (fields the resolver
+/// consumes; Kotlin DTO additionally has id/mimeType/host/…).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RealDebridUnrestrict {
+    pub download: Option<String>,
+    pub link: Option<String>,
+    pub filename: Option<String>,
+    pub filesize: Option<i64>,
 }
 
 impl<H: std::fmt::Debug> std::fmt::Debug for RealDebridApiClient<H> {
@@ -919,21 +1374,25 @@ mod tests {
         );
     }
 
+    fn deny() -> Arc<dyn MutationGate> {
+        Arc::new(StaticMutationGate(false))
+    }
+
     fn torbox(mock: Arc<MockHttpClient>) -> TorboxApiClient<Arc<MockHttpClient>> {
-        TorboxApiClient::new(mock, SENTINEL, false)
+        TorboxApiClient::new(mock, SENTINEL, deny())
     }
 
     fn premiumize(mock: Arc<MockHttpClient>) -> PremiumizeApiClient<Arc<MockHttpClient>> {
-        PremiumizeApiClient::new(mock, SENTINEL, false)
+        PremiumizeApiClient::new(mock, SENTINEL, deny())
     }
 
     fn realdebrid(mock: Arc<MockHttpClient>) -> RealDebridApiClient<Arc<MockHttpClient>> {
-        RealDebridApiClient::new(mock, SENTINEL, false)
+        RealDebridApiClient::new(mock, SENTINEL, deny())
     }
 
     #[test]
     fn endpoint_inventory_matches_design_classification() {
-        assert_eq!(DEBRID_ENDPOINTS.len(), 25);
+        assert_eq!(DEBRID_ENDPOINTS.len(), 26, "25 design rows + step-4 RD list (#26)");
         let mutating: Vec<&EndpointSpec> = DEBRID_ENDPOINTS.iter().filter(|e| e.mutating).collect();
         assert_eq!(mutating.len(), 10, "rows #1,#2,#5,#13,#14,#18,#21,#23,#24,#25");
         let exempt: Vec<&EndpointSpec> = DEBRID_ENDPOINTS.iter().filter(|e| e.auth_exempt).collect();
@@ -1405,7 +1864,7 @@ mod tests {
         assert!(matches!(err, DebridError::MutationsDisabled), "{err:?}");
         let err = rd.unrestrict_link("https://host.example/file.mkv").await.unwrap_err();
         assert!(matches!(err, DebridError::MutationsDisabled), "{err:?}");
-        let created = CreatedTorrent::new("realdebrid", "X1");
+        let created = CreatedTorrent::new("realdebrid", "X1", true);
         let err = rd.delete_torrent(&created).await.unwrap_err();
         assert!(matches!(err, DebridError::MutationsDisabled), "{err:?}");
 
@@ -1415,15 +1874,43 @@ mod tests {
         );
     }
 
-    /// With the gate on the stubs still issue no HTTP this step
-    /// (flows land in step 4) — the refusal is typed, not silent.
+    /// With the gate on, mutating methods actually call the
+    /// provider (step 4): unrestrict parses its response.
     #[tokio::test]
-    async fn mutating_stubs_gate_on_are_not_yet_wired() {
+    async fn mutating_gate_on_unrestrict_parses_response() {
         let mock = Arc::new(MockHttpClient::new());
-        let rd = RealDebridApiClient::new(mock.clone(), SENTINEL, true);
-        let err = rd.unrestrict_link("https://host.example/file.mkv").await.unwrap_err();
-        assert!(matches!(err, DebridError::MutatingFlowUnavailable), "{err:?}");
-        assert!(mock.requests().is_empty());
+        mock.route(
+            "POST",
+            "https://api.real-debrid.com/rest/1.0/unrestrict/link",
+            CannedResponse::json(
+                200,
+                &serde_json::json!({
+                    "download": "https://cdn.example/f.mkv",
+                    "link": "https://host.example/f.mkv",
+                    "filename": "f.mkv",
+                    "filesize": 42
+                }),
+            ),
+        );
+        let rd = RealDebridApiClient::new(mock.clone(), SENTINEL, Arc::new(StaticMutationGate(true)));
+        let out = rd.unrestrict_link("https://host.example/f.mkv").await.unwrap();
+        assert_eq!(out.download.as_deref(), Some("https://cdn.example/f.mkv"));
+        assert_eq!(out.filesize, Some(42));
+        let reqs = mock.requests();
+        assert_eq!(reqs.len(), 1);
+        assert_eq!(reqs[0].method, "POST");
+    }
+
+    /// Ownership: deleting a torrent this flow did not create is
+    /// refused before any HTTP (even with the gate on).
+    #[tokio::test]
+    async fn delete_refuses_non_flow_created_torrent_without_http() {
+        let mock = Arc::new(MockHttpClient::new());
+        let rd = RealDebridApiClient::new(mock.clone(), SENTINEL, Arc::new(StaticMutationGate(true)));
+        let foreign = CreatedTorrent::new("realdebrid", "PREEXISTING", false);
+        let err = rd.delete_torrent(&foreign).await.unwrap_err();
+        assert!(matches!(err, DebridError::NotFlowCreated), "{err:?}");
+        assert!(mock.requests().is_empty(), "foreign delete must not call HTTP");
     }
 
     #[test]

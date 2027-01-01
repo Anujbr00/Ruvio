@@ -14,6 +14,7 @@
 pub mod clients;
 pub mod formatter;
 pub mod providers;
+pub mod resolver;
 pub mod settings;
 
 use anyhow::{anyhow, Result};
@@ -23,10 +24,16 @@ use std::collections::BTreeMap;
 use ruvio_models::*;
 
 pub use clients::{
-    CreatedTorrent, DebridError, EndpointSpec, PremiumizeAccountInfo, PremiumizeApiClient,
-    PremiumizeCloudItem, RealDebridAccountInfo, RealDebridApiClient, RealDebridFileInfo,
-    RealDebridTorrentInfo, TorBoxAccountInfo, TorBoxCloudItem, TorBoxCloudKind, TorBoxFileInfo,
-    TorBoxTorrentInfo, TorboxApiClient, DEBRID_ENDPOINTS,
+    CreatedTorrent, DebridError, EndpointSpec, ExistingTorrent, MutationGate,
+    PremiumizeAccountInfo, PremiumizeApiClient, PremiumizeCloudItem, PremiumizeDirectFile,
+    RealDebridAccountInfo, RealDebridApiClient, RealDebridFileInfo, RealDebridListItem,
+    RealDebridTorrentInfo, RealDebridUnrestrict, SettingsMutationGate, StaticMutationGate,
+    TorBoxAccountInfo, TorBoxCloudItem, TorBoxCloudKind, TorBoxFileInfo, TorBoxTorrentInfo,
+    TorboxApiClient, DEBRID_ENDPOINTS,
+};
+pub use resolver::{
+    build_magnet_uri, magnet_from_stream, preparation_key, CancelToken, DebridPlaybackResolver,
+    DebridResolveOutcome, InstantPlaybackPreparer,
 };
 pub use providers::{PremiumizeClient, RealDebridClient, TorBoxClient};
 pub use settings::DebridSettingsRepository;

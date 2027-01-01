@@ -11,6 +11,7 @@ serde_json.workspace = true
 anyhow.workspace = true
 thiserror.workspace = true
 async-trait.workspace = true
+regex.workspace = true
 tokio.workspace = true
 url.workspace = true
 ruvio-models = { path = "../ruvio-models" }
