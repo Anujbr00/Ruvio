@@ -16,6 +16,8 @@
 //! snapshots/exports structurally cannot leak it (Kotlin's DTO
 //! carries it; export/replace exclude it there too).
 
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::Arc;
 
 use anyhow::Result;
@@ -245,6 +247,17 @@ pub fn decode_sync_boolean(payload: &Value, key: &str) -> Option<bool> {
 /// Per-profile TMDB settings over kv + SecureStore. Stateless:
 /// every read hits the stores (Kotlin keeps an in-memory mirror;
 /// the Rust composition root caches snapshots if it wants).
+/// Key-change invalidation callback (Kotlin
+/// `TmdbSettingsRepository.invalidateMetadata` seams): given
+/// the profile id, returns a future that
+/// [`TmdbSettingsRepository::set_api_key`] awaits before
+/// returning, so invalidation is complete — never
+/// fire-and-forget — in every calling context (BL-6: a
+/// spawned clear was silently dropped when no tokio runtime
+/// was current, leaving stale CW snapshots persisted).
+pub type MetadataInvalidationCallback =
+    Arc<dyn Fn(i64) -> Pin<Box<dyn Future<Output = ()> + Send>> + Send + Sync>;
+
 #[derive(Clone)]
 pub struct TmdbSettingsRepository {
     kv: Arc<dyn KeyValueStore>,
@@ -256,8 +269,8 @@ pub struct TmdbSettingsRepository {
     /// via [`Self::set_api_key`]. The composition root injects
     /// "clear details cache" and "clear CW enrichment for the
     /// active profile" here; no Kotlin-style singletons.
-    clear_details_cache: Option<Arc<dyn Fn(i64) + Send + Sync>>,
-    clear_cw_enrichment: Option<Arc<dyn Fn(i64) + Send + Sync>>,
+    clear_details_cache: Option<MetadataInvalidationCallback>,
+    clear_cw_enrichment: Option<MetadataInvalidationCallback>,
 }
 
 impl TmdbSettingsRepository {
@@ -285,20 +298,20 @@ impl TmdbSettingsRepository {
     /// style so existing construction sites stay valid.
     pub fn with_metadata_invalidation_callbacks(
         mut self,
-        clear_details_cache: Arc<dyn Fn(i64) + Send + Sync>,
-        clear_cw_enrichment: Arc<dyn Fn(i64) + Send + Sync>,
+        clear_details_cache: MetadataInvalidationCallback,
+        clear_cw_enrichment: MetadataInvalidationCallback,
     ) -> Self {
         self.clear_details_cache = Some(clear_details_cache);
         self.clear_cw_enrichment = Some(clear_cw_enrichment);
         self
     }
 
-    fn invalidate_metadata(&self) {
+    async fn invalidate_metadata(&self) {
         if let Some(callback) = &self.clear_details_cache {
-            callback(self.profile_id);
+            callback(self.profile_id).await;
         }
         if let Some(callback) = &self.clear_cw_enrichment {
-            callback(self.profile_id);
+            callback(self.profile_id).await;
         }
     }
 
@@ -433,7 +446,7 @@ impl TmdbSettingsRepository {
         } else {
             self.secure.put(&self.secure_api_key(), normalized).await?;
         }
-        self.invalidate_metadata();
+        self.invalidate_metadata().await;
         Ok(())
     }
 
@@ -948,19 +961,32 @@ mod tests {
         let details_calls = Arc::new(AtomicUsize::new(0));
         let cw_calls = Arc::new(AtomicUsize::new(0));
         let cw_profiles = Arc::new(std::sync::Mutex::new(Vec::new()));
+        s.kv.put("cw_sentinel", "stale").await.unwrap();
         let repo = make_repo(&s.kv, &s.secure).with_metadata_invalidation_callbacks(
             {
                 let calls = details_calls.clone();
                 Arc::new(move |_pid| {
-                    calls.fetch_add(1, Ordering::SeqCst);
+                    let calls = calls.clone();
+                    Box::pin(async move {
+                        calls.fetch_add(1, Ordering::SeqCst);
+                    })
                 })
             },
             {
                 let calls = cw_calls.clone();
                 let profiles = cw_profiles.clone();
+                let kv = s.kv.clone();
                 Arc::new(move |pid| {
-                    calls.fetch_add(1, Ordering::SeqCst);
-                    profiles.lock().unwrap().push(pid);
+                    let calls = calls.clone();
+                    let profiles = profiles.clone();
+                    let kv = kv.clone();
+                    Box::pin(async move {
+                        calls.fetch_add(1, Ordering::SeqCst);
+                        profiles.lock().unwrap().push(pid);
+                        // Async store work: proves the callback
+                        // is awaited, not spawned (BL-6).
+                        let _ = kv.remove("cw_sentinel").await;
+                    })
                 })
             },
         );
@@ -970,11 +996,14 @@ mod tests {
         assert_eq!(details_calls.load(Ordering::SeqCst), 0);
         assert_eq!(cw_calls.load(Ordering::SeqCst), 0);
 
-        // Changed: both fire once, CW with this profile id.
+        // Changed: both fire once, CW with this profile id;
+        // the CW callback's async store effect is already
+        // visible when set_api_key returns (awaited, BL-6).
         repo.set_api_key(PERSONAL).await.unwrap();
         assert_eq!(details_calls.load(Ordering::SeqCst), 1);
         assert_eq!(cw_calls.load(Ordering::SeqCst), 1);
         assert_eq!(*cw_profiles.lock().unwrap(), vec![1]);
+        assert!(s.kv.get("cw_sentinel").await.unwrap().is_none());
 
         // Same key again (even padded): no-op.
         repo.set_api_key(&format!("  {PERSONAL} ")).await.unwrap();
@@ -986,5 +1015,68 @@ mod tests {
         assert_eq!(details_calls.load(Ordering::SeqCst), 2);
         assert_eq!(cw_calls.load(Ordering::SeqCst), 2);
         assert_eq!(repo.effective_api_key().await.unwrap(), BUNDLED);
+    }
+
+    /// BL-6 regression: key-change invalidation must run even
+    /// when `set_api_key` is driven with NO tokio runtime
+    /// current (the pre-fix app wiring spawned the CW clear
+    /// via `Handle::try_current` and silently dropped it in
+    /// that context, leaving stale snapshots persisted).
+    /// Here the futures are driven by a noop-waker poll loop
+    /// in a plain `#[test]` — no runtime exists at all. All
+    /// futures involved (in-memory stores, callbacks) are
+    /// ready on first poll.
+    #[test]
+    fn key_change_invalidation_runs_without_tokio_runtime() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::task::{Context, Poll};
+
+        struct NoopWake;
+        impl std::task::Wake for NoopWake {
+            fn wake(self: Arc<Self>) {}
+        }
+
+        fn block_on_no_runtime<F: Future>(future: F) -> F::Output {
+            let waker = std::task::Waker::from(Arc::new(NoopWake));
+            let mut cx = Context::from_waker(&waker);
+            let mut pinned = std::pin::pin!(future);
+            loop {
+                match pinned.as_mut().poll(&mut cx) {
+                    Poll::Ready(value) => return value,
+                    Poll::Pending => std::thread::yield_now(),
+                }
+            }
+        }
+
+        let s = stores();
+        let cw_calls = Arc::new(AtomicUsize::new(0));
+        block_on_no_runtime(s.kv.put("cw_sentinel", "stale")).unwrap();
+        let kv = s.kv.clone();
+        let repo = make_repo(&s.kv, &s.secure).with_metadata_invalidation_callbacks(
+            Arc::new(|_pid| Box::pin(async {})),
+            {
+                let calls = cw_calls.clone();
+                Arc::new(move |_pid| {
+                    let calls = calls.clone();
+                    let kv = kv.clone();
+                    Box::pin(async move {
+                        calls.fetch_add(1, Ordering::SeqCst);
+                        let _ = kv.remove("cw_sentinel").await;
+                    })
+                })
+            },
+        );
+
+        block_on_no_runtime(repo.set_api_key(PERSONAL)).unwrap();
+
+        assert_eq!(cw_calls.load(Ordering::SeqCst), 1);
+        assert!(
+            block_on_no_runtime(s.kv.get("cw_sentinel")).unwrap().is_none(),
+            "CW invalidation effect must land even with no runtime current"
+        );
+        assert_eq!(
+            block_on_no_runtime(repo.effective_api_key()).unwrap(),
+            PERSONAL
+        );
     }
 }

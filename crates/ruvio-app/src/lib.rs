@@ -183,8 +183,10 @@ impl RuvioApp {
     /// Build a profile's TMDB settings repository with the
     /// §3.7 invalidation callbacks injected: clear the
     /// details cache (slot → current `TmdbClient`) and clear
-    /// CW enrichment for the profile (spawned, like Kotlin's
-    /// fire-and-forget storage `apply()`).
+    /// CW enrichment for the profile. Both callbacks are
+    /// awaited by `set_api_key` before it returns (BL-6) —
+    /// no spawn, so the CW clear cannot be dropped when
+    /// called outside a tokio runtime.
     fn tmdb_settings_repo(
         store: Arc<dyn KeyValueStore>,
         secure: Arc<dyn SecureStore>,
@@ -196,18 +198,21 @@ impl RuvioApp {
         TmdbSettingsRepository::new(store, secure, profile_id, bundled_api_key)
             .with_metadata_invalidation_callbacks(
                 Arc::new(move |_pid: i64| {
-                    let clear = tmdb_clear_slot.lock().unwrap().clone();
-                    if let Some(clear) = clear {
-                        clear();
-                    }
+                    let slot = tmdb_clear_slot.clone();
+                    Box::pin(async move {
+                        let clear = slot.lock().unwrap().clone();
+                        if let Some(clear) = clear {
+                            clear();
+                        }
+                    })
                 }),
                 Arc::new(move |pid: i64| {
                     let cache = cw_cache.clone();
-                    if let Ok(handle) = tokio::runtime::Handle::try_current() {
-                        handle.spawn(async move {
-                            let _ = cache.clear_all(pid).await;
-                        });
-                    }
+                    Box::pin(async move {
+                        if let Err(error) = cache.clear_all(pid).await {
+                            tracing::warn!(profile_id = pid, %error, "CW enrichment clear failed");
+                        }
+                    })
                 }),
             )
     }
@@ -519,5 +524,94 @@ mod tests {
         let app = RuvioApp::in_memory().await.unwrap();
         let info = app.info_json();
         assert_eq!(info["version"], DEFAULT_APP_VERSION);
+    }
+
+    /// BL-6 regression (app wiring): a TMDB key change made
+    /// with NO tokio runtime current must still clear the
+    /// profile's CW enrichment snapshots. The pre-fix wiring
+    /// spawned the clear via `Handle::try_current` and
+    /// silently dropped it outside a runtime, leaving stale
+    /// snapshots persisted. Driven here by a noop-waker poll
+    /// loop in a plain `#[test]` (no runtime entered); every
+    /// future involved is ready on first poll (memory stores).
+    #[test]
+    fn tmdb_key_change_clears_cw_snapshots_without_runtime() {
+        use ruvio_library::{cw_enrichment_storage_key, CachedNextUpItem};
+        use ruvio_models::WatchProgressSource;
+        use std::task::{Context, Poll};
+
+        struct NoopWake;
+        impl std::task::Wake for NoopWake {
+            fn wake(self: Arc<Self>) {}
+        }
+        fn block_on_no_runtime<F: std::future::Future>(future: F) -> F::Output {
+            let waker = std::task::Waker::from(Arc::new(NoopWake));
+            let mut cx = Context::from_waker(&waker);
+            let mut pinned = std::pin::pin!(future);
+            loop {
+                match pinned.as_mut().poll(&mut cx) {
+                    Poll::Ready(value) => return value,
+                    Poll::Pending => std::thread::yield_now(),
+                }
+            }
+        }
+
+        let kv: Arc<dyn KeyValueStore> = Arc::new(ruvio_storage::MemoryStore::new());
+        let secure: Arc<dyn SecureStore> = Arc::new(InMemorySecureStore::default());
+        let cw_cache = Arc::new(ContinueWatchingEnrichmentCache::new(kv.clone()));
+        let slot = Arc::new(std::sync::Mutex::new(None));
+        let repo = RuvioApp::tmdb_settings_repo(
+            kv.clone(),
+            secure,
+            1,
+            "bundled".to_string(),
+            cw_cache.clone(),
+            slot,
+        );
+
+        let stale = CachedNextUpItem {
+            content_id: "show".to_string(),
+            content_type: "series".to_string(),
+            name: "stale".to_string(),
+            poster: None,
+            backdrop: None,
+            logo: None,
+            video_id: "show:1:1".to_string(),
+            season: None,
+            episode: None,
+            episode_title: None,
+            episode_thumbnail: None,
+            pause_description: None,
+            released: None,
+            has_aired: true,
+            last_watched: 1,
+            sort_timestamp: 2,
+            seed_season: None,
+            seed_episode: None,
+            is_release_alert: false,
+            is_new_season_release: false,
+        };
+        assert!(block_on_no_runtime(cw_cache.save_snapshots(
+            1,
+            WatchProgressSource::Simkl,
+            cw_cache.generation(),
+            vec![stale],
+            vec![],
+            false,
+        ))
+        .unwrap());
+        let key = cw_enrichment_storage_key(1, WatchProgressSource::Simkl);
+        assert!(block_on_no_runtime(kv.get(&key)).unwrap().is_some());
+
+        block_on_no_runtime(repo.set_api_key("fresh-key")).unwrap();
+
+        assert!(
+            block_on_no_runtime(kv.get(&key)).unwrap().is_none(),
+            "stale CW payload must be cleared even with no runtime current"
+        );
+        assert!(block_on_no_runtime(
+            cw_cache.get_next_up_snapshot(1, WatchProgressSource::Simkl)
+        )
+        .is_empty());
     }
 }
