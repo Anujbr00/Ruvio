@@ -9,22 +9,53 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: cargo check (errors as annotations)
+      - name: cargo test totals + parity diffs
         run: |
           set -uo pipefail
-          cargo check --workspace --all-targets 2>&1 | tee /tmp/check.log | grep -E "^error(\[|:)" | head -40 | while IFS= read -r l; do echo "::error::$l"; done || true
-          echo "check-error-lines: $(grep -c '^error' /tmp/check.log || true)"
-        env:
-          CARGO_TERM_COLOR: never
-      - name: cargo test totals
-        run: |
-          set -uo pipefail
-          cargo test --workspace 2>&1 | tee /tmp/test.log | tail -3 || true
+          cargo test --workspace > /tmp/test.log 2>&1 || true
+          echo "result-lines: $(grep -c '^test result' /tmp/test.log || true)"
           P=$(grep -oE "[0-9]+ passed" /tmp/test.log | awk '{s+=$1} END {print s+0}')
           F=$(grep -oE "[0-9]+ failed" /tmp/test.log | awk '{s+=$1} END {print s+0}')
           I=$(grep -oE "[0-9]+ ignored" /tmp/test.log | awk '{s+=$1} END {print s+0}')
           echo "::error::TOTALS passed=$P failed=$F ignored=$I"
-          grep -E "FAILED|panicked" /tmp/test.log | head -25 | while IFS= read -r l; do echo "::error::$l"; done || true
-          grep -A2 "panicked at" /tmp/test.log | head -40 | while IFS= read -r l; do echo "::error::PANIC $l"; done || true
+          python3 - <<'PYEOF'
+          import json, re
+          log = open("/tmp/test.log", encoding="utf-8", errors="replace").read()
+          # extract assert messages: "<case>: result mismatch\n  rust: <json>\n  kt:   <json>"
+          pat = re.compile(r"\n\s*(\w[\w-]*): result mismatch\n\s*rust: (.+)\n\s*kt:\s+(.+)\n")
+          def diff(a, b, path, out, limit=6):
+              if len(out) >= limit: return
+              if type(a) != type(b):
+                  out.append(f"{path}: rust={json.dumps(a)[:120]} kt={json.dumps(b)[:120]}"); return
+              if isinstance(a, dict):
+                  for k in sorted(set(a) | set(b)):
+                      if k not in a: out.append(f"{path}.{k}: rust=<absent> kt={json.dumps(b[k])[:120]}")
+                      elif k not in b: out.append(f"{path}.{k}: rust={json.dumps(a[k])[:120]} kt=<absent>")
+                      elif a[k] != b[k]: diff(a[k], b[k], f"{path}.{k}", out, limit)
+                      if len(out) >= limit: return
+              elif isinstance(a, list):
+                  if len(a) != len(b): out.append(f"{path}: len rust={len(a)} kt={len(b)}")
+                  for i, (x, y) in enumerate(zip(a, b)):
+                      if x != y: diff(x, y, f"{path}[{i}]", out, limit)
+                      if len(out) >= limit: return
+              else:
+                  out.append(f"{path}: rust={json.dumps(a)[:160]} kt={json.dumps(b)[:160]}")
+          found = 0
+          for m in pat.finditer(log):
+              case = m.group(1)
+              try:
+                  rust = json.loads(m.group(2)); kt = json.loads(m.group(3))
+              except Exception as e:
+                  print(f"::error::DIFFPARSE {case}: {e}"); continue
+              out = []
+              diff(rust, kt, case, out)
+              for line in out[:6]:
+                  print(f"::error::{line}")
+              found += 1
+          if not found:
+              for m in re.finditer(r"panicked at [^\n]*\n([^\n]+)", log):
+                  print(f"::error::PANIC {m.group(1)[:200]}")
+          PYEOF
+          grep -E "^test .* FAILED" /tmp/test.log | head -15 | while IFS= read -r l; do echo "::error::$l"; done || true
         env:
           CARGO_TERM_COLOR: never
