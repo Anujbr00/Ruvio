@@ -322,6 +322,13 @@ pub extern "C" fn ruvio_cancel(handle: *mut RuvioHandle, request_id: u64) -> i32
     }
 }
 
+/// Backend version string (UniFFI free function; the C ABI
+/// keeps `ruvio_version` until the C surface is deleted).
+#[uniffi::export]
+pub fn version() -> String {
+    "ruvio-ffi/0.1".to_string()
+}
+
 #[uniffi::export]
 impl RuvioHandle {
     #[uniffi::constructor]
