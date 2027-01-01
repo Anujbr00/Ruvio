@@ -16,6 +16,7 @@ use ruvio_models::*;
 use ruvio_net::{HttpClient, RequestOptions, ReqwestHttpClient};
 
 pub mod images;
+pub mod metadata;
 pub mod settings;
 
 /// `normalizeMediaType` port.
