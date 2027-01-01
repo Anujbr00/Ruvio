@@ -10,6 +10,9 @@ on:
 permissions:
   contents: read
 
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
   diag:
     name: cargo check error capture
@@ -36,8 +39,11 @@ jobs:
       - name: cargo check and emit errors as annotations
         run: |
           set +e
-          cargo check --workspace --all-targets --keep-going > check.log 2>&1
-          echo "cargo exit: $?"
+          set -o pipefail
+          cargo check --workspace --all-targets --keep-going 2>&1 | tee check.log
+          code=$?
+          echo "::notice::CARGO_EXIT=$code"
+          sed -i $'s/\x1b\\[[0-9;]*m//g' check.log
           python3 - <<'PY'
           import re, sys
           text = open('check.log', errors='replace').read()
