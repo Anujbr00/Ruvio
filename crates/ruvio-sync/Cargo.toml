@@ -15,6 +15,7 @@ ruvio-supabase = { path = "../ruvio-supabase" }
 ruvio-addons = { path = "../ruvio-addons" }
 ruvio-storage = { path = "../ruvio-storage" }
 thiserror.workspace = true
+async-trait.workspace = true
 
 [dev-dependencies]
 ruvio-net = { path = "../ruvio-net" }
