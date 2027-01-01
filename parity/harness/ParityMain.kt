@@ -1532,7 +1532,7 @@ private fun JsonObject.strFieldOrNull(name: String): String? =
 private fun JsonObject.boolFieldOrNull(name: String): Boolean? =
     (this[name] as? JsonPrimitive)?.booleanOrNull
 
-private fun JsonObject.intFieldOrNull(name: String): Int? =
+private fun JsonObject.tmdbIntFieldOrNull(name: String): Int? =
     (this[name] as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toIntOrNull()
 
 private fun JsonObject.doubleFieldOrNull(name: String): Double? =
@@ -1699,7 +1699,7 @@ private fun metaPreviewFromJson(o: JsonObject): MetaPreview = MetaPreview(
     releaseInfo = o.strFieldOrNull("releaseInfo"),
     rawReleaseDate = o.strFieldOrNull("rawReleaseDate"),
     popularity = o.doubleFieldOrNull("popularity"),
-    voteCount = o.intFieldOrNull("voteCount"),
+    voteCount = o.tmdbIntFieldOrNull("voteCount"),
     imdbRating = o.strFieldOrNull("imdbRating"),
     genres = o.strListField("genres"),
     rawPosterUrl = o.strFieldOrNull("rawPosterUrl"),
@@ -1715,13 +1715,13 @@ private fun metaPersonFromJson(o: JsonObject): MetaPerson = MetaPerson(
     name = o.strFieldOrNull("name") ?: "",
     role = o.strFieldOrNull("role"),
     photo = o.strFieldOrNull("photo"),
-    tmdbId = o.intFieldOrNull("tmdbId"),
+    tmdbId = o.tmdbIntFieldOrNull("tmdbId"),
 )
 
 private fun metaCompanyFromJson(o: JsonObject): MetaCompany = MetaCompany(
     name = o.strFieldOrNull("name") ?: "",
     logo = o.strFieldOrNull("logo"),
-    tmdbId = o.intFieldOrNull("tmdbId"),
+    tmdbId = o.tmdbIntFieldOrNull("tmdbId"),
 )
 
 private fun metaTrailerFromJson(o: JsonObject): MetaTrailer = MetaTrailer(
@@ -1729,11 +1729,11 @@ private fun metaTrailerFromJson(o: JsonObject): MetaTrailer = MetaTrailer(
     key = o.strFieldOrNull("key") ?: "",
     name = o.strFieldOrNull("name") ?: "",
     site = o.strFieldOrNull("site") ?: "YouTube",
-    size = o.intFieldOrNull("size"),
+    size = o.tmdbIntFieldOrNull("size"),
     type = o.strFieldOrNull("type") ?: "Trailer",
     official = o.boolFieldOrNull("official") ?: false,
     publishedAt = o.strFieldOrNull("publishedAt"),
-    seasonNumber = o.intFieldOrNull("seasonNumber"),
+    seasonNumber = o.tmdbIntFieldOrNull("seasonNumber"),
     displayName = o.strFieldOrNull("displayName"),
     iso6391 = o.strFieldOrNull("iso6391"),
     url = o.strFieldOrNull("url"),
@@ -1750,9 +1750,9 @@ private fun metaVideoFromJson(o: JsonObject): MetaVideo = MetaVideo(
     overview = o.strFieldOrNull("overview"),
     thumbnail = o.strFieldOrNull("thumbnail"),
     seasonPoster = o.strFieldOrNull("seasonPoster"),
-    season = o.intFieldOrNull("season"),
-    episode = o.intFieldOrNull("episode"),
-    runtime = o.intFieldOrNull("runtime"),
+    season = o.tmdbIntFieldOrNull("season"),
+    episode = o.tmdbIntFieldOrNull("episode"),
+    runtime = o.tmdbIntFieldOrNull("runtime"),
     rating = o.doubleFieldOrNull("rating"),
 )
 
@@ -1822,7 +1822,7 @@ private fun tmdbEnrich(input: JsonObject): JsonElement {
 private fun tmdbPerson(input: JsonObject): JsonElement {
     tmdbSetup(input)
     val call = input["call"]!!.jsonObject
-    val personId = call.intFieldOrNull("personId") ?: error("person fixture needs personId")
+    val personId = call.tmdbIntFieldOrNull("personId") ?: error("person fixture needs personId")
     val preferCrewRaw = call["preferCrewCredits"]
     val preferCrew = when {
         preferCrewRaw == null || preferCrewRaw is JsonNull -> null
@@ -1852,7 +1852,7 @@ private fun tmdbEntityBrowse(input: JsonObject): JsonElement {
     val result = runBlocking {
         TmdbMetadataService.fetchEntityBrowse(
             entityKind = kind,
-            entityId = call.intFieldOrNull("entityId") ?: error("entity-browse fixture needs entityId"),
+            entityId = call.tmdbIntFieldOrNull("entityId") ?: error("entity-browse fixture needs entityId"),
             sourceType = call.strFieldOrNull("sourceType") ?: "",
             fallbackName = call.strFieldOrNull("fallbackName"),
         )
@@ -1899,11 +1899,11 @@ private fun tmdbEntityRailPage(input: JsonObject): JsonElement {
     val result = runBlocking {
         TmdbMetadataService.fetchEntityRailPage(
             entityKind = kind,
-            entityId = call.intFieldOrNull("entityId") ?: error("entity-rail fixture needs entityId"),
+            entityId = call.tmdbIntFieldOrNull("entityId") ?: error("entity-rail fixture needs entityId"),
             mediaType = mediaType,
             railType = railType,
             language = call.strFieldOrNull("language") ?: "en",
-            page = call.intFieldOrNull("page") ?: 1,
+            page = call.tmdbIntFieldOrNull("page") ?: 1,
         )
     }
     val encoded = jm(

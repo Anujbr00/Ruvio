@@ -92,7 +92,7 @@ internal val LANG_TEXTS: Map<Int, String> = mapOf(
     1083 to "Original language",
     1084 to "Unknown",
     2000 to "Unknown",
-    2001 to "Season %1$d - %2$s",
+    2001 to "Season %1\$d - %2\$s",
     2002 to "Creator",
     2003 to "Director",
     2004 to "Writer",

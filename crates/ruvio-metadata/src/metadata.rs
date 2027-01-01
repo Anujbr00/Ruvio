@@ -1908,8 +1908,9 @@ pub fn sort_trailers(trailers: Vec<MetaTrailer>, language: &str) -> Vec<MetaTrai
                 .unwrap_or_else(|| GENERIC_TRAILER.to_string()),
             _ => GENERIC_TRAILER.to_string(),
         };
-        match categories.iter_mut().find(|(name, _)| *name == category) {
-            Some((_, group)) => group.push(trailer),
+        let existing = categories.iter().position(|(name, _)| *name == category);
+        match existing {
+            Some(idx) => categories[idx].1.push(trailer),
             None => categories.push((category, vec![trailer])),
         }
     }
@@ -2184,7 +2185,12 @@ impl<H: HttpClient> TmdbClient<H> {
 
         let mut names: HashMap<i64, String> = HashMap::new();
         if let Some(english) = &english_credits {
-            for member in english.cast.iter().chain(english.crew.iter()) {
+            for member in &english.cast {
+                if let (Some(id), Some(name)) = (member.id, trim_non_blank(member.name.as_deref())) {
+                    names.insert(id, name);
+                }
+            }
+            for member in &english.crew {
                 if let (Some(id), Some(name)) = (member.id, trim_non_blank(member.name.as_deref())) {
                     names.insert(id, name);
                 }
