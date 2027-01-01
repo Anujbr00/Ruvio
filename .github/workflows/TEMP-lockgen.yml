@@ -1,7 +1,8 @@
 name: TEMP Cargo.lock generation (delete after use)
 
 on:
-  workflow_dispatch:
+  push:
+    branches: [arena/34f0dc40-ruvio]
 
 permissions:
   contents: read
