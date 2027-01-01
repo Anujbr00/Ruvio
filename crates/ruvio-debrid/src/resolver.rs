@@ -2030,8 +2030,8 @@ mod tests {
                 );
             }
         }
-        let delete_req = mock
-            .requests()
+        let all_requests = mock.requests();
+        let delete_req = all_requests
             .iter()
             .find(|r| r.method == "DELETE")
             .expect("cleanup delete recorded");
