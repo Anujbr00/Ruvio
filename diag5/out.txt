@@ -1,238 +1,72 @@
-head: 0c426975b9c02bde9b691c0373bdba4d8a55491f
+head: b3db4e5e750a94217feb1aedb85af969e6358ff1
 ===== CHECK =====
-check exit: 101
-error: `ContinueWatchingClickAction` is ambiguous
-  --> crates/ruvio-library/src/continue_watching_preferences.rs:28:5
-   |
-28 |     ContinueWatchingClickAction, ContinueWatchingSectionStyle, ContinueWatchingSortMode,
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
-   |
-   = note: ambiguous because of multiple glob imports of a name in the same module
-note: `ContinueWatchingClickAction` could refer to the enum defined here
-  --> crates/ruvio-models/src/lib.rs:28:9
---
-error: `ContinueWatchingSectionStyle` is ambiguous
-  --> crates/ruvio-library/src/continue_watching_preferences.rs:28:34
-   |
-28 |     ContinueWatchingClickAction, ContinueWatchingSectionStyle, ContinueWatchingSortMode,
-   |                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
-   |
-   = note: ambiguous because of multiple glob imports of a name in the same module
-note: `ContinueWatchingSectionStyle` could refer to the enum defined here
-  --> crates/ruvio-models/src/lib.rs:28:9
---
-error: `ContinueWatchingSortMode` is ambiguous
-  --> crates/ruvio-library/src/continue_watching_preferences.rs:28:64
-   |
-28 |     ContinueWatchingClickAction, ContinueWatchingSectionStyle, ContinueWatchingSortMode,
-   |                                                                ^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
-   |
-   = note: ambiguous because of multiple glob imports of a name in the same module
-note: `ContinueWatchingSortMode` could refer to the enum defined here
-  --> crates/ruvio-models/src/lib.rs:28:9
---
-error: `ContinueWatchingSectionStyle` is ambiguous
-  --> crates/ruvio-library/src/continue_watching_preferences.rs:64:16
-   |
-64 |     pub style: ContinueWatchingSectionStyle,
-   |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
-   |
-   = note: ambiguous because of multiple glob imports of a name in the same module
-note: `ContinueWatchingSectionStyle` could refer to the enum defined here
-  --> crates/ruvio-models/src/lib.rs:28:9
---
-error: `ContinueWatchingSortMode` is ambiguous
-  --> crates/ruvio-library/src/continue_watching_preferences.rs:72:20
-   |
-72 |     pub sort_mode: ContinueWatchingSortMode,
-   |                    ^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
-   |
-   = note: ambiguous because of multiple glob imports of a name in the same module
-note: `ContinueWatchingSortMode` could refer to the enum defined here
-  --> crates/ruvio-models/src/lib.rs:28:9
---
-error: `ContinueWatchingClickAction` is ambiguous
-  --> crates/ruvio-library/src/continue_watching_preferences.rs:73:23
-   |
-73 |     pub click_action: ContinueWatchingClickAction,
-   |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
-   |
-   = note: ambiguous because of multiple glob imports of a name in the same module
-note: `ContinueWatchingClickAction` could refer to the enum defined here
-  --> crates/ruvio-models/src/lib.rs:28:9
---
-error: `ContinueWatchingSectionStyle` is ambiguous
-  --> crates/ruvio-library/src/continue_watching_preferences.rs:80:20
-   |
-80 |             style: ContinueWatchingSectionStyle::default(),
-   |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
-   |
-   = note: ambiguous because of multiple glob imports of a name in the same module
-note: `ContinueWatchingSectionStyle` could refer to the enum defined here
-  --> crates/ruvio-models/src/lib.rs:28:9
---
-error: `ContinueWatchingSortMode` is ambiguous
-  --> crates/ruvio-library/src/continue_watching_preferences.rs:88:24
-   |
-88 |             sort_mode: ContinueWatchingSortMode::default(),
-   |                        ^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
-   |
-   = note: ambiguous because of multiple glob imports of a name in the same module
-note: `ContinueWatchingSortMode` could refer to the enum defined here
-  --> crates/ruvio-models/src/lib.rs:28:9
---
-error: `ContinueWatchingClickAction` is ambiguous
-  --> crates/ruvio-library/src/continue_watching_preferences.rs:89:27
-   |
-89 |             click_action: ContinueWatchingClickAction::default(),
-   |                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
-   |
-   = note: ambiguous because of multiple glob imports of a name in the same module
-note: `ContinueWatchingClickAction` could refer to the enum defined here
-  --> crates/ruvio-models/src/lib.rs:28:9
---
-error: `ContinueWatchingSectionStyle` is ambiguous
-   --> crates/ruvio-library/src/continue_watching_preferences.rs:348:16
-    |
-348 |         style: ContinueWatchingSectionStyle,
-    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
-    |
-    = note: ambiguous because of multiple glob imports of a name in the same module
-note: `ContinueWatchingSectionStyle` could refer to the enum defined here
-   --> crates/ruvio-models/src/lib.rs:28:9
---
-error: `ContinueWatchingSortMode` is ambiguous
-   --> crates/ruvio-library/src/continue_watching_preferences.rs:410:15
-    |
-410 |         mode: ContinueWatchingSortMode,
-    |               ^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
-    |
-    = note: ambiguous because of multiple glob imports of a name in the same module
-note: `ContinueWatchingSortMode` could refer to the enum defined here
-   --> crates/ruvio-models/src/lib.rs:28:9
---
-error: `ContinueWatchingClickAction` is ambiguous
-   --> crates/ruvio-library/src/continue_watching_preferences.rs:424:17
-    |
-424 |         action: ContinueWatchingClickAction,
-    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
-    |
-    = note: ambiguous because of multiple glob imports of a name in the same module
-note: `ContinueWatchingClickAction` could refer to the enum defined here
-   --> crates/ruvio-models/src/lib.rs:28:9
---
-error: `ContinueWatchingSectionStyle` is ambiguous
-   --> crates/ruvio-library/src/continue_watching_preferences.rs:500:16
-    |
-500 |         style: ContinueWatchingSectionStyle,
-    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
-    |
-    = note: ambiguous because of multiple glob imports of a name in the same module
-note: `ContinueWatchingSectionStyle` could refer to the enum defined here
-   --> crates/ruvio-models/src/lib.rs:28:9
---
-error: `ContinueWatchingSectionStyle` is ambiguous
-   --> crates/ruvio-library/src/continue_watching_preferences.rs:618:32
-    |
-618 |         assert_eq!(snap.style, ContinueWatchingSectionStyle::Card);
-    |                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
-    |
-    = note: ambiguous because of multiple glob imports of a name in the same module
-note: `ContinueWatchingSectionStyle` could refer to the enum defined here
-   --> crates/ruvio-models/src/lib.rs:28:9
---
-error: `ContinueWatchingSortMode` is ambiguous
-   --> crates/ruvio-library/src/continue_watching_preferences.rs:626:36
-    |
-626 |         assert_eq!(snap.sort_mode, ContinueWatchingSortMode::DEFAULT);
-    |                                    ^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
-    |
-    = note: ambiguous because of multiple glob imports of a name in the same module
-note: `ContinueWatchingSortMode` could refer to the enum defined here
-   --> crates/ruvio-models/src/lib.rs:28:9
---
-error: `ContinueWatchingClickAction` is ambiguous
-   --> crates/ruvio-library/src/continue_watching_preferences.rs:627:39
-    |
-627 |         assert_eq!(snap.click_action, ContinueWatchingClickAction::STREAM);
-    |                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
-    |
-    = note: ambiguous because of multiple glob imports of a name in the same module
-note: `ContinueWatchingClickAction` could refer to the enum defined here
-   --> crates/ruvio-models/src/lib.rs:28:9
---
-error: `ContinueWatchingSectionStyle` is ambiguous
-   --> crates/ruvio-library/src/continue_watching_preferences.rs:685:32
-    |
-685 |         repo.set_style(&token, ContinueWatchingSectionStyle::Wide)
-    |                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
-    |
-    = note: ambiguous because of multiple glob imports of a name in the same module
-note: `ContinueWatchingSectionStyle` could refer to the enum defined here
-   --> crates/ruvio-models/src/lib.rs:28:9
---
-error: `ContinueWatchingSortMode` is ambiguous
-   --> crates/ruvio-library/src/continue_watching_preferences.rs:688:36
-    |
-688 |         repo.set_sort_mode(&token, ContinueWatchingSortMode::SPLIT_UPCOMING)
-    |                                    ^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
-    |
-    = note: ambiguous because of multiple glob imports of a name in the same module
-note: `ContinueWatchingSortMode` could refer to the enum defined here
-   --> crates/ruvio-models/src/lib.rs:28:9
---
-error: `ContinueWatchingSectionStyle` is ambiguous
-   --> crates/ruvio-library/src/continue_watching_preferences.rs:695:13
-    |
-695 |             ContinueWatchingSectionStyle::Wide
-    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
-    |
-    = note: ambiguous because of multiple glob imports of a name in the same module
-note: `ContinueWatchingSectionStyle` could refer to the enum defined here
-   --> crates/ruvio-models/src/lib.rs:28:9
---
-error: `ContinueWatchingSortMode` is ambiguous
-   --> crates/ruvio-library/src/continue_watching_preferences.rs:699:13
-    |
-699 |             ContinueWatchingSortMode::SPLIT_UPCOMING
-    |             ^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
-    |
-    = note: ambiguous because of multiple glob imports of a name in the same module
-note: `ContinueWatchingSortMode` could refer to the enum defined here
-   --> crates/ruvio-models/src/lib.rs:28:9
---
-error: `ContinueWatchingSortMode` is ambiguous
-   --> crates/ruvio-library/src/continue_watching_preferences.rs:711:37
-    |
-711 |             .set_sort_mode(&token3, ContinueWatchingSortMode::DEFAULT)
-    |                                     ^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
-    |
-    = note: ambiguous because of multiple glob imports of a name in the same module
-note: `ContinueWatchingSortMode` could refer to the enum defined here
-   --> crates/ruvio-models/src/lib.rs:28:9
---
-error: `ContinueWatchingSectionStyle` is ambiguous
-   --> crates/ruvio-library/src/continue_watching_preferences.rs:738:13
-    |
-738 |             ContinueWatchingSectionStyle::Poster,
-    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
-    |
-    = note: ambiguous because of multiple glob imports of a name in the same module
-note: `ContinueWatchingSectionStyle` could refer to the enum defined here
-   --> crates/ruvio-models/src/lib.rs:28:9
---
+check exit: 0
 ===== TEST workspace =====
 test exit: 101
-error: `ContinueWatchingClickAction` is ambiguous
-error: `ContinueWatchingSectionStyle` is ambiguous
-error: `ContinueWatchingSortMode` is ambiguous
-error: `ContinueWatchingSectionStyle` is ambiguous
-error: `ContinueWatchingSortMode` is ambiguous
-error: `ContinueWatchingClickAction` is ambiguous
-error: `ContinueWatchingSectionStyle` is ambiguous
-error: `ContinueWatchingSortMode` is ambiguous
-error: `ContinueWatchingClickAction` is ambiguous
-error: `ContinueWatchingSectionStyle` is ambiguous
-TOTALS passed=0 failed=0 ignored=0
+error: test failed, to rerun pass `-p ruvio-library --lib`
+error: test failed, to rerun pass `-p ruvio-library --test import_repositories`
+error: 2 targets failed:
+TOTALS passed=303 failed=6 ignored=0
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 --- failures ---
+failures:
+failures:
+    continue_watching_preferences::tests::cw_preferences_apply_from_sync_subset
+    continue_watching_preferences::tests::cw_preferences_defaults_and_dismissed_keys
+failures:
+failures:
 --- panics ---
+
+thread 'continue_watching_preferences::tests::cw_preferences_defaults_and_dismissed_keys' (10228) panicked at crates/ruvio-library/src/continue_watching_preferences.rs:639:9:
+assertion `left == right` failed
+  left: {}
+ right: {"tt-other", "tt-pro"}
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- continue_watching_preferences::tests::cw_preferences_apply_from_sync_subset stdout ----
+
+thread 'continue_watching_preferences::tests::cw_preferences_apply_from_sync_subset' (10226) panicked at crates/ruvio-library/src/continue_watching_preferences.rs:759:9:
+assertion failed: !snap.show_premieres_in_cw
+
+
+failures:
+    continue_watching_preferences::tests::cw_preferences_apply_from_sync_subset
+    continue_watching_preferences::tests::cw_preferences_defaults_and_dismissed_keys
+
+test result: FAILED. 45 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+--
+
+thread 'already_migrated_install_imports_new_stores_on_rerun_without_overwriting_ruvio_edits' (10267) panicked at crates/ruvio-library/tests/import_repositories.rs:767:5:
+assertion failed: cw2.snapshot().dismissed_next_up_keys.contains("tt-p2-legacy")
+
+---- import_through_watched_repository_memory stdout ----
+
+thread 'import_through_watched_repository_memory' (10269) panicked at crates/ruvio-library/tests/import_repositories.rs:398:5:
+assertion failed: !snap.is_visible
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- import_through_watched_repository_json_file stdout ----
+
+thread 'import_through_watched_repository_json_file' (10268) panicked at crates/ruvio-library/tests/import_repositories.rs:398:5:
+assertion failed: !snap.is_visible
+
+---- import_through_watched_repository_sqlite stdout ----
+
+thread 'import_through_watched_repository_sqlite' (10270) panicked at crates/ruvio-library/tests/import_repositories.rs:398:5:
+assertion failed: !snap.is_visible
+
+
+failures:
+    already_migrated_install_imports_new_stores_on_rerun_without_overwriting_ruvio_edits
+    import_through_watched_repository_json_file
+    import_through_watched_repository_memory
+    import_through_watched_repository_sqlite
