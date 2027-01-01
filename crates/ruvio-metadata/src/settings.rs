@@ -494,7 +494,7 @@ mod tests {
         Stores { kv, secure }
     }
 
-    fn repo(kv: &Arc<dyn KeyValueStore>, secure: &Arc<dyn SecureStore>) -> TmdbSettingsRepository {
+    fn make_repo(kv: &Arc<dyn KeyValueStore>, secure: &Arc<dyn SecureStore>) -> TmdbSettingsRepository {
         TmdbSettingsRepository::new(kv.clone(), secure.clone(), 1, BUNDLED.to_string())
     }
 
@@ -503,7 +503,7 @@ mod tests {
     #[tokio::test]
     async fn enabled_without_personal_key_uses_bundled() {
         let s = stores();
-        let repo = repo(&s.kv, &s.secure);
+        let repo = make_repo(&s.kv, &s.secure);
         assert!(!repo.snapshot().await.unwrap().enabled);
 
         repo.set_enabled(true).await.unwrap();
@@ -519,10 +519,10 @@ mod tests {
     #[tokio::test]
     async fn personal_key_overrides_bundled_and_survives_reload() {
         let s = stores();
-        let repo = repo(&s.kv, &s.secure);
+        let repo = make_repo(&s.kv, &s.secure);
         repo.set_api_key("  personal-key-sentinel  ").await.unwrap();
 
-        let repo2 = repo(&s.kv, &s.secure);
+        let repo2 = make_repo(&s.kv, &s.secure);
         assert_eq!(repo2.personal_api_key().await.unwrap(), PERSONAL);
         assert_eq!(repo2.effective_api_key().await.unwrap(), PERSONAL);
         assert!(!repo2.snapshot().await.unwrap().enabled);
@@ -536,7 +536,7 @@ mod tests {
     #[tokio::test]
     async fn clearing_key_restores_bundled() {
         let s = stores();
-        let repo = repo(&s.kv, &s.secure);
+        let repo = make_repo(&s.kv, &s.secure);
         repo.set_enabled(true).await.unwrap();
         repo.set_api_key(PERSONAL).await.unwrap();
         repo.set_api_key("  ").await.unwrap();
@@ -552,7 +552,7 @@ mod tests {
     #[tokio::test]
     async fn sync_replace_ignores_remote_key_and_preserves_local() {
         let s = stores();
-        let repo = repo(&s.kv, &s.secure);
+        let repo = make_repo(&s.kv, &s.secure);
         repo.set_api_key("local-key-sentinel").await.unwrap();
 
         repo.replace_from_sync_payload(&json!({
@@ -582,7 +582,7 @@ mod tests {
     #[tokio::test]
     async fn key_never_reaches_kv_snapshot_debug_or_errors() {
         let s = stores();
-        let repo = repo(&s.kv, &s.secure);
+        let repo = make_repo(&s.kv, &s.secure);
         repo.set_enabled(true).await.unwrap();
         repo.set_language(" fr_FR ").await.unwrap();
         repo.set_api_key(PERSONAL).await.unwrap();
@@ -719,7 +719,7 @@ mod tests {
     #[tokio::test]
     async fn snapshot_defaults_and_stored_blank_language() {
         let s = stores();
-        let repo = repo(&s.kv, &s.secure);
+        let repo = make_repo(&s.kv, &s.secure);
         let snap = repo.snapshot().await.unwrap();
         assert_eq!(snap, TmdbSettings::default());
 
