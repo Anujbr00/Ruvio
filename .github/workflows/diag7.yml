@@ -1,5 +1,6 @@
 name: TEMP diag7 (step-5 error capture) — DELETE AFTER USE
 on:
+  push:
   workflow_dispatch:
 jobs:
   diag:
