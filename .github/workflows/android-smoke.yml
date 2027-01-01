@@ -94,17 +94,25 @@ jobs:
           arch: x86_64
           profile: Nexus 6
           script: |
-            set -x
             APP_APK=androidApp/build/outputs/apk/full/debug/androidApp-full-debug.apk
             TEST_APK=$(find androidApp/build/outputs -name '*androidTest*.apk' | head -1)
-            echo "APP_APK=$APP_APK TEST_APK=$TEST_APK"
-            test -f "$APP_APK" && test -f "$TEST_APK"
+            echo "::group::APK presence"
             ls -l "$APP_APK" "$TEST_APK"
+            echo "::endgroup::"
+            echo "::group::adb devices"
+            adb devices
             adb wait-for-device
+            echo "::endgroup::"
+            echo "::group::install app apk"
             adb install -r "$APP_APK"
+            echo "::endgroup::"
+            echo "::group::install test apk"
             adb install -r "$TEST_APK"
+            echo "::endgroup::"
+            echo "::group::instrument RuvioFfiSmokeTest"
             adb shell am instrument -w -r -e class com.nuvio.android.RuvioFfiSmokeTest com.nuvio.app.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/instrument.log
-            grep -q "^OK" /tmp/instrument.log || { cat /tmp/instrument.log; exit 1; }
+            echo "::endgroup::"
+            grep -q "^OK" /tmp/instrument.log || exit 1
 
       - name: Dump failure diagnostics as annotations
         if: failure()
