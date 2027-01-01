@@ -53,6 +53,7 @@ pub use repository::{
 pub use sync::{
     apply_edits, decode_pending_edits, encode_pending_edits, push_params, reindex_sort_order,
     should_push_addons_to_server, AddonAccount, AddonEdit, AddonRow, AddonSyncTransport,
+    PendingDecode,
     DisabledAddonSyncTransport,
 };
 

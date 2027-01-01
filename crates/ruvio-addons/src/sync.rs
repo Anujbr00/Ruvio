@@ -196,12 +196,30 @@ pub fn encode_pending_edits(account: &AddonAccount, edits: &[AddonEdit]) -> Opti
     serde_json::to_string(&payload).ok()
 }
 
-/// Decode a stored payload (Kotlin `loadPending`): any decode
-/// failure, or an account mismatch, yields no edits.
-pub fn decode_pending_edits(payload: &str, account: &AddonAccount) -> Vec<AddonEdit> {
+/// Outcome of decoding a stored pending-edits payload
+/// (design §3.3 unreadable-payload gate).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PendingDecode {
+    /// Decodable and owned by `account`.
+    Edits(Vec<AddonEdit>),
+    /// Decodable but written for another account/server.
+    /// Kotlin `loadPending` drops these silently
+    /// (`takeIf { it.account == account }`); they are NOT
+    /// unreadable and do not block edits.
+    ForeignAccount,
+    /// Bytes are present but do not decode: the §3.3 gate
+    /// applies (preserve untouched, refuse edits/push).
+    /// Kotlin's silent drop here is a deliberate divergence.
+    Unreadable,
+}
+
+/// Decode a stored payload (Kotlin `loadPending`, hardened
+/// per §3.3): decode failure is reported, not swallowed.
+pub fn decode_pending_edits(payload: &str, account: &AddonAccount) -> PendingDecode {
     match serde_json::from_str::<PendingEdits>(payload) {
-        Ok(decoded) if decoded.account == *account => decoded.edits,
-        _ => Vec::new(),
+        Ok(decoded) if decoded.account == *account => PendingDecode::Edits(decoded.edits),
+        Ok(_) => PendingDecode::ForeignAccount,
+        Err(_) => PendingDecode::Unreadable,
     }
 }
 
@@ -364,9 +382,23 @@ mod tests {
         };
         let edits = vec![AddonEdit::set_enabled("https://a/manifest.json", false)];
         let payload = encode_pending_edits(&account, &edits).expect("payload");
-        assert_eq!(edits, decode_pending_edits(&payload, &account));
-        assert!(decode_pending_edits(&payload, &other).is_empty());
-        assert!(decode_pending_edits("{not json", &account).is_empty());
+        assert_eq!(
+            decode_pending_edits(&payload, &account),
+            PendingDecode::Edits(edits)
+        );
+        assert_eq!(
+            decode_pending_edits(&payload, &other),
+            PendingDecode::ForeignAccount
+        );
+        assert_eq!(
+            decode_pending_edits("{not json", &account),
+            PendingDecode::Unreadable
+        );
+        assert_eq!(
+            decode_pending_edits(r#"{"account":{"userId":"u1"},"edits":[]}"#, &account),
+            PendingDecode::Unreadable,
+            "schema-incomplete payload is unreadable, not empty"
+        );
         assert_eq!(None, encode_pending_edits(&account, &[]));
     }
 

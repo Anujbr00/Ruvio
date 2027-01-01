@@ -36,6 +36,7 @@ use ruvio_storage::KeyValueStore;
 
 use crate::sync::{
     apply_edits, decode_pending_edits, encode_pending_edits, AddonAccount, AddonEdit, AddonRow,
+    PendingDecode,
     AddonSyncTransport,
 };
 use crate::{parse_manifest_str, AddonHttpClient};
@@ -316,11 +317,51 @@ struct RefreshStamp {
     seq: u64,
 }
 
+/// §3.3 unreadable-payload gate state, per stored payload.
+/// Recomputed from the stored bytes at every load (reset /
+/// local load), so the block survives restarts and clears
+/// when the bytes are repaired. While any flag is set the
+/// manager preserves the stored bytes untouched, reports
+/// `payload_unreadable`, and refuses edits and pushes.
+#[derive(Debug, Default, Clone, Copy)]
+struct Unreadable {
+    pending: bool,
+    urls: bool,
+    enabled: bool,
+}
+
+impl Unreadable {
+    fn is_active(&self) -> bool {
+        self.pending || self.urls || self.enabled
+    }
+
+    /// Storage-key suffix of the first blocked payload
+    /// (pending > urls > enabled), for reporting.
+    fn reason(&self) -> &'static str {
+        if self.pending {
+            "pending_addon_edits"
+        } else if self.urls {
+            "installed_manifest_urls"
+        } else if self.enabled {
+            "installed_manifest_enabled_states"
+        } else {
+            ""
+        }
+    }
+}
+
+fn unreadable_error(reason: &str) -> anyhow::Error {
+    anyhow!(
+        "payload_unreadable: stored addon {reason} is unreadable;          edits and sync are refused until the stored data is repaired"
+    )
+}
+
 #[derive(Debug)]
 struct Inner {
     addons: Vec<ManagedAddon>,
     target: SyncTarget,
     pending: Vec<AddonEdit>,
+    unreadable: Unreadable,
     initialized: bool,
     pending_tracking_consent: Option<AddonManifest>,
     push_job: Option<JoinHandle<()>>,
@@ -341,6 +382,7 @@ impl Inner {
                 account: None,
             },
             pending: Vec::new(),
+            unreadable: Unreadable::default(),
             initialized: false,
             pending_tracking_consent: None,
             push_job: None,
@@ -449,6 +491,29 @@ impl<H: HttpClient + 'static> AddonRepository<H> {
         self.lock_inner().pending.clone()
     }
 
+    /// §3.3: true while any stored addon payload (pending
+    /// edits, installed URLs, enabled states) is unreadable.
+    /// Edits and pushes are refused and the stored bytes are
+    /// preserved until they are repaired.
+    pub fn is_payload_unreadable(&self) -> bool {
+        self.lock_inner().unreadable.is_active()
+    }
+
+    /// §3.3: storage-key suffix of the blocked payload
+    /// (`pending_addon_edits`, `installed_manifest_urls` or
+    /// `installed_manifest_enabled_states`), if blocked.
+    pub fn unreadable_reason(&self) -> Option<&'static str> {
+        let unreadable = self.lock_inner().unreadable;
+        unreadable.is_active().then(|| unreadable.reason())
+    }
+
+    fn check_editable_locked(&self, inner: &Inner) -> Result<()> {
+        if inner.unreadable.is_active() {
+            return Err(unreadable_error(inner.unreadable.reason()));
+        }
+        Ok(())
+    }
+
     fn notify_loaded(&self) {
         self.loaded_notify.notify_one();
     }
@@ -481,7 +546,9 @@ impl<H: HttpClient + 'static> AddonRepository<H> {
     /// Kotlin `canEdit()`.
     fn can_edit_locked(&self, inner: &Inner) -> bool {
         let current = inner.target.clone();
-        self.is_current_locked(inner, &current) && !self.is_using_primary_addons()
+        self.is_current_locked(inner, &current)
+            && !self.is_using_primary_addons()
+            && !inner.unreadable.is_active()
     }
 
     // -- lifecycle -------------------------------------------------------------
@@ -514,16 +581,37 @@ impl<H: HttpClient + 'static> AddonRepository<H> {
             self.resolve_effective_profile_id(self.profile_provider.active_profile_id());
         self.select_sync_locked(inner, profile_id).await?;
         if inner.initialized {
+            // Re-derive the pending block from the stored
+            // bytes so an external repair clears it without a
+            // restart (and corruption still blocks).
+            self.reload_pending_locked(inner).await;
             return Ok(Vec::new());
         }
         let effective_profile = inner.target.profile_id;
-        let stored_urls = dedupe_manifest_urls(
-            &self.storage.load_installed_urls(effective_profile).await?,
-        );
-        let enabled: HashMap<String, bool> = self
-            .storage
-            .load_enabled_states(effective_profile)
-            .await?
+        let stored_urls = match self.storage.load_installed_urls(effective_profile).await {
+            Ok(urls) => {
+                inner.unreadable.urls = false;
+                urls
+            }
+            Err(_) => {
+                // §3.3: preserve bytes, report, refuse edits.
+                inner.unreadable.urls = true;
+                return Err(unreadable_error(inner.unreadable.reason()));
+            }
+        };
+        let stored_urls = dedupe_manifest_urls(&stored_urls);
+        let enabled_pairs =
+            match self.storage.load_enabled_states(effective_profile).await {
+                Ok(pairs) => {
+                    inner.unreadable.enabled = false;
+                    pairs
+                }
+                Err(_) => {
+                    inner.unreadable.enabled = true;
+                    return Err(unreadable_error(inner.unreadable.reason()));
+                }
+            };
+        let enabled: HashMap<String, bool> = enabled_pairs
             .into_iter()
             .map(|(url, enabled)| (ensure_manifest_suffix(&url), enabled))
             .collect();
@@ -566,17 +654,64 @@ impl<H: HttpClient + 'static> AddonRepository<H> {
             profile_id,
             account: account.clone(),
         };
-        inner.pending = match &account {
-            None => Vec::new(),
-            Some(account) => match self.storage.load_pending_edits(profile_id).await {
-                Ok(Some(payload)) => decode_pending_edits(&payload, account),
-                _ => Vec::new(),
-            },
-        };
+        inner.pending = Vec::new();
+        inner.unreadable.pending = false;
+        self.load_pending_into_locked(inner, profile_id, &account)
+            .await;
         inner.initialized = false;
         inner.addons.clear();
         inner.pending_tracking_consent = None;
         self.notify_loaded();
+    }
+
+    /// (Re)load the pending-edits payload for `account`,
+    /// setting `inner.pending` and the §3.3 pending block:
+    /// undecodable bytes (or a failed read) block edits/push
+    /// and are preserved untouched; a readable payload for
+    /// another account is dropped silently (Kotlin parity,
+    /// not blocked).
+    async fn load_pending_into_locked(
+        &self,
+        inner: &mut Inner,
+        profile_id: i64,
+        account: &Option<AddonAccount>,
+    ) {
+        let Some(account) = account else {
+            inner.pending = Vec::new();
+            inner.unreadable.pending = false;
+            return;
+        };
+        match self.storage.load_pending_edits(profile_id).await {
+            Ok(Some(payload)) => match decode_pending_edits(&payload, account) {
+                PendingDecode::Edits(edits) => {
+                    inner.pending = edits;
+                    inner.unreadable.pending = false;
+                }
+                PendingDecode::ForeignAccount => {
+                    inner.pending = Vec::new();
+                    inner.unreadable.pending = false;
+                }
+                PendingDecode::Unreadable => {
+                    inner.pending = Vec::new();
+                    inner.unreadable.pending = true;
+                }
+            },
+            Ok(None) => {
+                inner.pending = Vec::new();
+                inner.unreadable.pending = false;
+            }
+            Err(_) => {
+                inner.pending = Vec::new();
+                inner.unreadable.pending = true;
+            }
+        }
+    }
+
+    async fn reload_pending_locked(&self, inner: &mut Inner) {
+        let profile_id = inner.target.profile_id;
+        let account = inner.target.account.clone();
+        self.load_pending_into_locked(inner, profile_id, &account)
+            .await;
     }
 
     /// Kotlin `applyRows`: distinct by manifestUrl, keep loaded
@@ -686,6 +821,9 @@ impl<H: HttpClient + 'static> AddonRepository<H> {
 
     /// Kotlin `edited`: persist, enqueue (account-bound), schedule push.
     async fn edited_locked(&self, inner: &mut Inner, edit: AddonEdit) -> Result<()> {
+        // Defense in depth (§3.3): never persist over blocked
+        // bytes, even if a caller skipped its entry check.
+        self.check_editable_locked(inner)?;
         self.persist_locked(inner).await?;
         if inner.target.account.is_none() {
             return Ok(());
@@ -772,6 +910,16 @@ impl<H: HttpClient + 'static> AddonRepository<H> {
                     "Incomplete add-on list for profile {}",
                     target.profile_id
                 );
+            }
+        }
+
+        // §3.3: the pull above still fetched, but applying
+        // rows (and any push) is refused while a local payload
+        // is unreadable — surface the block, touch nothing.
+        {
+            let inner = self.lock_inner();
+            if inner.unreadable.is_active() {
+                return Err(unreadable_error(inner.unreadable.reason()));
             }
         }
 
@@ -867,6 +1015,10 @@ impl<H: HttpClient + 'static> AddonRepository<H> {
 
     /// Kotlin `addAddon`.
     pub async fn add_addon(&self, raw_url: &str) -> Result<AddAddonResult> {
+        {
+            let inner = self.lock_inner();
+            self.check_editable_locked(&inner)?;
+        }
         if self.is_using_primary_addons() {
             return Ok(AddAddonResult::Error(
                 ERR_PRIMARY_ADDONS_REQUIRED.to_string(),
@@ -908,6 +1060,7 @@ impl<H: HttpClient + 'static> AddonRepository<H> {
     ) -> Result<AddAddonResult> {
         let url = manifest.transport_url.clone();
         let mut inner = self.lock_inner();
+        self.check_editable_locked(&inner)?;
         if !self.is_current_locked(&inner, target) {
             return Ok(AddAddonResult::Error(
                 ERR_LOAD_MANIFEST_FAILED.to_string(),
@@ -941,6 +1094,7 @@ impl<H: HttpClient + 'static> AddonRepository<H> {
     /// Kotlin `removeAddon`.
     pub async fn remove_addon(&self, manifest_url: &str) -> Result<()> {
         let mut inner = self.lock_inner();
+        self.check_editable_locked(&inner)?;
         if !self.can_edit_locked(&inner)
             || !inner.addons.iter().any(|a| a.manifest_url == manifest_url)
         {
@@ -954,6 +1108,7 @@ impl<H: HttpClient + 'static> AddonRepository<H> {
     /// Kotlin `moveAddon`. Returns whether the move happened.
     pub async fn move_addon(&self, from_index: usize, to_index: usize) -> Result<bool> {
         let mut inner = self.lock_inner();
+        self.check_editable_locked(&inner)?;
         if !self.can_edit_locked(&inner)
             || from_index >= inner.addons.len()
             || to_index >= inner.addons.len()
@@ -976,6 +1131,7 @@ impl<H: HttpClient + 'static> AddonRepository<H> {
     pub async fn set_addon_enabled(&self, manifest_url: &str, enabled: bool) -> Result<()> {
         let should_refresh = {
             let mut inner = self.lock_inner();
+            self.check_editable_locked(&inner)?;
             if !self.can_edit_locked(&inner) {
                 return Ok(());
             }
@@ -1650,8 +1806,11 @@ mod tests {
             .unwrap()
             .expect("pending payload stored");
         assert_eq!(
-            decode_pending_edits(&stored, &account()).len(),
-            1,
+            decode_pending_edits(&stored, &account()),
+            PendingDecode::Edits(vec![AddonEdit::set_enabled(
+                "https://a.example/manifest.json",
+                false
+            )]),
             "pending payload round-trips for the same account"
         );
 
@@ -1748,5 +1907,369 @@ mod tests {
         rig.repo.on_profile_changed(2).await.unwrap();
         tokio::time::sleep(Duration::from_millis(700)).await;
         assert!(rig.transport.pushes().is_empty(), "stale push cancelled by reset");
+    }
+}
+
+#[cfg(test)]
+mod unreadable_gate_tests {
+    //! Design §3.3: unreadable local payloads are preserved
+    //! untouched, edits and pushes are refused (including
+    //! after a restart), and repairing the bytes clears the
+    //! block. Kotlin's silent pending-drop / tolerant parsing
+    //! are deliberate divergences here.
+
+    use super::*;
+    use crate::sync::{encode_pending_edits, AddonSyncTransport};
+    use ruvio_net::MockHttpClient;
+    use ruvio_storage::{KeyValueStore, MemoryStore};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+    #[derive(Clone)]
+    struct StubProfiles;
+    impl AddonProfileProvider for StubProfiles {
+        fn active_profile_id(&self) -> i64 {
+            1
+        }
+        fn active_profile(&self) -> Option<(i64, bool)> {
+            Some((1, false))
+        }
+    }
+
+    #[derive(Clone)]
+    struct StubAccount(Option<AddonAccount>);
+    impl AddonAccountProvider for StubAccount {
+        fn current_account(&self) -> Option<AddonAccount> {
+            self.0.clone()
+        }
+    }
+
+    #[derive(Default)]
+    struct CountingTransport {
+        pull: Mutex<Option<(Vec<AddonRow>, Option<usize>)>>,
+        pulls: AtomicUsize,
+        pushes: AtomicUsize,
+    }
+
+    #[async_trait]
+    impl AddonSyncTransport for CountingTransport {
+        async fn pull_rows(
+            &self,
+            _profile_id: i64,
+        ) -> Result<(Vec<AddonRow>, Option<usize>)> {
+            self.pulls.fetch_add(1, Ordering::SeqCst);
+            Ok(self.pull.lock().unwrap().clone().unwrap_or_default())
+        }
+        async fn push_rows(&self, _profile_id: i64, _rows: &[AddonRow]) -> Result<()> {
+            self.pushes.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        }
+    }
+
+    /// Storage whose URL/enabled reads can be switched to
+    /// failing, counting every save (to prove blocked flows
+    /// never overwrite the stored bytes).
+    struct FlakyStorage {
+        inner: KvAddonStorage,
+        fail_urls: Arc<AtomicBool>,
+        fail_enabled: Arc<AtomicBool>,
+        saves: Arc<AtomicUsize>,
+    }
+
+    #[async_trait]
+    impl AddonStorage for FlakyStorage {
+        async fn load_installed_urls(&self, profile_id: i64) -> Result<Vec<String>> {
+            if self.fail_urls.load(Ordering::SeqCst) {
+                anyhow::bail!("injected urls read failure");
+            }
+            self.inner.load_installed_urls(profile_id).await
+        }
+        async fn save_installed_urls(&self, profile_id: i64, urls: &[String]) -> Result<()> {
+            self.saves.fetch_add(1, Ordering::SeqCst);
+            self.inner.save_installed_urls(profile_id, urls).await
+        }
+        async fn load_enabled_states(&self, profile_id: i64) -> Result<Vec<(String, bool)>> {
+            if self.fail_enabled.load(Ordering::SeqCst) {
+                anyhow::bail!("injected enabled read failure");
+            }
+            self.inner.load_enabled_states(profile_id).await
+        }
+        async fn save_enabled_states(
+            &self,
+            profile_id: i64,
+            states: &[(String, bool)],
+        ) -> Result<()> {
+            self.saves.fetch_add(1, Ordering::SeqCst);
+            self.inner.save_enabled_states(profile_id, states).await
+        }
+        async fn load_pending_edits(&self, profile_id: i64) -> Result<Option<String>> {
+            self.inner.load_pending_edits(profile_id).await
+        }
+        async fn save_pending_edits(
+            &self,
+            profile_id: i64,
+            payload: Option<&str>,
+        ) -> Result<()> {
+            self.saves.fetch_add(1, Ordering::SeqCst);
+            self.inner.save_pending_edits(profile_id, payload).await
+        }
+    }
+
+    fn account() -> AddonAccount {
+        AddonAccount {
+            user_id: "u1".into(),
+            server: "https://api.example.test".into(),
+        }
+    }
+
+    fn repo_over(
+        storage: Arc<dyn AddonStorage>,
+        account: Option<AddonAccount>,
+        transport: Arc<CountingTransport>,
+    ) -> AddonRepository<Arc<MockHttpClient>> {
+        AddonRepository::new(
+            storage,
+            AddonHttpClient::with_http(Arc::new(MockHttpClient::new())),
+            Arc::new(StubAccount(account)),
+            Arc::new(StubProfiles),
+            transport,
+        )
+    }
+
+    const URL_A: &str = "https://a.example/manifest.json";
+    const URL_B: &str = "https://b.example/manifest.json";
+    const PENDING_KEY: &str = "addons_pending_addon_edits_1";
+    const URLS_KEY: &str = "addons_installed_manifest_urls_1";
+
+    #[tokio::test]
+    async fn unreadable_pending_blocks_edits_and_push_across_restart_until_repaired() {
+        let store: Arc<dyn KeyValueStore> = Arc::new(MemoryStore::new());
+        let storage: Arc<dyn AddonStorage> =
+            Arc::new(KvAddonStorage::new(store.clone()));
+        storage
+            .save_installed_urls(1, &[URL_A.to_string(), URL_B.to_string()])
+            .await
+            .unwrap();
+        storage
+            .save_enabled_states(
+                1,
+                &[(URL_A.into(), false), (URL_B.into(), false)],
+            )
+            .await
+            .unwrap();
+        let corrupt = "{not json at all";
+        store.put(PENDING_KEY, corrupt).await.unwrap();
+        let urls_before = store.get(URLS_KEY).await.unwrap();
+
+        let transport = Arc::new(CountingTransport::default());
+        *transport.pull.lock().unwrap() = Some((
+            vec![AddonRow::new(URL_A), AddonRow::new(URL_B)],
+            Some(2),
+        ));
+        let repo = repo_over(storage.clone(), Some(account()), transport.clone());
+
+        // Load: rows read fine, pending payload is unreadable.
+        repo.initialize().await.unwrap();
+        assert!(repo.is_payload_unreadable());
+        assert_eq!(repo.unreadable_reason(), Some("pending_addon_edits"));
+        assert_eq!(repo.addons().len(), 2);
+        assert!(repo.pending_edits().await.is_empty());
+
+        // Attempted edits all refuse with payload_unreadable.
+        for attempt in [
+            repo.set_addon_enabled(URL_A, true).await.unwrap_err(),
+            repo.remove_addon(URL_A).await.unwrap_err(),
+            repo.move_addon(0, 1).await.unwrap_err(),
+            repo.add_addon("https://c.example").await.unwrap_err(),
+        ] {
+            assert!(
+                attempt.to_string().contains("payload_unreadable"),
+                "edit must refuse with payload_unreadable: {attempt}"
+            );
+        }
+
+        // Pull still fetches, but applying/pushing is refused.
+        let err = repo.pull_from_server(1).await.unwrap_err();
+        assert!(err.to_string().contains("payload_unreadable"), "{err}");
+        assert_eq!(transport.pulls.load(Ordering::SeqCst), 1, "pull fetched");
+        assert_eq!(transport.pushes.load(Ordering::SeqCst), 0, "push refused");
+
+        // Stored bytes untouched.
+        assert_eq!(
+            store.get(PENDING_KEY).await.unwrap().as_deref(),
+            Some(corrupt)
+        );
+        assert_eq!(store.get(URLS_KEY).await.unwrap(), urls_before);
+
+        // Restart (fresh manager, same storage): still blocked.
+        let transport2 = Arc::new(CountingTransport::default());
+        *transport2.pull.lock().unwrap() = Some((
+            vec![AddonRow::new(URL_A), AddonRow::new(URL_B)],
+            Some(2),
+        ));
+        let repo2 = repo_over(storage.clone(), Some(account()), transport2.clone());
+        repo2.initialize().await.unwrap();
+        assert!(repo2.is_payload_unreadable(), "block survives restart");
+        assert!(repo2
+            .set_addon_enabled(URL_A, true)
+            .await
+            .unwrap_err()
+            .to_string()
+            .contains("payload_unreadable"));
+        assert_eq!(
+            store.get(PENDING_KEY).await.unwrap().as_deref(),
+            Some(corrupt),
+            "bytes still preserved after restart attempts"
+        );
+
+        // Repair the stored bytes: the block clears and the
+        // repaired pending edits load.
+        let repaired_edit = AddonEdit::set_enabled(URL_B, true);
+        let repaired = encode_pending_edits(
+            &account(),
+            std::slice::from_ref(&repaired_edit),
+        )
+        .expect("payload");
+        store.put(PENDING_KEY, &repaired).await.unwrap();
+        repo2.initialize().await.unwrap();
+        assert!(!repo2.is_payload_unreadable(), "repair clears the block");
+        assert_eq!(repo2.unreadable_reason(), None);
+        assert_eq!(repo2.pending_edits().await, vec![repaired_edit]);
+
+        // Edits work again.
+        repo2.set_addon_enabled(URL_A, true).await.unwrap();
+        assert_eq!(repo2.pending_edits().await.len(), 2);
+    }
+
+    #[tokio::test]
+    async fn unreadable_url_list_blocks_until_repaired() {
+        let store: Arc<dyn KeyValueStore> = Arc::new(MemoryStore::new());
+        store
+            .put(URLS_KEY, URL_A)
+            .await
+            .unwrap();
+        let flaky = Arc::new(FlakyStorage {
+            inner: KvAddonStorage::new(store.clone()),
+            fail_urls: Arc::new(AtomicBool::new(true)),
+            fail_enabled: Arc::new(AtomicBool::new(false)),
+            saves: Arc::new(AtomicUsize::new(0)),
+        });
+        let transport = Arc::new(CountingTransport::default());
+        let repo = repo_over(flaky.clone(), Some(account()), transport);
+
+        let err = repo.initialize().await.unwrap_err();
+        assert!(
+            err.to_string().contains("payload_unreadable"),
+            "load reports unreadable: {err}"
+        );
+        assert_eq!(repo.unreadable_reason(), Some("installed_manifest_urls"));
+        assert!(repo
+            .set_addon_enabled(URL_A, false)
+            .await
+            .unwrap_err()
+            .to_string()
+            .contains("payload_unreadable"));
+        assert!(repo
+            .add_addon("https://c.example")
+            .await
+            .unwrap_err()
+            .to_string()
+            .contains("payload_unreadable"));
+        assert_eq!(flaky.saves.load(Ordering::SeqCst), 0, "nothing overwritten");
+        assert_eq!(
+            store.get(URLS_KEY).await.unwrap().as_deref(),
+            Some(URL_A),
+            "stored bytes preserved"
+        );
+
+        // Repair (reads succeed again) + restart: loads, edits.
+        flaky.fail_urls.store(false, Ordering::SeqCst);
+        let repo2 = repo_over(
+            flaky.clone(),
+            Some(account()),
+            Arc::new(CountingTransport::default()),
+        );
+        repo2.initialize().await.unwrap();
+        assert!(!repo2.is_payload_unreadable());
+        assert_eq!(repo2.addons().len(), 1);
+        repo2.set_addon_enabled(URL_A, false).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn unreadable_enabled_states_block_until_repaired() {
+        let store: Arc<dyn KeyValueStore> = Arc::new(MemoryStore::new());
+        store.put(URLS_KEY, URL_A).await.unwrap();
+        let flaky = Arc::new(FlakyStorage {
+            inner: KvAddonStorage::new(store.clone()),
+            fail_urls: Arc::new(AtomicBool::new(false)),
+            fail_enabled: Arc::new(AtomicBool::new(true)),
+            saves: Arc::new(AtomicUsize::new(0)),
+        });
+        let repo = repo_over(
+            flaky.clone(),
+            Some(account()),
+            Arc::new(CountingTransport::default()),
+        );
+
+        let err = repo.initialize().await.unwrap_err();
+        assert!(err.to_string().contains("payload_unreadable"), "{err}");
+        assert_eq!(
+            repo.unreadable_reason(),
+            Some("installed_manifest_enabled_states")
+        );
+        assert!(repo
+            .remove_addon(URL_A)
+            .await
+            .unwrap_err()
+            .to_string()
+            .contains("payload_unreadable"));
+        assert_eq!(flaky.saves.load(Ordering::SeqCst), 0);
+        assert_eq!(store.get(URLS_KEY).await.unwrap().as_deref(), Some(URL_A));
+
+        flaky.fail_enabled.store(false, Ordering::SeqCst);
+        let repo2 = repo_over(
+            flaky.clone(),
+            Some(account()),
+            Arc::new(CountingTransport::default()),
+        );
+        repo2.initialize().await.unwrap();
+        assert!(!repo2.is_payload_unreadable());
+        repo2.remove_addon(URL_A).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn foreign_account_pending_is_readable_and_does_not_block() {
+        // Decodable payload owned by another account: Kotlin
+        // drops it silently — NOT the §3.3 unreadable case.
+        let store: Arc<dyn KeyValueStore> = Arc::new(MemoryStore::new());
+        let storage: Arc<dyn AddonStorage> =
+            Arc::new(KvAddonStorage::new(store.clone()));
+        storage
+            .save_installed_urls(1, &[URL_A.into()])
+            .await
+            .unwrap();
+        let foreign = AddonAccount {
+            user_id: "someone-else".into(),
+            server: "https://api.example.test".into(),
+        };
+        let payload = encode_pending_edits(
+            &foreign,
+            &[AddonEdit::remove(URL_A)],
+        )
+        .expect("payload");
+        store.put(PENDING_KEY, &payload).await.unwrap();
+
+        let transport = Arc::new(CountingTransport::default());
+        *transport.pull.lock().unwrap() =
+            Some((vec![AddonRow::new(URL_A)], Some(1)));
+        let repo = repo_over(storage, Some(account()), transport.clone());
+
+        repo.initialize().await.unwrap();
+        assert!(!repo.is_payload_unreadable());
+        assert!(repo.pending_edits().await.is_empty(), "foreign edits dropped");
+
+        repo.pull_from_server(1).await.unwrap();
+        assert_eq!(repo.addons().len(), 1, "foreign remove not applied");
+        assert_eq!(transport.pushes.load(Ordering::SeqCst), 0);
+        repo.set_addon_enabled(URL_A, false).await.unwrap();
     }
 }
