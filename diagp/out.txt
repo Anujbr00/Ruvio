@@ -1,0 +1,12 @@
+head: 0e1a8b17e46c59cb1a1d675d28922b21fe13cc58
+===== COMPILE =====
+compile exit: 1
+build/srcA/ParityMain.kt:110:30: error: unresolved reference 'encodeToJsonElement'.
+build/srcA/ParityMain.kt:1154:103: error: argument type mismatch: actual type is 'StoredWatchedItemGroup', but 'SerializationStrategy<StoredWatchedItemGroup>' was expected.
+build/srcA/ParityMain.kt:1154:103: error: no value passed for parameter 'value'.
+build/srcA/ParityMain.kt:1155:96: error: argument type mismatch: actual type is 'WatchedItem', but 'SerializationStrategy<WatchedItem>' was expected.
+build/srcA/ParityMain.kt:1155:96: error: no value passed for parameter 'value'.
+build/srcA/ParityMain.kt:1167:104: error: argument type mismatch: actual type is 'StoredWatchedAliasGroup', but 'SerializationStrategy<StoredWatchedAliasGroup>' was expected.
+build/srcA/ParityMain.kt:1167:104: error: no value passed for parameter 'value'.
+===== RUN =====
+no jar produced
