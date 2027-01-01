@@ -1,9 +1,10 @@
 # Phase 5 design — Debrid (read-only resolution first)
 
-Status: **approved for step 1 (2027-01-01)** with decisions:
+Status: **steps 1–2 implemented** (step 1 accepted; step 2
+approved 2027-01-01, verified 496/0/0) with decisions:
 Q2 device sign-in exempt from the mutations gate, Q3
 `unrestrict/link` mutating, Q4 API keys excluded from sync
-(preserved on replace) — see §6. Steps 2+ await approval.
+(preserved on replace) — see §6. Steps 3+ await approval.
 Phase 4 closed at step 8 (`docs/phase4-design.md`). Build-plan
 directive (`docs/Ruvio_build_plan_v3.md` §Phase order):
 
@@ -238,6 +239,16 @@ First implementation step, before any debrid runtime code:
   pre-fix import), run migration → entry moved to Secure,
   kv entry gone; (e) dirty-entry handling per spec;
   (f) tombstoned pending-auth key is not resurrected.
+- **Startup trigger (step 2 finding):** the rerun scrub above
+  only fires when a shell reruns the importer — `RuvioApp::open`
+  never did, so an existing migrated install would keep kv
+  plaintext indefinitely. `RuvioApp::open` now runs
+  `run_one_time_secret_kv_scrub` on the base store before the
+  `RehydratingStore` wrap: versioned marker
+  (`__ruvio_secret_kv_scrub_v1__`), manifested + pending-shaped
+  candidates, plan-first manifest, tombstone-safe, secure-wins
+  on Dirty/Foreign, marker written last (crash → idempotent
+  rerun). Whole-key marker entries are skipped (no plaintext).
 - **Runtime contract after step 1**: API keys and pending
   payloads are read from SecureStore under importer names
   (`debrid_<provider>_api_key_<pid>`,
@@ -503,7 +514,12 @@ applicable), totals read from CI, push to the phase branch.
 2. **Settings repository** (§3.4): per-field codec, SecureStore
    credential accessors by importer names, sync
    export/replace pure functions (Q4 stance), redacting
-   snapshot handling.
+   snapshot handling. **Done** (`ruvio-debrid::settings`,
+   496/0/0): includes pending-payload secure accessors, the
+   local-only `allow_account_mutations` gate storage (default
+   false), static sanitized errors, and deletion of the old
+   whole-snapshot blob persistence. One-time startup scrub
+   (§3.2) landed here with the app-open wiring test.
 3. **Provider clients, read-only surface** (§3.5): DTOs,
    validate/cache-check/info/cloud-list/link-mint endpoints,
    Torbox paging, token redaction. Executed-Kotlin DTO decode
