@@ -53,22 +53,30 @@ impl AddonRow {
 }
 
 /// Kotlin `sealed AddonEdit`. Serialized with the Kotlin
-/// `type` discriminator (`{"type":"Install",...}`), matching the
-/// stored pending-edits payloads written by the Kotlin app.
+/// `type` discriminator; kotlinx sealed polymorphism uses the
+/// subclass FQCN (no `@SerialName` on the subclasses), proven by
+/// the executed-Kotlin parity fixture `addons/sync-apply-edits`
+/// (a short `"Install"` discriminator fails Kotlin decode with
+/// "Serializer for subclass 'Install' is not found"). This is
+/// the format of stored pending-edits payloads.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub enum AddonEdit {
+    #[serde(rename = "com.nuvio.app.features.addons.AddonEdit.Install")]
     Install {
         url: String,
         name: String,
     },
+    #[serde(rename = "com.nuvio.app.features.addons.AddonEdit.Remove")]
     Remove {
         url: String,
     },
+    #[serde(rename = "com.nuvio.app.features.addons.AddonEdit.SetEnabled")]
     SetEnabled {
         url: String,
         enabled: bool,
     },
+    #[serde(rename = "com.nuvio.app.features.addons.AddonEdit.Move")]
     Move {
         url: String,
         anchor: String,
