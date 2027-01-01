@@ -1,0 +1,69 @@
+name: TEMP diag8 (delete after use)
+
+# Temporary diagnostic: surfaces cargo check/test failures and
+# test totals as CI annotations (sandbox cannot read run logs).
+# DELETE after use. Totals are read from this workflow's output.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  diag:
+    name: diag8 cargo check + test
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: phase0-check
+
+      - name: Install native libraries (eframe/winit)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libx11-dev libxcursor-dev libxrandr-dev libxi-dev \
+            libxkbcommon-dev libwayland-dev libegl1-mesa-dev
+
+      - name: cargo check (errors as annotations)
+        run: |
+          set +e
+          cargo check --workspace --all-targets --keep-going > check.log 2>&1
+          echo "CHECK_EXIT=$?" >> "$GITHUB_STEP_SUMMARY"
+          grep -E "^error(\[|:)" check.log | head -40 | while IFS= read -r line; do
+            echo "::error::CHECK $line"
+          done
+          grep -E "^error" -A3 check.log | head -120 | while IFS= read -r line; do
+            echo "::error::CHECKDETAIL $line"
+          done
+          tail -5 check.log
+
+      - name: cargo test (totals + failures as annotations)
+        run: |
+          set +e
+          cargo test --workspace --no-fail-fast > test.log 2>&1
+          TEST_EXIT=$?
+          echo "TEST_EXIT=$TEST_EXIT" >> "$GITHUB_STEP_SUMMARY"
+          passed=$(grep -oE "test result: ok\. [0-9]+ passed" test.log | awk '{s+=$5} END {print s+0}')
+          failed=$(grep -oE "[0-9]+ failed" test.log | awk '{s+=$1} END {print s+0}')
+          ignored=$(grep -oE "[0-9]+ ignored" test.log | awk '{s+=$1} END {print s+0}')
+          echo "::notice::TOTALS passed=$passed failed=$failed ignored=$ignored"
+          echo "TOTALS passed=$passed failed=$failed ignored=$ignored" >> "$GITHUB_STEP_SUMMARY"
+          grep -E "^test .* FAILED$" test.log | head -40 | while IFS= read -r line; do
+            echo "::error::TESTFAIL $line"
+          done
+          grep -E "^error(\[|:)" test.log | head -40 | while IFS= read -r line; do
+            echo "::error::TESTERR $line"
+          done
+          echo "diag done (test exit $TEST_EXIT)"
