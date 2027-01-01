@@ -314,6 +314,14 @@ case: a full-replace push):
   two injected callbacks (clear details cache, clear CW
   enrichment for the active profile); no Kotlin singletons.
 
+**Done 2027-01-01 (step 8):** as §4 step 8 note. Cache
+object lives in `ruvio-library` beside the progress
+repository; storage errors on load yield empty without
+decode-caching (Kotlin prefs reads cannot fail); the
+details-cache callback reaches the client's caches through
+an app-held slot (the settings repo lives
+inside `TmdbClient`, so no singleton is introduced).
+
 ### 3.9 Pre-step audit (2027-01-01, before step 1)
 
 **Addon push shape.** `ruvio-sync::push_addons` serialized
@@ -568,11 +576,43 @@ the phase branch only.
    spawned pull futures stay `Send` (no state guard across
    storage awaits; stale loads dropped by generation check).
    Totals 451/0/0 (CI-read).
+   *Pre-step-8 items (2027-01-01):* `push_addons`/`pull_addons`
+   are `pub(crate)` in `ruvio-sync` (sole caller: the manager's
+   pull→merge→persist→push cycle via
+   `SupabaseAddonSyncTransport`; direct push outside the cycle
+   is unreachable by construction). `AddonRow` + push-param
+   JSON (and `AddonEdit`/`applyEdits`) are now compared against
+   **executed Kotlin** (`sync-push-params`/`sync-apply-edits`
+   parity fixtures; verbatim `AddonSync.kt` staged with
+   compile-only networking shims, networking never executed).
+   That comparison caught and fixed a real divergence: the
+   Kotlin sealed `AddonEdit` discriminator is the subclass
+   FQCN, not the short variant name — Rust serde now renames
+   to the FQCNs. Addon sync stays disabled at app wiring
+   (`DisabledAddonSyncTransport`) and RB-3 stays open.
+   Totals 453/0/0 (CI-read).
+
 8. **CW enrichment cache + projection** (§3.7): importer
    mapping, cache port, overlay + pure projection,
    invalidation callbacks. Mirror
    `ContinueWatchingEnrichmentStorageTest` +
    `WatchProgressMetadataProjection` behaviours.
+   **Done 2027-01-01**: importer maps `nuvio_cw_enrichment`
+   with `""` prefix (`UNMAPPED_STORES` 14 → 13);
+   `ContinueWatchingEnrichmentCache` ported in
+   `ruvio-library::cw_enrichment` (AtomicU64 generation,
+   equal-payload write skip, `savedVersion`, legacy-key
+   removal, malformed = delete-and-treat-empty per Q8);
+   pure projection + `ProviderProgressMetadataOverlay` in
+   `ruvio-library::metadata_projection` (MetaDetails supplied
+   by caller; `needs_remote_metadata_enrichment` gates later
+   resolver fetches); `TmdbSettingsRepository::set_api_key`
+   fires two injected callbacks on key change only (details
+   cache clear via `TmdbClient::clear_caches`, CW
+   `clearAll(activeProfile)`), wired in `ruvio-app` (no
+   singletons). Kotlin cache/projection tests mirrored
+   (12 + 7) + settings callback test. Totals 473/0/0
+   (CI-read).
 9. *Optional, per Q5/Q6:* `AddonEventDispatcher` and/or
    `TmdbCollectionSourceResolver`.
 
