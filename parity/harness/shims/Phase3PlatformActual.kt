@@ -28,6 +28,3 @@ internal actual object EpisodeReleaseDatePlatform {
         DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS")
 }
 
-internal object ParityFakeClock {
-    var nowEpochMs: Long = 0L
-}

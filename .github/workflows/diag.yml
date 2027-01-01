@@ -20,13 +20,24 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq libgtk-3-dev libxkbcommon-dev libwayland-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxcb-shm0-dev libxcb-randr0-dev libgbm-dev libegl-dev libx11-dev libxrandr-dev libxi-dev libxcursor-dev libasound2-dev libudev-dev libdbus-1-dev pkg-config > /dev/null 2>&1 || true
-      - name: Rust check (capture)
+      - name: Rust check + test (capture)
         continue-on-error: true
         run: |
           mkdir -p diag
           {
             echo "===== CARGO CHECK ====="
-            cargo check --workspace --all-targets --keep-going 2>&1 | grep -E "^(error|warning: unused)" | head -200
+            cargo check --workspace --all-targets --keep-going > diag/check.log 2>&1
+            echo "check exit: $?"
+            grep -c "^error" diag/check.log || true
+            grep -A6 "^error" diag/check.log | head -250
+            echo "===== CARGO TEST ====="
+            cargo test --workspace --no-fail-fast > diag/test.log 2>&1
+            echo "test exit: $?"
+            grep -E "^test result:" diag/test.log | tail -40
+            echo "--- failures ---"
+            grep -E "^error|^failures:$|^    [a-z_:]+::" diag/test.log | head -120
+            echo "--- panics ---"
+            grep -B1 -A6 "panicked at" diag/test.log | head -200
           } > diag/rust.txt 2>&1 || true
           cat diag/rust.txt
       - name: Download kotlinc 2.4.10
