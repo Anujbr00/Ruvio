@@ -98,7 +98,7 @@ mod tests {
 
     #[test]
     fn required_names_merge_both_forms_trimmed() {
-        let catalog = catalog(
+        let catalog = make_catalog(
             vec![extra(" genre ", true, None), extra("year", false, None)],
             vec!["search", " ", ""],
         );
@@ -114,7 +114,7 @@ mod tests {
 
     #[test]
     fn genre_default_prefers_required_then_first() {
-        let catalog = catalog(
+        let catalog = make_catalog(
             vec![
                 extra("Genre", false, Some("  Drama ")),
                 extra("genre", true, Some("Action")),

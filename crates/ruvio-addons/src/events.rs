@@ -450,8 +450,8 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
-        let urls: Vec<&str> = mock
-            .requests()
+        let recorded = mock.requests();
+        let urls: Vec<&str> = recorded
             .iter()
             .skip(requests_before)
             .map(|r| r.url.as_str())
