@@ -204,3 +204,24 @@ future work.
   tokio runtime current (noop-waker poll loop, plain
   `#[test]`) at both the repository level and the app-wiring
   level (seeded CW snapshot must be gone after the call).
+
+## BL-7 — Availability failure overwrites final cache states with Unknown (Kotlin parity quirk)
+
+- **What:** `LocalDebridAvailabilityService.annotateCachedAvailability`
+  (Kotlin) marks every eligible hashed stream `UNKNOWN` when
+  the cache check fails — its failure branch has no
+  final-state guard, so a transient check failure overwrites
+  previously known `CACHED`/`NOT_CACHED` badges (name/size
+  included), even though the success branch carefully skips
+  final states. Ported bug-compatibly in Phase 5 step 7
+  (`availability.rs`, test-pinned:
+  `torbox_annotate_failure_marks_unknown_even_final`).
+  (Recorded at Phase 5 step 7 acceptance, 2027-01-01.)
+- **Proposed phase:** **UI/streams phase** — when availability
+  badges first wire to real stream rows, decide consciously:
+  keep Kotlin parity (current), or accept the divergence of
+  preserving final states on check failure (arguably what the
+  success branch intended). If Kotlin fixes upstream, follow.
+- **Risks:** low — `UNKNOWN` is non-final, so the next
+  successful check re-annotates; worst case is badges flicker
+  to unknown after a transient provider error.

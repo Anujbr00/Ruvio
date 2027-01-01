@@ -1105,6 +1105,53 @@ mod tests {
         }
     }
 
+    /// KV that succeeds `succeed_writes` writes, fails exactly
+    /// one write, then succeeds again — so a replace failure
+    /// mid-apply must roll back cleanly (TMDB precedent).
+    struct FailOnceKv {
+        inner: Arc<MemoryStore>,
+        succeed_writes: std::sync::atomic::AtomicUsize,
+        failed: std::sync::atomic::AtomicBool,
+    }
+
+    impl FailOnceKv {
+        fn gate_write(&self) -> ruvio_storage::StoreResult<()> {
+            use std::sync::atomic::Ordering;
+            if self.failed.load(Ordering::SeqCst) {
+                return Ok(());
+            }
+            if self.succeed_writes.fetch_sub(1, Ordering::SeqCst) == 0 {
+                self.failed.store(true, Ordering::SeqCst);
+                return Err(StoreError::Io(std::io::Error::new(
+                    std::io::ErrorKind::Other,
+                    "injected write failure",
+                )));
+            }
+            Ok(())
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl KeyValueStore for FailOnceKv {
+        async fn get(&self, key: &str) -> ruvio_storage::StoreResult<Option<String>> {
+            self.inner.get(key).await
+        }
+        async fn put(&self, key: &str, value: &str) -> ruvio_storage::StoreResult<()> {
+            self.gate_write()?;
+            self.inner.put(key, value).await
+        }
+        async fn remove(&self, key: &str) -> ruvio_storage::StoreResult<()> {
+            self.gate_write()?;
+            self.inner.remove(key).await
+        }
+        async fn clear(&self) -> ruvio_storage::StoreResult<()> {
+            self.inner.clear().await
+        }
+        async fn keys(&self) -> ruvio_storage::StoreResult<Vec<String>> {
+            self.inner.keys().await
+        }
+    }
+
     /// Provider keys land in SecureStore under the exact importer
     /// names (trimmed), blank clears, and no kv entry ever carries
     /// key material or even a provider-key name.
@@ -1511,5 +1558,126 @@ mod tests {
         // Unchanged set is a no-op (still stored once, same value).
         r.set_allow_account_mutations(true).await.unwrap();
         assert!(r.allow_account_mutations().await.unwrap());
+    }
+
+    /// Step 8 atomicity: a write failure partway through apply
+    /// rolls the kv sync fields back to their exact prior state;
+    /// SecureStore contents are untouched either way.
+    #[tokio::test]
+    async fn sync_replace_rolls_back_on_write_failure() {
+        let kv = Arc::new(MemoryStore::new());
+        let secure: Arc<dyn SecureStore> = Arc::new(InMemorySecureStore::default());
+        let seed = DebridSettingsRepository::new(kv.clone(), secure.clone(), 1);
+        seed.set_torbox_api_key(TB).await.unwrap();
+        seed.set_enabled(true).await.unwrap();
+        seed.set_instant_playback_preparation_limit(2).await.unwrap();
+        seed.set_stream_name_template("seed-name").await.unwrap();
+        let before = seed.export_to_sync_payload().await.unwrap();
+
+        let failing = DebridSettingsRepository::new(
+            Arc::new(FailOnceKv {
+                inner: kv.clone(),
+                succeed_writes: std::sync::atomic::AtomicUsize::new(2),
+                failed: std::sync::atomic::AtomicBool::new(false),
+            }),
+            secure.clone(),
+            1,
+        );
+        let err = failing
+            .replace_from_sync_payload(&json!({
+                "debrid_enabled": encode_sync_boolean(false),
+                "debrid_stream_name_template": encode_sync_string("remote-name"),
+            }))
+            .await
+            .unwrap_err();
+        assert!(!err.to_string().contains(TB), "{err}");
+
+        // Rollback restored the exact prior sync state.
+        let after = seed.export_to_sync_payload().await.unwrap();
+        assert_eq!(after, before);
+        let snap = seed.snapshot().await.unwrap();
+        assert!(snap.enabled);
+        assert_eq!(snap.stream_name_template, "seed-name");
+        assert_eq!(seed.api_key_for(TORBOX_ID).await.unwrap(), TB);
+    }
+
+    /// Step 8: a hostile payload can never turn on account
+    /// mutations (the gate key is local-only and not a sync key).
+    #[tokio::test]
+    async fn sync_replace_never_turns_on_mutations() {
+        let s = stores();
+        let r = repo(&s, 1);
+        r.set_torbox_api_key(TB).await.unwrap();
+        assert!(!r.allow_account_mutations().await.unwrap());
+
+        r.replace_from_sync_payload(&json!({
+            "debrid_allow_account_mutations": encode_sync_boolean(true),
+            "debrid_enabled": encode_sync_boolean(true),
+            "debrid_stream_name_template": encode_sync_string("remote-name"),
+        }))
+        .await
+        .unwrap();
+
+        assert!(
+            !r.allow_account_mutations().await.unwrap(),
+            "remote payload must not enable account mutations"
+        );
+        assert_eq!(
+            s.kv.get(&kv_key(1, KEY_ALLOW_ACCOUNT_MUTATIONS)).await.unwrap(),
+            None
+        );
+        assert!(!r
+            .export_to_sync_payload()
+            .await
+            .unwrap()
+            .to_string()
+            .contains(KEY_ALLOW_ACCOUNT_MUTATIONS));
+        // The replace itself applied its legitimate fields.
+        assert_eq!(
+            r.snapshot().await.unwrap().stream_name_template,
+            "remote-name"
+        );
+    }
+
+    /// Step 8: empty and malformed payloads never read, write,
+    /// or delete SecureStore keys — proven by running them
+    /// against an always-failing SecureStore.
+    #[tokio::test]
+    async fn sync_replace_empty_and_malformed_never_touch_secure() {
+        let s = stores();
+        let r = repo(&s, 1);
+        r.set_torbox_api_key(TB).await.unwrap();
+        let payload = format!(r#"{{"deviceCode":"{DEVICE}"}}"#);
+        r.save_pending_device_authorization(TORBOX_ID, &payload)
+            .await
+            .unwrap();
+        r.set_stream_name_template("seed").await.unwrap();
+
+        // Non-object payloads are rejected with storage untouched.
+        for bad in [json!([1, 2]), json!("x"), json!(42), Value::Null] {
+            assert!(r.replace_from_sync_payload(&bad).await.is_err(), "{bad}");
+        }
+        assert_eq!(r.snapshot().await.unwrap().stream_name_template, "seed");
+
+        // Empty payload through a repo whose SecureStore always
+        // fails: succeeds, proving replace never touches it.
+        let blind =
+            DebridSettingsRepository::new(s.kv.clone(), Arc::new(FailingSecure), 1);
+        blind.replace_from_sync_payload(&json!({})).await.unwrap();
+
+        // Secure contents survived every replace above; only kv
+        // sync fields reset to defaults.
+        assert_eq!(r.api_key_for(TORBOX_ID).await.unwrap(), TB);
+        assert_eq!(
+            r.load_pending_device_authorization(TORBOX_ID)
+                .await
+                .unwrap()
+                .as_deref(),
+            Some(payload.as_str())
+        );
+        assert_eq!(
+            r.snapshot().await.unwrap().stream_name_template,
+            DEFAULT_STREAM_NAME_TEMPLATE
+        );
     }
 }
