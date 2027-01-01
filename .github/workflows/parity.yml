@@ -114,7 +114,7 @@ jobs:
 
       - name: Compile parity harness (single invocation, common + platform sources)
         run: |
-          set -o pipefail
+          set +e
           SER_PLUGIN=$(find /tmp/kotlinc/lib -name 'kotlinx-serialization-compiler-plugin*.jar' | head -n 1)
           echo "serialization plugin: $SER_PLUGIN"
           COMMON_SOURCES=$(ls build/srcA/*.kt | paste -sd,)
@@ -126,13 +126,19 @@ jobs:
             -Xexpect-actual-classes \
             -Xcommon-sources="$COMMON_SOURCES" \
             build/srcA/*.kt build/srcB/*.kt -include-runtime -d build/parity.jar 2>&1 | tee build/build.log
+          rc=${PIPESTATUS[0]}
+          grep -E "error:" build/build.log | head -n 60 | sed 's/^/::error::/' || true
+          exit $rc
 
       - name: Run parity harness over fixtures
         if: success()
         run: |
-          set -o pipefail
+          set +e
           java -cp build/parity.jar:/tmp/jars/ser-json.jar:/tmp/jars/ser-core.jar:/tmp/jars/coroutines.jar \
             parityharness.ParityMainKt parity/fixtures build/gen 2>&1 | tee build/run.log
+          rc=${PIPESTATUS[0]}
+          grep -E "Exception|error:" build/run.log | head -n 30 | sed 's/^/::error::/' || true
+          exit $rc
           ls -laR build/gen
 
       - name: Fail on any diff vs committed fixtures
