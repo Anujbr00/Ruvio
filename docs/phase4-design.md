@@ -346,10 +346,21 @@ parity test. Shapes are **not** fixed yet (sync phase).
 | `sync_push_provider_credentials` | `{provider, credential_json}` objects (`ProviderCredentialSync.kt:140-151`) | same objects | shape matches; no parity test → disabled |
 | `sync_push_home_catalog_settings` | adds `p_platform` (`HomeCatalogSettingsSyncService.kt:154-160`) | missing `p_platform` | differs → disabled |
 
-Pulls are read-only and unchanged. The sync engine records
-push errors in its report, so `sync_all` degrades to
-pull+merge until the sync phase re-enables domains one by one
-behind parity tests.
+**Pulls + engine (pre-step 2 addendum).** The 15 pull/cursor
+RPCs above are now disabled the same way (typed
+`SyncError::SyncDisabled`, before any RPC), and
+`SyncOrchestrator::sync_all` refuses with
+`SyncDisabled("sync_all")` before any pull/merge/write —
+pull row shapes and merge application have no executed-Kotlin
+parity yet, so the whole pull+merge write path is off until
+the sync phase. A test pins that local inputs stay unchanged.
+Callability audit: **no app/FFI/desktop/UI path can run the
+sync engine today** — no other crate depends on `ruvio-sync`
+and nothing references `SyncOrchestrator`/`sync_all` outside
+`ruvio-sync` and its tests. All 12 pushes, 15 pulls and the
+engine entry are recorded as release blocker **RB-3**
+(`docs/release-blockers.md`), assigned to the sync phase
+(Phase 6).
 
 **Q3 condition.** Kotlin TMDB callers prepare query values by
 trimming only — e.g. `searchCompanies` passes

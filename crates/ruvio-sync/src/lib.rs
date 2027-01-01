@@ -49,6 +49,8 @@ pub enum SyncError {
     SecretMarkerLeak,
     #[error("sync push disabled pending payload parity with Kotlin: {0}")]
     PushDisabled(&'static str),
+    #[error("sync pull/merge disabled pending payload parity with Kotlin: {0}")]
+    SyncDisabled(&'static str),
 }
 
 #[derive(Clone)]
@@ -255,6 +257,15 @@ impl SupabaseSyncClient {
         Err(anyhow::Error::new(SyncError::PushDisabled(domain)))
     }
 
+    /// Pull counterpart of [`Self::disabled`]: every pull/cursor
+    /// entry point (and the engine's pull+merge+write path) is
+    /// disabled the same way — the decoded row shapes have no
+    /// executed-Kotlin parity yet, so merged writes cannot be
+    /// trusted. See docs/release-blockers.md RB-3 (sync phase).
+    pub(crate) fn disabled_pull<T>(&self, domain: &'static str) -> Result<T> {
+        Err(anyhow::Error::new(SyncError::SyncDisabled(domain)))
+    }
+
     async fn rpc_checked(&self, name: &str, params: Value) -> Result<Value> {
         let text = params.to_string();
         if text.contains(ruvio_storage::SECRET_MARKER_PREFIX)
@@ -282,6 +293,7 @@ impl SupabaseSyncClient {
     // ---------- Library ----------
 
     pub async fn pull_library(&self, profile_id: i64, limit: i64, offset: i64) -> Result<Vec<LibraryItem>> {
+        self.disabled_pull("sync_pull_library")?;
         let value = self
             .supabase
             .rpc("sync_pull_library", json!({ "p_profile_id": profile_id, "p_limit": limit, "p_offset": offset }))
@@ -290,11 +302,13 @@ impl SupabaseSyncClient {
     }
 
     pub async fn library_delta_cursor(&self, profile_id: i64) -> Result<i64> {
+        self.disabled_pull("sync_get_library_delta_cursor")?;
         let value = self.supabase.rpc("sync_get_library_delta_cursor", json!({ "p_profile_id": profile_id })).await?;
         Ok(decode::decode_cursor(&value))
     }
 
     pub async fn pull_library_delta(&self, profile_id: i64, since_event_id: i64, limit: i64) -> Result<Value> {
+        self.disabled_pull("sync_pull_library_delta")?;
         self.supabase
             .rpc(
                 "sync_pull_library_delta",
@@ -331,11 +345,13 @@ impl SupabaseSyncClient {
     // ---------- Watched ----------
 
     pub async fn watched_delta_cursor(&self, profile_id: i64) -> Result<i64> {
+        self.disabled_pull("sync_get_watched_items_delta_cursor")?;
         let value = self.supabase.rpc("sync_get_watched_items_delta_cursor", json!({ "p_profile_id": profile_id })).await?;
         Ok(decode::decode_cursor(&value))
     }
 
     pub async fn pull_watched_delta(&self, profile_id: i64, since_event_id: i64, limit: i64) -> Result<Value> {
+        self.disabled_pull("sync_pull_watched_items_delta")?;
         self.supabase
             .rpc(
                 "sync_pull_watched_items_delta",
@@ -345,6 +361,7 @@ impl SupabaseSyncClient {
     }
 
     pub async fn pull_watched(&self, profile_id: i64, page: i64, page_size: i64) -> Result<Vec<WatchedItem>> {
+        self.disabled_pull("sync_pull_watched_items")?;
         let value = self
             .supabase
             .rpc("sync_pull_watched_items", json!({ "p_profile_id": profile_id, "p_page": page, "p_page_size": page_size }))
@@ -380,11 +397,13 @@ impl SupabaseSyncClient {
     // ---------- Watch progress ----------
 
     pub async fn progress_delta_cursor(&self, profile_id: i64) -> Result<i64> {
+        self.disabled_pull("sync_get_watch_progress_delta_cursor")?;
         let value = self.supabase.rpc("sync_get_watch_progress_delta_cursor", json!({ "p_profile_id": profile_id })).await?;
         Ok(decode::decode_cursor(&value))
     }
 
     pub async fn pull_progress_delta(&self, profile_id: i64, since_event_id: i64, limit: i64) -> Result<Value> {
+        self.disabled_pull("sync_pull_watch_progress_delta")?;
         self.supabase
             .rpc(
                 "sync_pull_watch_progress_delta",
@@ -394,6 +413,7 @@ impl SupabaseSyncClient {
     }
 
     pub async fn pull_progress(&self, profile_id: i64, since_last_watched: Option<i64>, limit: i64) -> Result<Vec<WatchProgressEntry>> {
+        self.disabled_pull("sync_pull_watch_progress")?;
         let mut params = json!({ "p_profile_id": profile_id, "p_limit": limit });
         if let Some(since) = since_last_watched {
             params["p_since_last_watched"] = json!(since);
@@ -432,6 +452,7 @@ impl SupabaseSyncClient {
 
     /// Pull addons from the `addons` table (AddonSync.pull).
     pub async fn pull_addons(&self, profile_id: i64) -> Result<Vec<ManagedAddon>> {
+        self.disabled_pull("pull_addons")?;
         let value = self
             .supabase
             .select("addons", &format!("select=*&profile_id=eq.{profile_id}&order=sort_order.asc"))
@@ -456,6 +477,7 @@ impl SupabaseSyncClient {
     // ---------- Collections ----------
 
     pub async fn pull_collections(&self, profile_id: i64) -> Result<Value> {
+        self.disabled_pull("sync_pull_collections")?;
         self.supabase.rpc("sync_pull_collections", json!({ "p_profile_id": profile_id })).await
     }
 
@@ -474,6 +496,7 @@ impl SupabaseSyncClient {
     // ---------- Calendar ----------
 
     pub async fn pull_calendar_series(&self, profile_id: i64, since: Option<&str>) -> Result<Value> {
+        self.disabled_pull("sync_pull_calendar_series")?;
         let mut params = json!({ "p_profile_id": profile_id });
         if let Some(since) = since {
             params["p_since"] = json!(since);
@@ -495,6 +518,7 @@ impl SupabaseSyncClient {
     // ---------- Media servers ----------
 
     pub async fn pull_media_servers(&self, profile_id: i64) -> Result<Value> {
+        self.disabled_pull("sync_pull_media_servers")?;
         self.supabase.rpc("sync_pull_media_servers", json!({ "p_profile_id": profile_id })).await
     }
 
@@ -516,6 +540,7 @@ impl SupabaseSyncClient {
     /// key…) — the sync layer treats them as secrets and only forwards them
     /// to `SecureStore`. Ports ProviderCredentialSync.
     pub async fn pull_provider_credentials(&self, profile_id: i64) -> Result<Vec<(String, String)>> {
+        self.disabled_pull("sync_pull_provider_credentials")?;
         let value = self.supabase.rpc("sync_pull_provider_credentials", json!({ "p_profile_id": profile_id })).await?;
         Ok(decode::decode_credentials(&value))
     }
@@ -539,6 +564,7 @@ impl SupabaseSyncClient {
     // ---------- Home catalog settings ----------
 
     pub async fn pull_home_catalog_settings(&self, profile_id: i64) -> Result<Value> {
+        self.disabled_pull("sync_pull_home_catalog_settings")?;
         self.supabase.rpc("sync_pull_home_catalog_settings", json!({ "p_profile_id": profile_id })).await
     }
 

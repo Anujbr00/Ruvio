@@ -459,3 +459,77 @@ async fn push_addons_is_disabled_after_gate_before_any_network_call() {
         "addon push must be disabled pending AddonRow parity: {err:?}"
     );
 }
+
+// ---------- Phase 4 pre-step 2: pulls + engine disabled (RB-3) ----------
+
+async fn expect_sync_disabled<T: std::fmt::Debug>(res: anyhow::Result<T>, domain: &str) {
+    let err = res.unwrap_err();
+    assert!(
+        matches!(err.downcast_ref::<SyncError>(), Some(SyncError::SyncDisabled(d)) if *d == domain),
+        "expected SyncDisabled({domain}), got {err:?}"
+    );
+}
+
+#[tokio::test]
+async fn pulls_are_disabled_with_typed_error_before_network() {
+    // Gate open (migration complete): every pull/cursor entry
+    // point refuses with the typed disabled error before any RPC
+    // (the default backend is unreachable; a network attempt
+    // would surface a transport error instead).
+    let store = Arc::new(MemoryStore::new());
+    write_migration_state(store.as_ref(), &MigrationState::Complete)
+        .await
+        .unwrap();
+    let client = client_with_gate(store);
+
+    expect_sync_disabled(client.pull_library(1, 10, 0).await, "sync_pull_library").await;
+    expect_sync_disabled(client.library_delta_cursor(1).await, "sync_get_library_delta_cursor").await;
+    expect_sync_disabled(client.pull_library_delta(1, 0, 10).await, "sync_pull_library_delta").await;
+    expect_sync_disabled(client.watched_delta_cursor(1).await, "sync_get_watched_items_delta_cursor").await;
+    expect_sync_disabled(client.pull_watched_delta(1, 0, 10).await, "sync_pull_watched_items_delta").await;
+    expect_sync_disabled(client.pull_watched(1, 1, 10).await, "sync_pull_watched_items").await;
+    expect_sync_disabled(client.progress_delta_cursor(1).await, "sync_get_watch_progress_delta_cursor").await;
+    expect_sync_disabled(client.pull_progress_delta(1, 0, 10).await, "sync_pull_watch_progress_delta").await;
+    expect_sync_disabled(client.pull_progress(1, None, 10).await, "sync_pull_watch_progress").await;
+    expect_sync_disabled(client.pull_addons(1).await, "pull_addons").await;
+    expect_sync_disabled(client.pull_collections(1).await, "sync_pull_collections").await;
+    expect_sync_disabled(client.pull_calendar_series(1, None).await, "sync_pull_calendar_series").await;
+    expect_sync_disabled(client.pull_media_servers(1).await, "sync_pull_media_servers").await;
+    expect_sync_disabled(client.pull_provider_credentials(1).await, "sync_pull_provider_credentials").await;
+    expect_sync_disabled(client.pull_home_catalog_settings(1).await, "sync_pull_home_catalog_settings").await;
+}
+
+#[tokio::test]
+async fn sync_all_is_disabled_and_local_data_stays_unchanged() {
+    use ruvio_sync::engine::SyncCursors;
+    use ruvio_sync::SyncOrchestrator;
+
+    let store = Arc::new(MemoryStore::new());
+    write_migration_state(store.as_ref(), &MigrationState::Complete)
+        .await
+        .unwrap();
+    let orchestrator = SyncOrchestrator::new(client_with_gate(store));
+
+    let library = vec![ruvio_models::LibraryItem::default()];
+    let watched = vec![ruvio_models::WatchedItem::default()];
+    let progress = vec![ruvio_models::WatchProgressEntry::default()];
+    let before = (library.clone(), watched.clone(), progress.clone());
+
+    let err = orchestrator
+        .sync_all(1, &library, &watched, &progress, SyncCursors::default())
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(
+            err.downcast_ref::<SyncError>(),
+            Some(SyncError::SyncDisabled("sync_all"))
+        ),
+        "sync_all must refuse before any pull/merge/write: {err:?}"
+    );
+
+    // Local data is untouched: the engine returns no merged state
+    // and the caller's slices are exactly as passed in.
+    assert_eq!(library, before.0);
+    assert_eq!(watched, before.1);
+    assert_eq!(progress, before.2);
+}

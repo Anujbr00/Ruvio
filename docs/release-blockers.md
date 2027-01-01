@@ -89,3 +89,47 @@ Two Phase-3 findings recorded there (no mappings changed):
 - Full sync wiring (pull/push/delta application) is a later
   phase; until then the Phase-2 migration gate remains the
   protection against pushing over unimported legacy data.
+
+## RB-3 — Sync pushes/pulls disabled pending payload parity (sync phase)
+
+- **What:** all 12 push/delete RPCs and all 15 pull/cursor RPCs
+  in `crates/ruvio-sync/src/lib.rs`, plus the
+  `SyncOrchestrator::sync_all` pull+merge+write path, return
+  typed errors (`SyncError::PushDisabled` /
+  `SyncError::SyncDisabled`) before any network call.
+- **Assigned to:** the **sync phase** (Phase 6, Nuvio login and
+  sync). Recorded at Phase 4 pre-step 2 (2027-01-01).
+- **Why it blocks release:** without sync, accounts cannot roam
+  library/watched/progress/addons/etc. between devices — a
+  core account feature. The disables exist because payload
+  shapes and merge application have no executed-Kotlin parity
+  yet (see the per-RPC audit table in `docs/phase4-design.md`
+  §3.9); shipping the current shapes would corrupt server
+  state with misshapen rows.
+- **Disabled pushes/deletes (12):** `sync_push_library_items`,
+  `sync_delete_library_items`, `sync_push_watched_items`,
+  `sync_delete_watched_items`, `sync_push_watch_progress`,
+  `sync_delete_watch_progress`, `sync_push_addons`,
+  `sync_push_collections`, `sync_push_calendar_series`,
+  `sync_push_media_servers`, `sync_push_provider_credentials`,
+  `sync_push_home_catalog_settings`.
+- **Disabled pulls/cursors (15):** `sync_pull_library`,
+  `sync_get_library_delta_cursor`, `sync_pull_library_delta`,
+  `sync_get_watched_items_delta_cursor`,
+  `sync_pull_watched_items_delta`, `sync_pull_watched_items`,
+  `sync_get_watch_progress_delta_cursor`,
+  `sync_pull_watch_progress_delta`, `sync_pull_watch_progress`,
+  `pull_addons` (table select), `sync_pull_collections`,
+  `sync_pull_calendar_series`, `sync_pull_media_servers`,
+  `sync_pull_provider_credentials`,
+  `sync_pull_home_catalog_settings`. Plus
+  `SyncOrchestrator::sync_all` (engine entry).
+- **Callability today:** none — no app/FFI/desktop/UI path
+  references `ruvio-sync` (no crate depends on it); the engine
+  is reachable only from `ruvio-sync`'s own tests. The typed
+  disables are defense in depth so that changes the moment a
+  caller is wired.
+- **Done when:** per domain, the Kotlin-shaped payload (push)
+  / row decode (pull) and merge rules are implemented behind
+  executed-Kotlin parity tests, and the domain is re-enabled
+  (typed error removed) domain by domain in the sync phase.

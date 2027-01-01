@@ -65,6 +65,13 @@ impl SyncOrchestrator {
         local_progress: &[WatchProgressEntry],
         since: SyncCursors,
     ) -> Result<(SyncReport, MergedState, SyncCursors)> {
+        // Disabled (Phase 4 pre-step 2, RB-3): pull shapes and merge
+        // application have no executed-Kotlin parity yet, so the
+        // pull+merge write path must not run. Typed error before
+        // any pull/push; local inputs are never touched. Re-enable
+        // per domain in the sync phase behind parity tests.
+        self.client.disabled_pull("sync_all")?;
+        #[allow(unreachable_code)]
         let mut report = SyncReport::default();
         let mut cursors = since;
 
