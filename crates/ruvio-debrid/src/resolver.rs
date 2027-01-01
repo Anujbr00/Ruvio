@@ -1448,7 +1448,7 @@ mod tests {
                     "id": "X1",
                     "status": "downloaded",
                     "links": ["https://dl.example/f.mkv"],
-                    "files": [{"id": 1, "path": "/f.mkv", "bytes": 10, "selected": 1}]
+                    "files": [{"id": 1, "path": "/movie.mkv", "bytes": 10, "selected": 1}]
                 }),
             ),
         );
@@ -1945,7 +1945,7 @@ mod tests {
                     "id": "X1",
                     "status": "downloaded",
                     "links": ["https://dl.example/f.mkv"],
-                    "files": [{"id": 1, "path": "/f.mkv", "bytes": 10, "selected": 1}]
+                    "files": [{"id": 1, "path": "/movie.mkv", "bytes": 10, "selected": 1}]
                 }),
             )
             .delay(Duration::from_secs(5)),
@@ -2448,7 +2448,7 @@ mod tests {
             None,
             clock,
         ));
-        let streams = vec![local_torrent_stream("one"), local_torrent_stream("two")];
+        let streams = vec![local_torrent_stream("movie.mkv"), local_torrent_stream("movie.mkv")];
 
         // limit 0 → nothing, no HTTP.
         let prep0 = InstantPlaybackPreparer::new(resolver.clone(), allow());
