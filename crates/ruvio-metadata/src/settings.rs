@@ -458,7 +458,41 @@ impl TmdbSettingsRepository {
     /// then applies typed entries present in the payload.
     /// `tmdb_api_key` in the payload is ignored, and the
     /// SecureStore key is never read or written here.
+    ///
+    /// Atomic (Phase 4 step 3 pre-check): the current sync-key
+    /// values are snapshotted first; if applying the replace
+    /// fails partway, the snapshot is restored so a failed
+    /// replace leaves storage untouched (Kotlin's Android
+    /// actual applies one editor transaction). Rollback is
+    /// best-effort — a store that also fails during restore
+    /// can still leave partial state — but single write
+    /// failures roll back cleanly (tested with a fail-once kv).
     pub async fn replace_from_sync_payload(&self, payload: &Value) -> Result<()> {
+        let mut backup: Vec<(&str, Option<String>)> =
+            Vec::with_capacity(SYNC_BOOL_KEYS.len() + 1);
+        for key in SYNC_BOOL_KEYS.iter().chain(std::iter::once(&KEY_LANGUAGE)) {
+            backup.push((key, self.kv.get(&self.kv_key(key)).await?));
+        }
+        match self.apply_replace(payload).await {
+            Ok(()) => Ok(()),
+            Err(err) => {
+                for (key, old) in backup {
+                    let kv_key = self.kv_key(key);
+                    match old {
+                        Some(value) => {
+                            let _ = self.kv.put(&kv_key, &value).await;
+                        }
+                        None => {
+                            let _ = self.kv.remove(&kv_key).await;
+                        }
+                    }
+                }
+                Err(err)
+            }
+        }
+    }
+
+    async fn apply_replace(&self, payload: &Value) -> Result<()> {
         for key in SYNC_BOOL_KEYS {
             self.kv.remove(&self.kv_key(key)).await?;
         }
@@ -714,6 +748,102 @@ mod tests {
         assert_eq!(preferred_age_rating_regions("en-US"), ["US", "GB"]);
         assert_eq!(preferred_age_rating_regions("xx"), ["US", "GB"]);
         assert_eq!(preferred_age_rating_regions(""), ["US", "GB"]);
+    }
+
+    /// A write failure mid-replace rolls back to the
+    /// pre-replace state (atomic replace).
+    #[tokio::test]
+    async fn sync_replace_failure_midway_rolls_back() {
+        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+        /// kv double delegating to MemoryStore but failing
+        /// exactly one write after `succeed_writes` successes.
+        struct FailOnceKv {
+            inner: MemoryStore,
+            succeed_writes: AtomicUsize,
+            failed: AtomicBool,
+        }
+
+        impl FailOnceKv {
+            async fn gate_write(&self) -> ruvio_storage::StoreResult<()> {
+                if self.failed.load(Ordering::SeqCst) {
+                    return Ok(());
+                }
+                if self.succeed_writes.fetch_sub(1, Ordering::SeqCst) == 0 {
+                    self.failed.store(true, Ordering::SeqCst);
+                    return Err(StoreError::Io(std::io::Error::new(
+                        std::io::ErrorKind::Other,
+                        "injected write failure",
+                    )));
+                }
+                Ok(())
+            }
+        }
+
+        #[async_trait::async_trait]
+        impl KeyValueStore for FailOnceKv {
+            async fn get(&self, key: &str) -> ruvio_storage::StoreResult<Option<String>> {
+                self.inner.get(key).await
+            }
+            async fn put(&self, key: &str, value: &str) -> ruvio_storage::StoreResult<()> {
+                self.gate_write().await?;
+                self.inner.put(key, value).await
+            }
+            async fn remove(&self, key: &str) -> ruvio_storage::StoreResult<()> {
+                self.gate_write().await?;
+                self.inner.remove(key).await
+            }
+            async fn clear(&self) -> ruvio_storage::StoreResult<()> {
+                self.inner.clear().await
+            }
+            async fn keys(&self) -> ruvio_storage::StoreResult<Vec<String>> {
+                self.inner.keys().await
+            }
+        }
+
+        let inner = MemoryStore::new();
+        // Seed importer-style state directly (bypassing the gate).
+        inner.put("settings_tmdb_enabled_1", "true").await.unwrap();
+        inner.put("settings_tmdb_language_1", "fr").await.unwrap();
+        inner.put("settings_tmdb_use_trailers_1", "false").await.unwrap();
+        inner.put("settings_unrelated_1", "keep").await.unwrap();
+
+        // Fail on the 3rd write (midway through the removes).
+        let kv: Arc<dyn KeyValueStore> = Arc::new(FailOnceKv {
+            inner,
+            succeed_writes: AtomicUsize::new(2),
+            failed: AtomicBool::new(false),
+        });
+        let secure: Arc<dyn SecureStore> = Arc::new(InMemorySecureStore::default());
+        let failing =
+            TmdbSettingsRepository::new(kv.clone(), secure.clone(), 1, BUNDLED.into());
+        let before = failing.snapshot().await.unwrap();
+
+        let err = failing
+            .replace_from_sync_payload(&json!({
+                "tmdb_enabled": encode_sync_boolean(false),
+                "tmdb_language": encode_sync_string("de"),
+                "tmdb_use_trailers": encode_sync_boolean(true),
+            }))
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("injected write failure"), "{err}");
+
+        // Storage is exactly as before the failed replace.
+        assert_eq!(failing.snapshot().await.unwrap(), before);
+        assert_eq!(
+            kv.get("settings_tmdb_enabled_1").await.unwrap().as_deref(),
+            Some("true")
+        );
+        assert_eq!(
+            kv.get("settings_tmdb_language_1").await.unwrap().as_deref(),
+            Some("fr")
+        );
+        assert_eq!(
+            kv.get("settings_unrelated_1").await.unwrap().as_deref(),
+            Some("keep")
+        );
+        assert_eq!(kv.keys().await.unwrap().len(), 4, "no keys added or lost");
     }
 
     #[tokio::test]
