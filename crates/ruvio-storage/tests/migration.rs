@@ -57,10 +57,27 @@ fn secret_classification_uses_segments() {
         "auth_token",
         "provider_credentials_trakt",
         "refreshToken",
+        // Phase 5 step 1: debrid token-bearing keys.
+        "debrid_torbox_api_key_1",
+        "debrid_premiumize_api_key_1",
+        "debrid_real_debrid_api_key_1",
+        "debrid_someprovider_api_key_2",
+        "debrid_pending_device_authorization_torbox_1",
+        "debrid_pending_device_authorization_premiumize_2",
+        "deviceCode",
     ] {
         assert!(is_secret_key(secret), "{secret} should be secret");
     }
-    for plain in ["author_name", "shipping_address", "library_1", "settings_theme", "pinterest_id"] {
+    for plain in [
+        "author_name",
+        "shipping_address",
+        "library_1",
+        "settings_theme",
+        "pinterest_id",
+        "debrid_enabled_1",
+        "debrid_stream_name_template_1",
+        "debrid_preferred_resolver_provider_id_1",
+    ] {
         assert!(!is_secret_key(plain), "{plain} should not be secret");
     }
 }
@@ -849,4 +866,136 @@ async fn fresh_install_ruvio_files_are_not_legacy_and_platform_gate() {
             .unwrap();
         assert_sync_allowed_for_platform(&store, Some(&dir)).await.unwrap();
     }
+}
+
+/// Phase 5 step 1: every debrid token-bearing key imports to
+/// the SecureStore only (API keys whole-key; pending device
+/// authorizations whole-key after the `authorization`
+/// classifier segment; URL-embedded template secrets extracted
+/// with markers). Non-secret settings land in kv; no token
+/// substring appears anywhere in kv; rerun is idempotent.
+#[tokio::test]
+async fn debrid_keys_import_to_secure_only() {
+    let tmp = TempDir::new();
+    let dir = legacy_dir(&tmp);
+    write_store(
+        &dir,
+        "nuvio_debrid_settings.json",
+        r#"{
+            "debrid_enabled_1": true,
+            "debrid_torbox_api_key_1": "TORBOXSECRET",
+            "debrid_premiumize_api_key_1": "PREMIUMIZESECRET",
+            "debrid_real_debrid_api_key_1": "RDSECRET",
+            "debrid_pending_device_authorization_torbox_1": "{\"providerId\":\"torbox\",\"deviceCode\":\"TORBOXDEVICESECRET\",\"userCode\":\"U1\"}",
+            "debrid_pending_device_authorization_premiumize_1": "{\"providerId\":\"premiumize\",\"deviceCode\":\"PMDEVICESECRET\",\"userCode\":\"U2\"}",
+            "debrid_stream_name_template_1": "https://x.test/dl?api_key=TEMPLATESECRET&file=1",
+            "debrid_instant_playback_preparation_limit_1": 3
+        }"#,
+    );
+    let target = SqliteStore::open(tmp.file("dest.sqlite3")).await.unwrap();
+    let secure = InMemorySecureStore::default();
+
+    let report = import_legacy_dir(&dir, &target, &secure).await.unwrap();
+    assert!(report.complete, "report: {report:?}");
+
+    for (key, want) in [
+        ("debrid_torbox_api_key_1", "TORBOXSECRET"),
+        ("debrid_premiumize_api_key_1", "PREMIUMIZESECRET"),
+        ("debrid_real_debrid_api_key_1", "RDSECRET"),
+        (
+            "debrid_pending_device_authorization_torbox_1",
+            "{\"providerId\":\"torbox\",\"deviceCode\":\"TORBOXDEVICESECRET\",\"userCode\":\"U1\"}",
+        ),
+        (
+            "debrid_pending_device_authorization_premiumize_1",
+            "{\"providerId\":\"premiumize\",\"deviceCode\":\"PMDEVICESECRET\",\"userCode\":\"U2\"}",
+        ),
+        ("debrid_stream_name_template_1#api_key", "TEMPLATESECRET"),
+    ] {
+        assert_eq!(
+            secure.get(key).await.unwrap().as_deref(),
+            Some(want),
+            "secure[{key}]"
+        );
+    }
+
+    let kv_keys = target.keys().await.unwrap();
+    for present in [
+        "settings_debrid_enabled_1",
+        "settings_debrid_stream_name_template_1",
+        "settings_debrid_instant_playback_preparation_limit_1",
+    ] {
+        assert!(kv_keys.contains(&present.to_string()), "{present} in {kv_keys:?}");
+    }
+    for absent in [
+        "settings_debrid_torbox_api_key_1",
+        "settings_debrid_premiumize_api_key_1",
+        "settings_debrid_real_debrid_api_key_1",
+        "settings_debrid_pending_device_authorization_torbox_1",
+        "settings_debrid_pending_device_authorization_premiumize_1",
+    ] {
+        assert!(!kv_keys.contains(&absent.to_string()), "{absent} must not be in kv");
+    }
+    for key in &kv_keys {
+        let value = target.get(key).await.unwrap().unwrap();
+        for token in [
+            "TORBOXSECRET",
+            "PREMIUMIZESECRET",
+            "RDSECRET",
+            "TORBOXDEVICESECRET",
+            "PMDEVICESECRET",
+            "TEMPLATESECRET",
+        ] {
+            assert!(!value.contains(token), "{token} leaked into kv[{key}]");
+        }
+    }
+
+    // Rerun idempotent: 9 planned ops all skipped-existing.
+    let report2 = import_legacy_dir(&dir, &target, &secure).await.unwrap();
+    assert!(report2.complete);
+    assert_eq!(report2.skipped_existing, 9);
+    assert!(report2.store_counts.values().all(|&c| c == 0));
+}
+
+/// Phase 5 step 1 scrub: a pending-authorization payload that
+/// already sits in kv plaintext (written by a pre-fix import,
+/// here simulated as a foreign entry) is moved to SecureStore
+/// secure-first and deleted from kv on the next import.
+#[tokio::test]
+async fn debrid_pending_auth_foreign_kv_entry_is_scrubbed_on_import() {
+    let tmp = TempDir::new();
+    let dir = legacy_dir(&tmp);
+    let payload = r#"{"providerId":"torbox","deviceCode":"LEGACYDEVICESECRET"}"#;
+    let doc = format!(
+        r#"{{"debrid_pending_device_authorization_torbox_1": {payload:?}}}"#
+    );
+    write_store(&dir, "nuvio_debrid_settings.json", &doc);
+    let target = SqliteStore::open(tmp.file("dest.sqlite3")).await.unwrap();
+    let secure = InMemorySecureStore::default();
+    target
+        .put(
+            "settings_debrid_pending_device_authorization_torbox_1",
+            payload,
+        )
+        .await
+        .unwrap();
+
+    let report = import_legacy_dir(&dir, &target, &secure).await.unwrap();
+    assert!(report.complete, "report: {report:?}");
+    assert_eq!(
+        secure
+            .get("debrid_pending_device_authorization_torbox_1")
+            .await
+            .unwrap()
+            .as_deref(),
+        Some(payload)
+    );
+    assert!(
+        target
+            .get("settings_debrid_pending_device_authorization_torbox_1")
+            .await
+            .unwrap()
+            .is_none(),
+        "kv plaintext must be scrubbed"
+    );
 }

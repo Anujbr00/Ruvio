@@ -45,7 +45,12 @@
 //! delete + add), but a key whose current value no longer matches its
 //! manifested hash was edited by Ruvio itself and is **never**
 //! overwritten or deleted by a rerun ("dirty" preservation). Keys
-//! Ruvio created itself (never manifested) are likewise untouched.
+//! Ruvio created itself (never manifested) are likewise untouched
+//! — with one exception (Phase 5 step 1): kv copies of source keys
+//! the current classifier routes to SecureStore are scrubbed
+//! (stitched value moved secure-first, then kv plaintext deleted)
+//! on rerun, so a classifier tightening can never leave token
+//! material behind in kv.
 //! The manifest is written plan-first (before deletes/writes), so a
 //! crash mid-store still reconciles correctly on the next rerun.
 //!
@@ -331,9 +336,13 @@ pub const DROPPABLE_STORES: &[(&str, &str)] = &[
 
 /// Classify a key as secret material (G2): segment match (split on
 /// non-alphanumerics and camelCase humps) against
-/// token/password/passwd/pin/secret/credential/apikey/auth, or an
-/// `api_key`/`api-key` substring. Segment matching avoids false
-/// positives like `author` or `shipping`.
+/// token/password/passwd/pin/secret/credential/apikey/auth/
+/// authorization, or an `api_key`/`api-key` substring. Segment
+/// matching avoids false positives like `author` or `shipping`.
+/// (`authorization` joined the list in Phase 5 step 1: debrid
+/// pending-device-authorization payloads carry live device
+/// codes; a repo-wide key sweep confirmed no other Kotlin
+/// prefs key uses the segment.)
 pub fn is_secret_key(key: &str) -> bool {
     let lower = key.to_lowercase();
     if lower.contains("api_key") || lower.contains("api-key") {
@@ -375,6 +384,7 @@ pub fn is_secret_key(key: &str) -> bool {
                 | "credentials"
                 | "apikey"
                 | "auth"
+                | "authorization"
         )
     })
 }
@@ -831,6 +841,10 @@ fn classify(current: Option<&str>, manifested: Option<&String>, salt: &[u8]) -> 
 
 /// Apply one store's plan with reconciliation:
 /// 1. persist merged manifest plan-first (crash-safe),
+/// 1b. scrub reclassified sources (classifier change moved a
+///     key kv -> SecureStore): stitched kv value to SecureStore
+///     first, then delete the kv plaintext, all classes,
+///     tombstones respected (Phase 5 step 1),
 /// 2. delete manifested keys vanished from the source (unless dirty),
 /// 3. write absent/owned-different entries; never overwrite dirty or
 ///    foreign entries; secrets before their kv entry (plan order),
@@ -910,6 +924,46 @@ async fn apply_store_plan(
     manifest.stores.insert(store_name.to_string(), merged);
     save_manifest(target, manifest).await?;
 
+    // (1b) Scrub reclassified sources: a whole-key SecureStore
+    // op whose value still sits in kv under the old classifier
+    // (e.g. debrid pending-device-authorization before the
+    // `authorization` segment existed). Move secure-first —
+    // stitched, so marker-quoted secrets restore whole — then
+    // delete the kv plaintext. Applies to Owned/Dirty/Foreign
+    // kv entries alike: token material must not persist in kv
+    // under any reconciliation class (a runtime SecureStore
+    // value, Dirty/Foreign, still wins over the kv copy).
+    // Tombstoned sources are never resurrected. Crash-safe:
+    // plan-first manifest above plus secure-before-delete
+    // makes every interleaving converge on rerun.
+    let mut scrubbed = 0usize;
+    for op in &plan {
+        let PlannedWrite::Secure { key: source_key, .. } = op else {
+            continue;
+        };
+        if source_key.contains('#') {
+            continue; // derived secret op, not a whole-key move
+        }
+        let dest_key = format!("{prefix}{source_key}");
+        if old.deleted_kv.contains(&dest_key) {
+            continue;
+        }
+        let Some(kv_text) = target.get(&dest_key).await? else {
+            continue;
+        };
+        let secure_class = classify(
+            secure.get(source_key).await?.as_deref(),
+            old.secure.get(source_key),
+            salt,
+        );
+        if matches!(secure_class, DestClass::Absent | DestClass::Owned) {
+            let stitched = crate::stitch_value_text(&kv_text, secure).await?;
+            secure.put(source_key, &stitched).await?;
+            scrubbed += 1;
+        }
+        target.remove(&dest_key).await?;
+    }
+
     // (2) Deletions: manifested keys no longer in the source plan.
     for k in old.kv.keys() {
         if plan_kv.contains_key(k) {
@@ -957,6 +1011,11 @@ async fn apply_store_plan(
                 || tombstoned_sources
                     .iter()
                     .any(|src| key.starts_with(&format!("{src}#")))
+                // Reclassified source (kv -> whole-key secure):
+                // a kv tombstone for the source must also block
+                // the secure write, or a cleared key resurrects
+                // in SecureStore (Phase 5 step 1 audit finding).
+                || (!key.contains('#') && old.deleted_kv.contains(&format!("{prefix}{key}")))
         } else {
             old.deleted_kv.contains(key)
         };
@@ -1042,7 +1101,7 @@ async fn apply_store_plan(
     manifest.stores.insert(store_name.to_string(), fin);
     save_manifest(target, manifest).await?;
 
-    Ok((written, skipped, secret_ops))
+    Ok((written, skipped, secret_ops + scrubbed))
 }
 
 async fn fail(target: &dyn KeyValueStore, err: MigrationError) -> MigrationError {
@@ -1238,4 +1297,128 @@ pub async fn import_ruvio_kv_file(
         skipped_existing: skipped,
         unmapped_stores: Vec::new(),
     })
+}
+
+// ---- Phase 5 step 1 scrub tests (classifier-change migration) ----
+// These seed pre-fix-import destination state (kv plaintext +
+// manifest hashes) directly, which the post-fix classifier can
+// no longer produce through the public import path.
+#[cfg(test)]
+mod scrub_tests {
+    use super::*;
+    use crate::{InMemorySecureStore, MemoryStore};
+
+    const STORE: &str = "nuvio_debrid_settings";
+    const PREFIX: &str = "settings_";
+    const SRC: &str = "debrid_pending_device_authorization_torbox_1";
+    const PAYLOAD_V1: &str = r#"{"providerId":"torbox","deviceCode":"V1SECRET"}"#;
+    const PAYLOAD_V2: &str = r#"{"providerId":"torbox","deviceCode":"V2SECRET"}"#;
+
+    fn dest() -> String {
+        format!("{PREFIX}{SRC}")
+    }
+
+    fn doc_with(payload: &str) -> BTreeMap<String, serde_json::Value> {
+        BTreeMap::from([(SRC.to_string(), serde_json::Value::String(payload.to_string()))])
+    }
+
+    fn manifest_with(entry: StoreManifest) -> Manifest {
+        Manifest {
+            stores: BTreeMap::from([(STORE.to_string(), entry)]),
+        }
+    }
+
+    /// Owned (pre-fix import: kv text matches manifested hash of
+    /// the sanitized-at-the-time, i.e. raw, payload): scrub moves
+    /// it to SecureStore and deletes the kv plaintext.
+    #[tokio::test]
+    async fn scrub_moves_owned_kv_entry_to_secure() {
+        let target = MemoryStore::new();
+        let secure = InMemorySecureStore::default();
+        let salt = migration_salt(&secure).await.unwrap();
+        target.put(&dest(), PAYLOAD_V1).await.unwrap();
+
+        let mut entry = StoreManifest {
+            prefix: PREFIX.to_string(),
+            ..Default::default()
+        };
+        entry.kv.insert(dest(), hash_text(&salt, PAYLOAD_V1));
+        let mut manifest = manifest_with(entry);
+
+        let plan = build_plan(&doc_with(PAYLOAD_V1), PREFIX, false);
+        let (_, _, secret_ops) = apply_store_plan(
+            STORE,
+            PREFIX,
+            plan,
+            &target,
+            &secure,
+            &mut manifest,
+            &salt,
+        )
+        .await
+        .unwrap();
+
+        assert!(secret_ops >= 1, "scrub counts as a secret op");
+        assert_eq!(
+            secure.get(SRC).await.unwrap().as_deref(),
+            Some(PAYLOAD_V1)
+        );
+        assert!(target.get(&dest()).await.unwrap().is_none());
+    }
+
+    /// Dirty (runtime-edited kv plaintext differs from the
+    /// manifested hash): the runtime value is what moves to
+    /// SecureStore (source plan must not overwrite it), and the
+    /// kv plaintext is still deleted.
+    #[tokio::test]
+    async fn scrub_moves_dirty_kv_value_to_secure() {
+        let target = MemoryStore::new();
+        let secure = InMemorySecureStore::default();
+        let salt = migration_salt(&secure).await.unwrap();
+        target.put(&dest(), PAYLOAD_V2).await.unwrap();
+
+        let mut entry = StoreManifest {
+            prefix: PREFIX.to_string(),
+            ..Default::default()
+        };
+        entry.kv.insert(dest(), hash_text(&salt, PAYLOAD_V1));
+        let mut manifest = manifest_with(entry);
+
+        let plan = build_plan(&doc_with(PAYLOAD_V1), PREFIX, false);
+        apply_store_plan(STORE, PREFIX, plan, &target, &secure, &mut manifest, &salt)
+            .await
+            .unwrap();
+
+        assert_eq!(
+            secure.get(SRC).await.unwrap().as_deref(),
+            Some(PAYLOAD_V2),
+            "runtime (dirty) value wins the move"
+        );
+        assert!(target.get(&dest()).await.unwrap().is_none());
+    }
+
+    /// Tombstoned source (Ruvio deleted the kv entry after
+    /// migration): neither scrub nor the secure write may
+    /// resurrect it.
+    #[tokio::test]
+    async fn scrub_does_not_resurrect_tombstoned_source() {
+        let target = MemoryStore::new();
+        let secure = InMemorySecureStore::default();
+        let salt = migration_salt(&secure).await.unwrap();
+
+        let mut entry = StoreManifest {
+            prefix: PREFIX.to_string(),
+            ..Default::default()
+        };
+        entry.deleted_kv.insert(dest());
+        let mut manifest = manifest_with(entry);
+
+        let plan = build_plan(&doc_with(PAYLOAD_V1), PREFIX, false);
+        apply_store_plan(STORE, PREFIX, plan, &target, &secure, &mut manifest, &salt)
+            .await
+            .unwrap();
+
+        assert!(secure.get(SRC).await.unwrap().is_none());
+        assert!(target.get(&dest()).await.unwrap().is_none());
+    }
 }
