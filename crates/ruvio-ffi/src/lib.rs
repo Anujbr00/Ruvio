@@ -169,6 +169,12 @@ pub extern "C" fn ruvio_invoke(handle: *mut RuvioHandle, request_json: *const c_
     into_raw_string(payload.to_string())
 }
 
+/// Send ferry for the async userdata pointer: raw pointers are
+/// not Send, but the caller guarantees the pointee stays valid
+/// until completion/cancel (see `ruvio_invoke_async`).
+struct AsyncUserdata(*mut c_void);
+unsafe impl Send for AsyncUserdata {}
+
 /// Completion callback for `ruvio_invoke_async`: invoked on a
 /// runtime thread once dispatch finishes, with the same JSON
 /// payload `ruvio_invoke` would return. `response` is borrowed
@@ -213,12 +219,7 @@ pub extern "C" fn ruvio_invoke_async(
     let id = handle_ref.next_request_id.fetch_add(1, Ordering::SeqCst);
     let app = handle_ref.app.clone();
     let in_flight = handle_ref.in_flight.clone();
-    // Raw pointers are not Send; the caller guarantees userdata
-    // stays valid until completion/cancel (documented above), so
-    // ferrying it across threads is sound by contract.
-    struct Userdata(*mut c_void);
-    unsafe impl Send for Userdata {}
-    let userdata = Userdata(userdata);
+    let userdata = AsyncUserdata(userdata);
     let join = handle_ref.runtime.spawn(async move {
         let result = dispatch(app, &request).await;
         let payload = match result {
