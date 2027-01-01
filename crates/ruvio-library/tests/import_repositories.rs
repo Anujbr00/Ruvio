@@ -308,8 +308,6 @@ async fn run_scenario(kind: StoreKind) {
     // Progress mutations: upsert a new movie, clear the server-key
     // row, and flush playback into profile 2 (non-active path)
     // through profile 1's repository instance.
-    let prog_token = prog1.token();
-    let _ = prog_token; // upserts route by target profile, no token
     prog1
         .upsert_playback_progress(
             &PlaybackProgressInput {
