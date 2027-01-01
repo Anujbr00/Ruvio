@@ -121,6 +121,7 @@ pub fn needs_remote_metadata_enrichment(entry: &WatchProgressEntry) -> bool {
             .map_or(true, |background| background.trim().is_empty())
 }
 
+#[derive(Default)]
 struct OverlayInner {
     source: Option<WatchProgressSource>,
     metadata_by_key: HashMap<WatchProgressMetadataKey, MetaDetails>,
