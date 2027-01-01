@@ -853,21 +853,19 @@ async fn resolve_realdebrid<H: ruvio_net::HttpClient>(
         Some(h) => client.find_torrent_by_hash(h).await,
         None => Ok(None),
     };
-    let torrent_ref: TorrentRef = match precheck {
-        Ok(Some(item)) if !item.id.trim().is_empty() => {
-            TorrentRef::Existing(ExistingTorrent::new("realdebrid", item.id))
-        }
-        Ok(None) => {
-            match add_realdebrid(client, magnet, hash.as_deref(), true, cancel).await {
-                Ok(torrent_ref) => torrent_ref,
-                Err(outcome) => return outcome,
-            }
-        }
-        Err(_) => {
-            match add_realdebrid(client, magnet, hash.as_deref(), false, cancel).await {
-                Ok(torrent_ref) => torrent_ref,
-                Err(outcome) => return outcome,
-            }
+    let precheck_failed = precheck.is_err();
+    let existing_id = match &precheck {
+        Ok(Some(item)) if !item.id.trim().is_empty() => Some(item.id.clone()),
+        _ => None,
+    };
+    let torrent_ref: TorrentRef = if let Some(id) = existing_id {
+        TorrentRef::Existing(ExistingTorrent::new("realdebrid", id))
+    } else {
+        // Ownership is ours only when the pre-add check ran
+        // cleanly and found nothing.
+        match add_realdebrid(client, magnet, hash.as_deref(), !precheck_failed, cancel).await {
+            Ok(torrent_ref) => torrent_ref,
+            Err(outcome) => return outcome,
         }
     };
 
