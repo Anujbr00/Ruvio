@@ -900,7 +900,7 @@ private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
 }
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
-    if ((lib.uniffi_ruvio_ffi_checksum_func_version() and 0xFFFF) != 13603) {
+    if ((lib.uniffi_ruvio_ffi_checksum_func_version() and 0xFFFF) != 36947) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_ruvio_ffi_checksum_method_ruviohandle_invoke() and 0xFFFF) != 37283) {
@@ -1479,9 +1479,8 @@ public object FfiConverterTypeRuvioHandle: FfiConverter<RuvioHandle, Long> {
  * The one typed error enum for the UniFFI surface. Every failure
  * path (config, envelope, dispatch) maps here. Messages are
  * internal diagnostics only: they must never contain request
- * URLs, bodies, or secrets (standing rule). Display text mirrors
- * the legacy C-ABI JSON error strings so the `{"error": ...}`
- * payloads stay byte-identical during the transition.
+ * URLs, bodies, or secrets (standing rule). Display text is the
+ * scrubbed diagnostic message surfaced to foreign callers.
  */
 sealed class RuvioException: kotlin.Exception() {
     
@@ -1627,8 +1626,7 @@ public object FfiConverterTypeRuvioError : FfiConverterRustBuffer<RuvioException
 
 
         /**
-         * Backend version string (UniFFI free function; the C ABI
-         * keeps `ruvio_version` until the C surface is deleted).
+         * Backend version string.
          */ fun `version`(): kotlin.String {
             return FfiConverterString.lift(
     uniffiRustCall() { _status ->
