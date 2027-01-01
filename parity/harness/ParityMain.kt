@@ -35,7 +35,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.isNull
 import kotlinx.serialization.json.jsonPrimitive
 import com.nuvio.app.core.time.ParityFakeClock
 import com.nuvio.app.core.time.daysUntilEpisodeRelease
@@ -533,19 +532,19 @@ private val phase3Json = Json { ignoreUnknownKeys = true }
 
 private fun JsonElement?.longOrNullValue(): Long? {
     val prim = this as? JsonPrimitive ?: return null
-    if (prim.isNull) return null
+    if (prim == JsonNull) return null
     return prim.content.toLongOrNull()
 }
 
 private fun JsonElement?.intOrNullValue(): Int? {
     val prim = this as? JsonPrimitive ?: return null
-    if (prim.isNull) return null
+    if (prim == JsonNull) return null
     return prim.content.toIntOrNull()
 }
 
 private fun JsonElement?.doubleOrNullValue(): Double? {
     val prim = this as? JsonPrimitive ?: return null
-    if (prim.isNull) return null
+    if (prim == JsonNull) return null
     return prim.content.toDoubleOrNull()
 }
 
