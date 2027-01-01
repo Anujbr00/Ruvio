@@ -1,0 +1,11 @@
+===== KOTLINC =====
+build/srcA/ParityMain.kt:39:32: error: unresolved reference 'ParityFakeClock'.
+build/srcA/ParityMain.kt:535:14: error: unresolved reference 'isNull'.
+build/srcA/ParityMain.kt:541:14: error: unresolved reference 'isNull'.
+build/srcA/ParityMain.kt:547:14: error: unresolved reference 'isNull'.
+build/srcA/ParityMain.kt:561:5: error: unresolved reference 'ParityFakeClock'.
+build/srcA/Phase3AirDate.kt:3:32: error: unresolved reference 'ParityFakeClock'.
+build/srcA/Phase3AirDate.kt:15:30: error: unresolved reference 'ParityFakeClock'.
+===== HARNESS RUN =====
+Error: Could not find or load main class parityharness.ParityMainKt
+Caused by: java.lang.ClassNotFoundException: parityharness.ParityMainKt
