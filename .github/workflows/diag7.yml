@@ -27,8 +27,8 @@ jobs:
           lines = text.splitlines()
           for i, line in enumerate(lines):
               if line.startswith('error') and shown < 60:
-                  loc = lines[i+1].strip() if i + 1 < len(lines) else ''
-                  print(f'::error::{line[:220]} @ {loc[:160]}')
+                  loc = ' | '.join(l.strip()[:110] for l in lines[i+1:i+5])
+                  print(f'::error::{line[:220]} @ {loc[:500]}')
                   shown += 1
           print(f'::error::TOTALS passed={passed} failed={failed} ignored={ignored}')
           PY

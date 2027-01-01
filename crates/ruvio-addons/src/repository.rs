@@ -355,7 +355,7 @@ impl Inner {
 
 /// The addon manager (Kotlin `object AddonRepository`).
 /// Clone-coherent: clones share all state.
-pub struct AddonRepository<H: HttpClient> {
+pub struct AddonRepository<H: HttpClient + 'static> {
     storage: Arc<dyn AddonStorage>,
     http: AddonHttpClient<H>,
     account_provider: Arc<dyn AddonAccountProvider>,
@@ -366,7 +366,7 @@ pub struct AddonRepository<H: HttpClient> {
     loaded_notify: Arc<Notify>,
 }
 
-impl<H: HttpClient> Clone for AddonRepository<H> {
+impl<H: HttpClient + 'static> Clone for AddonRepository<H> {
     fn clone(&self) -> Self {
         Self {
             storage: self.storage.clone(),
@@ -381,7 +381,7 @@ impl<H: HttpClient> Clone for AddonRepository<H> {
     }
 }
 
-impl<H: HttpClient> AddonRepository<H> {
+impl<H: HttpClient + 'static> AddonRepository<H> {
     pub fn new(
         storage: Arc<dyn AddonStorage>,
         http: AddonHttpClient<H>,
@@ -984,7 +984,7 @@ impl<H: HttpClient> AddonRepository<H> {
                 .collect()
         };
         for url in urls {
-            self.refresh_addon(&url, true).await;
+            self.refresh_addon(&url, true);
         }
     }
 

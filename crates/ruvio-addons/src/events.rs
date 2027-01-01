@@ -133,12 +133,12 @@ struct AddonDelivery {
 
 /// Routes player/library events to installed addons (Kotlin
 /// `object AddonEventDispatcher`).
-pub struct AddonEventDispatcher<H: HttpClient> {
+pub struct AddonEventDispatcher<H: HttpClient + 'static> {
     events_tx: UnboundedSender<AddonEvent>,
     repository: AddonRepository<H>,
 }
 
-impl<H: HttpClient> AddonEventDispatcher<H> {
+impl<H: HttpClient + 'static> AddonEventDispatcher<H> {
     /// Start the router + per-addon delivery queues. Must be
     /// called inside a tokio runtime (spawns tasks), like the
     /// Kotlin object's init scope.
@@ -240,7 +240,7 @@ impl<H: HttpClient> AddonEventDispatcher<H> {
     }
 }
 
-async fn route_loop<H: HttpClient>(
+async fn route_loop<H: HttpClient + 'static>(
     mut events_rx: UnboundedReceiver<AddonEvent>,
     http: AddonHttpClient<H>,
     repository: AddonRepository<H>,
@@ -278,10 +278,13 @@ async fn route_loop<H: HttpClient>(
     }
 }
 
-fn spawn_delivery_queue<H: HttpClient>(
+fn spawn_delivery_queue<H: HttpClient + 'static>(
     http: AddonHttpClient<H>,
 ) -> UnboundedSender<AddonDelivery> {
-    let (tx, mut rx) = mpsc::unbounded_channel();
+    let (tx, mut rx): (
+        UnboundedSender<AddonDelivery>,
+        UnboundedReceiver<AddonDelivery>,
+    ) = mpsc::unbounded_channel();
     tokio::spawn(async move {
         while let Some(delivery) = rx.recv().await {
             // Kotlin: withTimeout(10s) + swallowed failures.
