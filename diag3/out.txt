@@ -1,77 +1,11 @@
-head: f0cca2e403ecb67ba754199d0cf522f1b37b0855
+head: d46ae0dd7514d742febc7aa699547faa4ba435db
 ===== CHECK =====
 check exit: 0
 ===== TEST ruvio-library =====
-test exit: 101
-error: test failed, to rerun pass `-p ruvio-library --lib`
-error: test failed, to rerun pass `-p ruvio-library --test import_repositories`
-error: 2 targets failed:
-test result: FAILED. 18 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
-test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
-test result: ok. 41 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test exit: 0
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 41 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 --- failures ---
-failures:
-failures:
-    watched_repository::tests::unknown_fields_survive_repository_round_trip
-    watched_repository::tests::watched_fully_series_ignores_specials_unavailable
-    watching_actions::tests::poster_toggle_meta_missing_paths
-    watching_actions::tests::progress_completion_cascade_marks_watched
-failures:
-failures:
 --- panics ---
-
-thread 'watched_repository::tests::unknown_fields_survive_repository_round_trip' (6058) panicked at crates/ruvio-library/src/watched_repository.rs:1044:9:
-assertion `left == right` failed
-  left: Null
- right: Number(9)
-note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
-
----- watched_repository::tests::watched_fully_series_ignores_specials_unavailable stdout ----
-
-thread 'watched_repository::tests::watched_fully_series_ignores_specials_unavailable' (6060) panicked at crates/ruvio-library/src/watched_repository.rs:852:9:
-assertion failed: meta_has_watched_all_main_season_episodes(&meta, &ctx(),
-    &|ep| ep.season == Some(1))
-
----- watching_actions::tests::progress_completion_cascade_marks_watched stdout ----
-
-thread 'watching_actions::tests::progress_completion_cascade_marks_watched' (6067) panicked at crates/ruvio-library/src/watching_actions.rs:528:9:
-assertion failed: repo.is_fully_watched_series("tt-show", "series")
-
----- watching_actions::tests::poster_toggle_meta_missing_paths stdout ----
-
-thread 'watching_actions::tests::poster_toggle_meta_missing_paths' (6066) panicked at crates/ruvio-library/src/watching_actions.rs:427:9:
-assertion failed: repo.is_watched("tt-show", "series", None, None)
-
-
-failures:
-    watched_repository::tests::unknown_fields_survive_repository_round_trip
-    watched_repository::tests::watched_fully_series_ignores_specials_unavailable
-    watching_actions::tests::poster_toggle_meta_missing_paths
-    watching_actions::tests::progress_completion_cascade_marks_watched
---
-
-thread 'import_through_watched_repository_memory' (6070) panicked at crates/ruvio-library/tests/import_repositories.rs:240:5:
-assertion `left == right` failed: provider payload untouched
-  left: Object {"dirtyWatchedKeys": Array [String("movie:tt-provider:-1:-1")], "extraWatchedKeyGroups": Array [], "extraWatchedKeys": Array [], "fullyWatchedSeriesKeys": Array [], "futureProviderField": String("keep-me"), "itemGroups": Array [], "items": Array [Object {"id": String("tt-provider"), "markedAtEpochMs": Number(123), "name": String("Provider Movie"), "type": String("movie")}]}
- right: Object {"dirtyWatchedKeys": Array [String("movie:tt-provider:-1:-1")], "futureProviderField": String("keep-me"), "items": Array [Object {"id": String("tt-provider"), "markedAtEpochMs": Number(123), "name": String("Provider Movie"), "type": String("movie")}]}
-note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
-
----- import_through_watched_repository_json_file stdout ----
-
-thread 'import_through_watched_repository_json_file' (6069) panicked at crates/ruvio-library/tests/import_repositories.rs:240:5:
-assertion `left == right` failed: provider payload untouched
-  left: Object {"dirtyWatchedKeys": Array [String("movie:tt-provider:-1:-1")], "extraWatchedKeyGroups": Array [], "extraWatchedKeys": Array [], "fullyWatchedSeriesKeys": Array [], "futureProviderField": String("keep-me"), "itemGroups": Array [], "items": Array [Object {"id": String("tt-provider"), "markedAtEpochMs": Number(123), "name": String("Provider Movie"), "type": String("movie")}]}
- right: Object {"dirtyWatchedKeys": Array [String("movie:tt-provider:-1:-1")], "futureProviderField": String("keep-me"), "items": Array [Object {"id": String("tt-provider"), "markedAtEpochMs": Number(123), "name": String("Provider Movie"), "type": String("movie")}]}
-
----- import_through_watched_repository_sqlite stdout ----
-
-thread 'import_through_watched_repository_sqlite' (6071) panicked at crates/ruvio-library/tests/import_repositories.rs:240:5:
-assertion `left == right` failed: provider payload untouched
-  left: Object {"dirtyWatchedKeys": Array [String("movie:tt-provider:-1:-1")], "extraWatchedKeyGroups": Array [], "extraWatchedKeys": Array [], "fullyWatchedSeriesKeys": Array [], "futureProviderField": String("keep-me"), "itemGroups": Array [], "items": Array [Object {"id": String("tt-provider"), "markedAtEpochMs": Number(123), "name": String("Provider Movie"), "type": String("movie")}]}
- right: Object {"dirtyWatchedKeys": Array [String("movie:tt-provider:-1:-1")], "futureProviderField": String("keep-me"), "items": Array [Object {"id": String("tt-provider"), "markedAtEpochMs": Number(123), "name": String("Provider Movie"), "type": String("movie")}]}
-
-
-failures:
-    import_through_watched_repository_json_file
-    import_through_watched_repository_memory
