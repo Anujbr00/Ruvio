@@ -3,7 +3,7 @@ name = "ruvio-ffi"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "C ABI surface for the Ruvio Rust backend (mobile shells via JNI/bridge, desktop embedding, tests). Phase-1 JSON request/response dispatch over a tokio runtime owned by the handle; see src/lib.rs."
+description = "UniFFI surface for the Ruvio Rust backend (generated Kotlin bindings for mobile shells). JSON request/response dispatch over a tokio runtime owned by the handle; see src/lib.rs."
 
 [lib]
 crate-type = ["cdylib", "rlib"]

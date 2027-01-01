@@ -254,10 +254,12 @@ future work.
   completes in the same instant as cancellation can leak its
   already-lowered buffer (mozilla/uniffi-rs#3009). The
   `ruvio-ffi` async export wraps the spawned Tokio task in an
-  abort-on-drop guard; an emulator spike decides whether an
-  explicit `cancel(id)` channel (request-id abort map, per
-  UniFFI's own futures guidance) is also needed. Recorded at
-  UniFFI adoption (post-Phase-5 step 3 follow-up).
+  abort-on-drop guard. Emulator spike (2027-01-01): cancelling
+  a Kotlin coroutine awaiting a 6s `smoke_delay` stopped the
+  Rust work promptly (completion marker never written), so
+  the guard alone suffices and no explicit `cancel(id)`
+  channel was added. Recorded at UniFFI adoption
+  (post-Phase-5 step 3 follow-up); spike-proven same day.
 - **Proposed phase:** UniFFI bump — re-check #3009 and the
   generated cancellation wiring on every version bump; drop
   workarounds only when upstream propagates coroutine
