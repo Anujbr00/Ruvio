@@ -408,6 +408,20 @@ the phase branch only.
    functions, `normalizeLanguage`. Pure-helper parity:
    `preferredAgeRatingRegions`, `tmdbImageLanguages`,
    `selectBestLocalizedImagePath` (Kotlin tests exist).
+   **Done 2027-01-01**: `TmdbSettingsRepository` in
+   `ruvio-metadata::settings` — per-field kv keys
+   `settings_tmdb_*_<pid>` (importer names), user key only in
+   SecureStore under `tmdb_api_key_<pid>` (importer
+   whole-key-secret name, round-trip tested); key structurally
+   absent from the settings model, kv, sync export, snapshots
+   and errors (failing-store test); sync replace ignores any
+   payload `tmdb_api_key` and never touches SecureStore
+   (Kotlin `TmdbSettingsRepositoryTest` behaviours ported).
+   `normalizeLanguage`/`normalizeTmdbLanguage`,
+   `preferredAgeRatingRegions`, `tmdbImageLanguages`,
+   `selectBestLocalizedImagePath` ported with Kotlin-test
+   expectations (`TmdbImagesTest`, `TmdbAgeRatingsTest`).
+   Pre-step 2 also disabled all pulls + `sync_all` (RB-3).
 3. **TMDB ID service** (`TmdbService`): correct
    `ensureTmdbId` contract (Q11), caches, `buildTmdbUrl`
    parity with key redaction (§5).

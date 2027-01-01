@@ -12,6 +12,9 @@ use serde_json::Value;
 use ruvio_models::*;
 use ruvio_net::{HttpClient, RequestOptions, ReqwestHttpClient};
 
+pub mod images;
+pub mod settings;
+
 /// `normalizeMediaType` port.
 pub fn normalize_media_type(media_type: &str) -> String {
     match media_type.trim().to_ascii_lowercase().as_str() {
