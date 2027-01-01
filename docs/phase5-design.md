@@ -547,7 +547,24 @@ applicable), totals read from CI, push to the phase branch.
 4. **Resolver + availability + preparer** (§3.6) behind the
    §3.3 gate (mutating methods present but refusal-tested),
    including the `deleteTorrent` flow restriction and its
-   request-recorder tests (§3.3).
+   request-recorder tests (§3.3). **Done**
+   (`ruvio-debrid::resolver` + live gate in `clients`,
+   550/0/0): the gate is a live `MutationGate` consulted before
+   every mutating request (settings-backed, fail-closed), so
+   mid-flow flips stop later stages including cleanup. Provider
+   chains per `DebridProviderApis.kt` with the Kotlin taxonomy.
+   Step-4 divergences by acceptance: RD ownership is established
+   by a pre-add duplicate check (new read-only inventory row
+   #26, `GET /torrents`) — pre-existing torrents are used but
+   **never deleted** (Kotlin's finally-delete would remove a
+   pre-existing torrent returned by `addMagnet`); add timeouts
+   re-check duplicates and never blind-retry (Torbox cloud
+   search, RD list, Premiumize list probe). Cleanup deletes a
+   flow-created torrent exactly once on failure/cancellation.
+   Cache (15-min TTL, injected clock, in-flight dedupe,
+   forceRefresh) and the preparer (double gate, prioritization,
+   6/min + 30/hr budget) ported; file selection inside chains
+   uses the shared picker until step 5's exact selectors.
 5. **Pure helpers + presentation** (§3.7): selectors, magnet,
    encoding, formatter/templates/presentation; Kotlin-test
    mirrors + parity fixtures.
