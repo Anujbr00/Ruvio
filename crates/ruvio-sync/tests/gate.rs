@@ -8,8 +8,11 @@ use std::sync::Arc;
 
 use ruvio_config::RuntimeConfigs;
 use ruvio_net::HttpCore;
+use ruvio_library::{
+    watch_progress_payload_key, watched_payload_key, MAX_RESTORABLE_WATCHED_PAYLOAD_CHARS,
+};
 use ruvio_storage::{
-    write_migration_state, MemoryStore, MigrationState,
+    write_migration_state, KeyValueStore, MemoryStore, MigrationState,
 };
 use ruvio_supabase::SupabaseClient;
 use ruvio_sync::{SupabaseSyncClient, SyncError};
@@ -128,4 +131,124 @@ async fn marker_in_outgoing_payload_is_refused_before_network() {
         Some(SyncError::SecretMarkerLeak)
     ));
     assert!(!err2.to_string().contains("__ruvio_secret_ref__"), "{err2}");
+}
+
+// ---------- Part A: unreadable persisted payloads block pushes ----------
+//
+// The gate inspects the persisted payloads directly, so these
+// tests never construct a repository: the store is seeded raw and
+// a fresh client (the post-restart state) must refuse every
+// watched/progress push/delete with nothing sent.
+
+#[tokio::test]
+async fn corrupt_watched_payload_refuses_pushes_before_any_load() {
+    let store = Arc::new(MemoryStore::new());
+    write_migration_state(store.as_ref(), &MigrationState::Complete)
+        .await
+        .unwrap();
+    store
+        .put(&watched_payload_key(1), "{not json")
+        .await
+        .unwrap();
+    let client = client_with_gate(store);
+
+    for err in [
+        client.push_watched(1, &[]).await.unwrap_err(),
+        client.push_progress(1, &[]).await.unwrap_err(),
+        client.delete_watched(1, &["k".to_string()]).await.unwrap_err(),
+        client
+            .delete_progress(1, &["k".to_string()])
+            .await
+            .unwrap_err(),
+    ] {
+        assert!(
+            matches!(err.downcast_ref::<SyncError>(), Some(SyncError::MigrationBlocked(msg)) if msg.contains("watched")),
+            "{err:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn oversized_watched_payload_refuses_pushes() {
+    let store = Arc::new(MemoryStore::new());
+    write_migration_state(store.as_ref(), &MigrationState::Complete)
+        .await
+        .unwrap();
+    let oversized = "x".repeat(MAX_RESTORABLE_WATCHED_PAYLOAD_CHARS + 1);
+    store
+        .put(&watched_payload_key(1), &oversized)
+        .await
+        .unwrap();
+    let client = client_with_gate(store);
+
+    let err = client.push_watched(1, &[]).await.unwrap_err();
+    assert!(
+        matches!(err.downcast_ref::<SyncError>(), Some(SyncError::MigrationBlocked(msg)) if msg.contains("watched")),
+        "{err:?}"
+    );
+}
+
+#[tokio::test]
+async fn corrupt_progress_payload_refuses_pushes() {
+    let store = Arc::new(MemoryStore::new());
+    write_migration_state(store.as_ref(), &MigrationState::Complete)
+        .await
+        .unwrap();
+    store
+        .put(&watch_progress_payload_key(1), "{not json")
+        .await
+        .unwrap();
+    let client = client_with_gate(store);
+
+    for err in [
+        client.push_progress(1, &[]).await.unwrap_err(),
+        client.push_watched(1, &[]).await.unwrap_err(),
+    ] {
+        assert!(
+            matches!(err.downcast_ref::<SyncError>(), Some(SyncError::MigrationBlocked(msg)) if msg.contains("progress")),
+            "{err:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn readable_payloads_pass_gate_and_corruption_is_profile_scoped() {
+    // Positive control without touching the network: with readable
+    // payloads the push proceeds past the gate to the secret-marker
+    // scan, which refuses the probe item before any RPC.
+    let store = Arc::new(MemoryStore::new());
+    write_migration_state(store.as_ref(), &MigrationState::Complete)
+        .await
+        .unwrap();
+    store.put(&watched_payload_key(1), "{}").await.unwrap();
+    store
+        .put(&watch_progress_payload_key(1), "{}")
+        .await
+        .unwrap();
+    store
+        .put(&watched_payload_key(2), "{not json")
+        .await
+        .unwrap();
+    let client = client_with_gate(store);
+
+    let probe = ruvio_models::WatchedItem {
+        extra: std::collections::BTreeMap::from([(
+            "probe".to_string(),
+            serde_json::json!("__ruvio_secret__:endpoint#api_key"),
+        )]),
+        ..Default::default()
+    };
+    let err = client.push_watched(1, &[probe]).await.unwrap_err();
+    assert!(
+        matches!(err.downcast_ref::<SyncError>(), Some(SyncError::SecretMarkerLeak)),
+        "readable profile-1 payloads must pass the gate: {err:?}"
+    );
+    assert!(!err.to_string().contains("__ruvio_secret__"), "{err}");
+
+    // Profile 2's corruption blocks profile 2 only.
+    let err = client.push_watched(2, &[]).await.unwrap_err();
+    assert!(
+        matches!(err.downcast_ref::<SyncError>(), Some(SyncError::MigrationBlocked(msg)) if msg.contains("watched")),
+        "{err:?}"
+    );
 }

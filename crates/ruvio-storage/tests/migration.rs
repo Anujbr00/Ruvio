@@ -326,6 +326,64 @@ async fn unmapped_store_blocks_completeness_g3() {
 }
 
 #[tokio::test]
+async fn continue_watching_and_resume_prompt_stores_import_step4() {
+    // Phase 3 step 4 (Q1-A): the two stores are mapped with ""
+    // prefixes, so their keys land verbatim and they no longer
+    // block completeness; a still-unmapped store still does.
+    let tmp = TempDir::new();
+    let dir = legacy_dir(&tmp);
+    write_store(
+        &dir,
+        "nuvio_continue_watching_preferences.json",
+        r#"{"continue_watching_preferences_payload_1": "{\"style\":\"Wide\"}"}"#,
+    );
+    write_store(
+        &dir,
+        "nuvio_resume_prompt.json",
+        r#"{"was_in_player_1": true, "last_player_video_id_1": "tt1:1:2"}"#,
+    );
+    write_store(&dir, "nuvio_search_history.json", r#"{"q1": "dune"}"#);
+
+    let target = SqliteStore::open(tmp.file("dest.sqlite3")).await.unwrap();
+    let secure = InMemorySecureStore::default();
+    let report = import_legacy_dir(&dir, &target, &secure).await.unwrap();
+    assert!(!report.complete);
+    assert_eq!(
+        report.unmapped_stores, ["nuvio_search_history"],
+        "CW preferences + resume prompt no longer block completeness"
+    );
+
+    // Keys landed verbatim ("" prefix): the payload string is
+    // untouched; the JSON bool is stored as its JSON text.
+    assert_eq!(
+        target
+            .get("continue_watching_preferences_payload_1")
+            .await
+            .unwrap()
+            .as_deref(),
+        Some(r#"{"style":"Wide"}"#)
+    );
+    assert_eq!(
+        target.get("was_in_player_1").await.unwrap().as_deref(),
+        Some("true")
+    );
+    assert_eq!(
+        target
+            .get("last_player_video_id_1")
+            .await
+            .unwrap()
+            .as_deref(),
+        Some("tt1:1:2")
+    );
+
+    // Removing the still-unmapped store + rerun completes.
+    std::fs::remove_file(dir.join("nuvio_search_history.json")).unwrap();
+    let report2 = import_legacy_dir(&dir, &target, &secure).await.unwrap();
+    assert!(report2.complete);
+    assert_sync_allowed(&target, false).await.unwrap();
+}
+
+#[tokio::test]
 async fn incomplete_state_blocks_sync_after_restart_on_both_backends() {
     let tmp = TempDir::new();
     let state = MigrationState::Incomplete {

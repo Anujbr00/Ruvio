@@ -4,7 +4,13 @@
 //! The primary-action label is deliberately absent (Phase 3 Q5-A):
 //! Ruvio returns an action *kind*; localized wording is shell/UI.
 
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
+
+fn default_true() -> bool {
+    true
+}
 
 /// Ports `WatchingContentRef`. `type` is the media type string.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -196,4 +202,149 @@ pub struct ProgressDeltaEvent {
     pub duration: i64,
     #[serde(default, rename = "lastWatched")]
     pub last_watched: i64,
+}
+
+/// Ports `ContinueWatchingSectionStyle`
+/// (WatchProgressModels.kt:22-26).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum ContinueWatchingSectionStyle {
+    #[default]
+    Card,
+    Wide,
+    Poster,
+}
+
+/// Ports `ContinueWatchingSortMode` (WatchProgressModels.kt:29-33).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum ContinueWatchingSortMode {
+    #[default]
+    DEFAULT,
+    STREAMING_STYLE,
+    SPLIT_UPCOMING,
+}
+
+/// Ports `ContinueWatchingClickAction`
+/// (WatchProgressModels.kt:36-40).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum ContinueWatchingClickAction {
+    #[default]
+    STREAM,
+    DETAILS,
+    DETAILS_FOR_UPCOMING,
+}
+
+/// Ports `StoredContinueWatchingPreferences`
+/// (ContinueWatchingPreferencesRepository.kt:13-31), the persisted
+/// CW-preferences payload. Serial names match Kotlin exactly
+/// (incl. the `@SerialName` snake_case fields); every field is
+/// always emitted (`encodeDefaults`), missing fields decode to the
+/// Kotlin defaults. Unknown fields are dropped on rewrite, exactly
+/// as Kotlin's codec behaves (no `extra` retention for this store).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StoredContinueWatchingPreferences {
+    #[serde(default = "default_true")]
+    pub is_visible: bool,
+    #[serde(default)]
+    pub style: ContinueWatchingSectionStyle,
+    #[serde(default = "default_true")]
+    pub up_next_from_furthest_episode: bool,
+    #[serde(rename = "use_episode_thumbnails_in_cw", default = "default_true")]
+    pub use_episode_thumbnails: bool,
+    #[serde(rename = "show_unaired_next_up", default = "default_true")]
+    pub show_unaired_next_up: bool,
+    #[serde(rename = "show_premieres_in_cw", default = "default_true")]
+    pub show_premieres_in_cw: bool,
+    #[serde(rename = "blur_continue_watching_next_up", default)]
+    pub blur_next_up: bool,
+    #[serde(default)]
+    pub dismissed_next_up_keys: BTreeSet<String>,
+    #[serde(default = "default_true")]
+    pub show_resume_prompt_on_launch: bool,
+    #[serde(rename = "sort_mode", default)]
+    pub sort_mode: ContinueWatchingSortMode,
+    #[serde(rename = "click_action", default)]
+    pub click_action: ContinueWatchingClickAction,
+}
+
+impl Default for StoredContinueWatchingPreferences {
+    /// Kotlin field defaults (ContinueWatchingPreferencesRepository.kt:13-31).
+    fn default() -> Self {
+        Self {
+            is_visible: true,
+            style: ContinueWatchingSectionStyle::default(),
+            up_next_from_furthest_episode: true,
+            use_episode_thumbnails: true,
+            show_unaired_next_up: true,
+            show_premieres_in_cw: true,
+            blur_next_up: false,
+            dismissed_next_up_keys: BTreeSet::new(),
+            show_resume_prompt_on_launch: true,
+            sort_mode: ContinueWatchingSortMode::default(),
+            click_action: ContinueWatchingClickAction::default(),
+        }
+    }
+}
+
+/// Ports `ContinueWatchingItem` (WatchProgressModels.kt:240-270):
+/// the continue-watching row projection (in-progress resume or
+/// next-up seed). Display-only; `progress_fraction` is f64 where
+/// Kotlin uses Float (matching `WatchProgressEntry::progress_fraction`).
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct ContinueWatchingItem {
+    #[serde(rename = "parentMetaId")]
+    pub parent_meta_id: String,
+    #[serde(rename = "parentMetaType")]
+    pub parent_meta_type: String,
+    #[serde(rename = "videoId")]
+    pub video_id: String,
+    pub title: String,
+    pub subtitle: String,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "imageUrl")]
+    pub image_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub logo: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub poster: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "seasonNumber")]
+    pub season_number: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "episodeNumber")]
+    pub episode_number: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "episodeTitle")]
+    pub episode_title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "episodeThumbnail")]
+    pub episode_thumbnail: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "pauseDescription")]
+    pub pause_description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub released: Option<String>,
+    #[serde(default, rename = "isNextUp")]
+    pub is_next_up: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "nextUpSeedSeasonNumber")]
+    pub next_up_seed_season_number: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "nextUpSeedEpisodeNumber")]
+    pub next_up_seed_episode_number: Option<i64>,
+    #[serde(rename = "resumePositionMs")]
+    pub resume_position_ms: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "resumeProgressFraction")]
+    pub resume_progress_fraction: Option<f64>,
+    #[serde(rename = "durationMs")]
+    pub duration_ms: i64,
+    #[serde(rename = "progressFraction")]
+    pub progress_fraction: f64,
+    #[serde(default, rename = "isReleaseAlert")]
+    pub is_release_alert: bool,
+    #[serde(default, rename = "isNewSeasonRelease")]
+    pub is_new_season_release: bool,
+    #[serde(default, rename = "isPremiere")]
+    pub is_premiere: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "rawPosterUrl")]
+    pub raw_poster_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "rawBackgroundUrl")]
+    pub raw_background_url: Option<String>,
+    #[serde(default, rename = "shufflePlayback")]
+    pub shuffle_playback: bool,
+    #[serde(default, rename = "isWatched")]
+    pub is_watched: bool,
 }

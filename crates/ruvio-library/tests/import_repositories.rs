@@ -9,7 +9,9 @@
 //!
 //! Watched assertions landed in step 2; progress assertions
 //! (profile isolation + non-active-profile write path) landed in
-//! step 3; library assertions grow in step 5.
+//! step 3; CW-preferences + resume-prompt assertions (incl. the
+//! already-migrated-install rerun scenario) landed in step 4;
+//! library assertions grow in step 5.
 //!
 //! NOT execution-compared — mirrors docs/phase3-design.md §6.1
 //! (fixture shape, flow, provider-payload and legacy-untouched
@@ -21,10 +23,17 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use ruvio_config::{Clock, ManualClock};
+use ruvio_library::continue_watching_preferences::{
+    continue_watching_preferences_payload_key, ContinueWatchingPreferencesRepository,
+};
+use ruvio_library::resume_prompt::ResumePromptRepository;
 use ruvio_library::watch_progress_repository::{
     watch_progress_payload_key, PlaybackProgressInput, WatchProgressRepository,
 };
 use ruvio_library::watched_repository::{watched_payload_key, WatchedRepository};
+use ruvio_models::{
+    ContinueWatchingClickAction, ContinueWatchingSectionStyle, ContinueWatchingSortMode,
+};
 use ruvio_storage::{
     import_legacy_dir, InMemorySecureStore, JsonFileStore, KeyValueStore, RehydratingStore,
     SecureStore, SqliteStore,
@@ -105,6 +114,17 @@ fn progress_repo_for(
     WatchProgressRepository::new(store, clock, profile_id)
 }
 
+fn cw_repo_for(
+    store: Arc<dyn KeyValueStore>,
+    profile_id: i64,
+) -> ContinueWatchingPreferencesRepository {
+    ContinueWatchingPreferencesRepository::new(store, profile_id)
+}
+
+fn resume_repo_for(store: Arc<dyn KeyValueStore>, profile_id: i64) -> ResumePromptRepository {
+    ResumePromptRepository::new(store, profile_id)
+}
+
 // ---------- legacy fixture (SharedPreferences shape: values are JSON strings) ----------
 
 fn watched_payload_1() -> serde_json::Value {
@@ -181,6 +201,82 @@ fn write_legacy_fixture(dir: &Path) {
     .expect("write progress fixture");
 }
 
+fn cw_preferences_payload_1() -> serde_json::Value {
+    serde_json::json!({
+        "isVisible": false,
+        "style": "Wide",
+        "upNextFromFurthestEpisode": false,
+        "use_episode_thumbnails_in_cw": false,
+        "show_unaired_next_up": false,
+        "show_premieres_in_cw": false,
+        "blur_continue_watching_next_up": true,
+        "dismissedNextUpKeys": [" tt-show ", "tt-show|1|2", "", "tt-other"],
+        "showResumePromptOnLaunch": false,
+        "sort_mode": "STREAMING_STYLE",
+        "click_action": "DETAILS",
+        "futureCwField": "dropped-on-rewrite"
+    })
+}
+
+fn cw_preferences_payload_2() -> serde_json::Value {
+    serde_json::json!({
+        "style": "Poster",
+        "dismissedNextUpKeys": ["tt-p2"]
+    })
+}
+
+/// Step-4 stores (main §6.1 scenario): CW preferences payloads are
+/// JSON strings; resume-prompt values keep their SharedPreferences
+/// JSON types (bool stays bool in the fixture document).
+fn write_step4_fixture(dir: &Path) {
+    let cw_doc = serde_json::json!({
+        "continue_watching_preferences_payload_1": cw_preferences_payload_1().to_string(),
+        "continue_watching_preferences_payload_2": cw_preferences_payload_2().to_string(),
+    });
+    std::fs::write(
+        dir.join("nuvio_continue_watching_preferences.json"),
+        serde_json::to_string_pretty(&cw_doc).expect("cw fixture json"),
+    )
+    .expect("write cw fixture");
+    let resume_doc = serde_json::json!({
+        "was_in_player_1": true,
+        "last_player_video_id_1": "tt-show:1:1",
+        "was_in_player_2": false,
+        "last_player_video_id_2": "tt-other-movie",
+    });
+    std::fs::write(
+        dir.join("nuvio_resume_prompt.json"),
+        serde_json::to_string_pretty(&resume_doc).expect("resume fixture json"),
+    )
+    .expect("write resume fixture");
+}
+
+/// Legacy values used by the already-migrated-install rerun test:
+/// deliberately different from the Ruvio edits made before the
+/// rerun, so "kept Ruvio value" assertions are meaningful.
+fn write_rerun_step4_files(dir: &Path) {
+    let cw_doc = serde_json::json!({
+        "continue_watching_preferences_payload_1": r#"{"style":"Wide","dismissedNextUpKeys":["tt-legacy"]}"#,
+        "continue_watching_preferences_payload_2": r#"{"style":"Wide","dismissedNextUpKeys":["tt-p2-legacy"]}"#,
+    });
+    std::fs::write(
+        dir.join("nuvio_continue_watching_preferences.json"),
+        serde_json::to_string_pretty(&cw_doc).expect("cw rerun fixture json"),
+    )
+    .expect("write cw rerun fixture");
+    let resume_doc = serde_json::json!({
+        "was_in_player_1": false,
+        "last_player_video_id_1": "tt-legacy:1:1",
+        "was_in_player_2": true,
+        "last_player_video_id_2": "tt-p2-video",
+    });
+    std::fs::write(
+        dir.join("nuvio_resume_prompt.json"),
+        serde_json::to_string_pretty(&resume_doc).expect("resume rerun fixture json"),
+    )
+    .expect("write resume rerun fixture");
+}
+
 fn snapshot_dir(dir: &Path) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     for entry in std::fs::read_dir(dir).expect("read dir") {
@@ -198,6 +294,7 @@ async fn run_scenario(kind: StoreKind) {
     let tmp = TempDir::new();
     let legacy_dir = tmp.file("legacy");
     write_legacy_fixture(&legacy_dir);
+    write_step4_fixture(&legacy_dir);
     let legacy_before = snapshot_dir(&legacy_dir);
 
     let secure: Arc<dyn SecureStore> = Arc::new(InMemorySecureStore::default());
@@ -292,6 +389,71 @@ async fn run_scenario(kind: StoreKind) {
     prog3.ensure_loaded().await.expect("load progress p3");
     assert!(prog3.snapshot().entries.is_empty() && prog3.is_loaded());
 
+    // CW preferences + resume prompt load through their
+    // repositories (step 4; ""-prefix importer keys land verbatim).
+    let cw1 = cw_repo_for(store.clone(), 1);
+    cw1.ensure_loaded().await.expect("load cw p1");
+    let cw_token = cw1.token();
+    let snap = cw1.snapshot();
+    assert!(!snap.is_visible);
+    assert_eq!(snap.style, ContinueWatchingSectionStyle::Wide);
+    assert!(!snap.up_next_from_furthest_episode);
+    assert!(!snap.use_episode_thumbnails);
+    assert!(!snap.show_unaired_next_up);
+    assert!(!snap.show_premieres_in_cw);
+    assert!(snap.blur_next_up);
+    assert_eq!(
+        snap.dismissed_next_up_keys,
+        ["tt-other".to_string(), "tt-show".to_string()]
+            .into_iter()
+            .collect(),
+        "dismissed keys normalized on load (trim, cut at |, drop blanks)"
+    );
+    assert!(!snap.show_resume_prompt_on_launch);
+    assert_eq!(snap.sort_mode, ContinueWatchingSortMode::STREAMING_STYLE);
+    assert_eq!(snap.click_action, ContinueWatchingClickAction::DETAILS);
+
+    let cw2 = cw_repo_for(store.clone(), 2);
+    cw2.ensure_loaded().await.expect("load cw p2");
+    assert_eq!(cw2.snapshot().style, ContinueWatchingSectionStyle::Poster);
+    assert!(cw2.snapshot().is_visible, "absent fields take Kotlin defaults");
+    assert_eq!(
+        cw2.snapshot().dismissed_next_up_keys,
+        ["tt-p2".to_string()].into_iter().collect()
+    );
+
+    let cw3 = cw_repo_for(store.clone(), 3);
+    cw3.ensure_loaded().await.expect("load cw p3");
+    assert!(cw3.snapshot().is_visible);
+    assert_eq!(cw3.snapshot().style, ContinueWatchingSectionStyle::Card);
+    assert_eq!(cw3.snapshot().sort_mode, ContinueWatchingSortMode::DEFAULT);
+    assert_eq!(cw3.snapshot().click_action, ContinueWatchingClickAction::STREAM);
+    assert!(cw3.snapshot().dismissed_next_up_keys.is_empty());
+
+    let resume1 = resume_repo_for(store.clone(), 1);
+    assert!(resume1.was_in_player().await.expect("resume p1 was"));
+    assert_eq!(
+        resume1
+            .last_player_video_id()
+            .await
+            .expect("resume p1 id")
+            .as_deref(),
+        Some("tt-show:1:1")
+    );
+    let resume2 = resume_repo_for(store.clone(), 2);
+    assert!(!resume2.was_in_player().await.expect("resume p2 was"));
+    assert_eq!(
+        resume2
+            .last_player_video_id()
+            .await
+            .expect("resume p2 id")
+            .as_deref(),
+        Some("tt-other-movie")
+    );
+    let resume3 = resume_repo_for(store.clone(), 3);
+    assert!(!resume3.was_in_player().await.expect("resume p3 was"));
+    assert_eq!(resume3.last_player_video_id().await.expect("resume p3 id"), None);
+
     // Mutate through the repository: mark a new movie, unmark the episode.
     let new_item = ruvio_models::WatchedItem {
         id: "tt-new".to_string(),
@@ -349,6 +511,16 @@ async fn run_scenario(kind: StoreKind) {
         .await
         .expect("non-active profile flush");
 
+    // CW/resume mutations through the repositories.
+    cw1.add_dismissed_next_up_key(&cw_token, "tt-ruvio-edit")
+        .await
+        .expect("add dismissed");
+    cw1.set_sort_mode(&cw_token, ContinueWatchingSortMode::SPLIT_UPCOMING)
+        .await
+        .expect("set sort mode");
+    resume1.mark_player_entered("tt-brand-new").await.expect("entered");
+    resume2.mark_player_exited_normally().await.expect("exited");
+
     // Restart: drop handles, reopen the store, reload.
     drop(repo1);
     drop(target);
@@ -373,6 +545,38 @@ async fn run_scenario(kind: StoreKind) {
     assert!(prog2b.progress_for_video("tt-flush", None, None, None).await.expect("lookup").is_some(), "non-active flush persisted");
     assert!(prog2b.progress_for_video("tt-new-movie", None, None, None).await.expect("lookup").is_none(), "flush did not leak into profile 1 write set");
 
+    // CW/resume edits survive the restart.
+    let cw1b = cw_repo_for(store2.clone(), 1);
+    cw1b.ensure_loaded().await.expect("reload cw p1");
+    assert_eq!(
+        cw1b.snapshot().sort_mode,
+        ContinueWatchingSortMode::SPLIT_UPCOMING
+    );
+    assert!(cw1b.snapshot().dismissed_next_up_keys.contains("tt-ruvio-edit"));
+    assert!(
+        cw1b.snapshot().dismissed_next_up_keys.contains("tt-show"),
+        "imported dismissed keys intact"
+    );
+    let resume1b = resume_repo_for(store2.clone(), 1);
+    assert_eq!(
+        resume1b
+            .last_player_video_id()
+            .await
+            .expect("resume restart id")
+            .as_deref(),
+        Some("tt-brand-new")
+    );
+    let resume2b = resume_repo_for(store2.clone(), 2);
+    assert!(!resume2b.was_in_player().await.expect("resume restart was"));
+    assert_eq!(
+        resume2b
+            .last_player_video_id()
+            .await
+            .expect("resume restart id2"),
+        None,
+        "exited-normally removal persisted"
+    );
+
     // Re-run the importer: repository edits win (manifest dirty protection).
     let report2 = import_legacy_dir(&legacy_dir, target2.as_ref(), secure.as_ref())
         .await
@@ -386,6 +590,30 @@ async fn run_scenario(kind: StoreKind) {
     prog1c.ensure_loaded().await.expect("progress after re-import");
     assert!(prog1c.progress_for_video("tt-new-movie", None, None, None).await.expect("lookup").is_some(), "progress edit wins over re-import");
     assert!(prog1c.progress_for_video("tt-server:1:1", None, None, None).await.expect("lookup").is_none(), "progress clear wins over re-import");
+    let cw1c = cw_repo_for(store2.clone(), 1);
+    cw1c.ensure_loaded().await.expect("cw after re-import");
+    assert_eq!(
+        cw1c.snapshot().sort_mode,
+        ContinueWatchingSortMode::SPLIT_UPCOMING,
+        "CW edit wins over re-import"
+    );
+    assert!(cw1c.snapshot().dismissed_next_up_keys.contains("tt-ruvio-edit"));
+    let resume1c = resume_repo_for(store2.clone(), 1);
+    assert_eq!(
+        resume1c
+            .last_player_video_id()
+            .await
+            .expect("resume after re-import")
+            .as_deref(),
+        Some("tt-brand-new"),
+        "resume edit wins over re-import"
+    );
+    let resume2c = resume_repo_for(store2.clone(), 2);
+    assert_eq!(
+        resume2c.last_player_video_id().await.expect("resume after re-import 2"),
+        None,
+        "cleared resume id stays deleted (tombstone)"
+    );
 
     // Provider payload + unknown fields survive decode→persist→reload
     // at field level (read back raw — the one deliberate non-API read).
@@ -427,6 +655,18 @@ async fn run_scenario(kind: StoreKind) {
         .expect("episode entry");
     assert_eq!(ep_item["futureField"], serde_json::json!(true), "unknown entry field");
 
+    // CW payload: unknown fields are dropped on rewrite, exactly
+    // as Kotlin's codec behaves (no `extra` retention for this store).
+    let cw_raw = store2
+        .get(&continue_watching_preferences_payload_key(1))
+        .await
+        .expect("read cw raw")
+        .expect("cw payload present");
+    assert!(
+        !cw_raw.contains("futureCwField"),
+        "unknown CW fields dropped on rewrite (Kotlin parity): {cw_raw}"
+    );
+
     // Legacy sources byte-identical throughout.
     assert_eq!(snapshot_dir(&legacy_dir), legacy_before, "legacy files untouched");
 }
@@ -448,4 +688,91 @@ async fn import_through_watched_repository_sqlite() {
     let tmp = TempDir::new();
     let path = tmp.file("ruvio-kv.sqlite");
     run_scenario(StoreKind::Sqlite(path)).await;
+}
+
+/// Step-4 rerun scenario (design Appendix A Q1 obligation): an
+/// install already migrated by an earlier build — when the CW
+/// preferences / resume-prompt stores were still unmapped — must
+/// import those stores on rerun WITHOUT overwriting newer Ruvio
+/// edits. Profile 1 was edited in Ruvio before the stores were
+/// ever imported (its keys are manifest-foreign, hence preserved);
+/// profile 2 was untouched (legacy values import on rerun).
+#[tokio::test]
+async fn already_migrated_install_imports_new_stores_on_rerun_without_overwriting_ruvio_edits() {
+    let tmp = TempDir::new();
+    let legacy_dir = tmp.file("legacy");
+    // Earlier-build legacy dir: no CW/resume files (they were
+    // unmapped then, so nothing to import).
+    write_legacy_fixture(&legacy_dir);
+
+    let secure: Arc<dyn SecureStore> = Arc::new(InMemorySecureStore::default());
+    let target: Arc<dyn KeyValueStore> = Arc::new(ruvio_storage::MemoryStore::new());
+    let report = import_legacy_dir(&legacy_dir, target.as_ref(), secure.as_ref())
+        .await
+        .expect("first import");
+    assert!(report.complete, "mapped-only dir completes: {report:?}");
+
+    let store = wrapped(target.clone(), secure.clone());
+
+    // Ruvio edits profile 1 before the stores were ever imported.
+    let cw1 = cw_repo_for(store.clone(), 1);
+    cw1.ensure_loaded().await.expect("cw load");
+    let cw_token = cw1.token();
+    cw1.set_style(&cw_token, ContinueWatchingSectionStyle::Poster)
+        .await
+        .expect("ruvio style");
+    cw1.add_dismissed_next_up_key(&cw_token, "tt-ruvio")
+        .await
+        .expect("ruvio dismissed");
+    let resume1 = resume_repo_for(store.clone(), 1);
+    resume1
+        .mark_player_entered("tt-ruvio-video")
+        .await
+        .expect("ruvio entered");
+
+    // The legacy dir gains the CW/resume files; the step-4
+    // importer now maps them and the rerun completes.
+    write_rerun_step4_files(&legacy_dir);
+    let report2 = import_legacy_dir(&legacy_dir, target.as_ref(), secure.as_ref())
+        .await
+        .expect("rerun import");
+    assert!(report2.complete, "rerun completes: {report2:?}");
+
+    // Profile 1: newer Ruvio edits win over the legacy values.
+    let cw1b = cw_repo_for(store.clone(), 1);
+    cw1b.ensure_loaded().await.expect("cw reload");
+    assert_eq!(
+        cw1b.snapshot().style,
+        ContinueWatchingSectionStyle::Poster,
+        "Ruvio style preserved (legacy said Wide)"
+    );
+    assert!(cw1b.snapshot().dismissed_next_up_keys.contains("tt-ruvio"));
+    assert!(!cw1b.snapshot().dismissed_next_up_keys.contains("tt-legacy"));
+    let resume1b = resume_repo_for(store.clone(), 1);
+    assert!(resume1b.was_in_player().await.expect("resume was"));
+    assert_eq!(
+        resume1b
+            .last_player_video_id()
+            .await
+            .expect("resume id")
+            .as_deref(),
+        Some("tt-ruvio-video"),
+        "Ruvio resume state preserved (legacy said false/tt-legacy:1:1)"
+    );
+
+    // Profile 2: untouched in Ruvio — legacy values import on rerun.
+    let cw2 = cw_repo_for(store.clone(), 2);
+    cw2.ensure_loaded().await.expect("cw2 load");
+    assert_eq!(cw2.snapshot().style, ContinueWatchingSectionStyle::Wide);
+    assert!(cw2.snapshot().dismissed_next_up_keys.contains("tt-p2-legacy"));
+    let resume2 = resume_repo_for(store.clone(), 2);
+    assert!(resume2.was_in_player().await.expect("resume2 was"));
+    assert_eq!(
+        resume2
+            .last_player_video_id()
+            .await
+            .expect("resume2 id")
+            .as_deref(),
+        Some("tt-p2-video")
+    );
 }

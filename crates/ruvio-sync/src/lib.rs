@@ -75,6 +75,31 @@ pub struct DeltaPage<T> {
     pub has_more: bool,
 }
 
+/// Mirror of the watched repository's load predicate: empty is
+/// readable (loads as empty), oversized (> 4 Mi chars) or
+/// undecodable is not.
+fn watched_payload_readable(text: &str) -> bool {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return true;
+    }
+    if !ruvio_library::should_restore_watched_payload(trimmed.chars().count()) {
+        return false;
+    }
+    serde_json::from_str::<StoredWatchedPayload>(trimmed).is_ok()
+}
+
+/// Mirror of the progress repository's codec decode: empty is
+/// readable; anything that does not decode as a stored progress
+/// payload is not. (No oversized guard in the progress codec.)
+fn progress_payload_readable(text: &str) -> bool {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return true;
+    }
+    serde_json::from_str::<StoredWatchProgressPayload>(trimmed).is_ok()
+}
+
 impl SupabaseSyncClient {
     pub fn new(supabase: SupabaseClient) -> Self {
         Self { supabase, origin_client_id: String::new(), migration_store: None, legacy_data_present: false }
@@ -119,6 +144,50 @@ impl SupabaseSyncClient {
             .map_err(|e| {
                 anyhow::Error::new(SyncError::MigrationBlocked(e.to_string()))
             })?;
+        }
+        Ok(())
+    }
+
+    /// Part A hardening: refuse watched/progress pushes/deletes
+    /// while the profile's persisted watched or progress payload
+    /// is unreadable (oversized/corrupt), inspecting the store
+    /// directly — no repository needs to have loaded the payload,
+    /// so the block holds after a restart before any repository
+    /// runs. The predicates mirror the repositories' load rules
+    /// (`WatchedRepository` load incl. the 4 Mi-char guard;
+    /// `WatchProgressRepository` codec decode) using the same key
+    /// definitions. Absent/empty payloads are readable (the
+    /// repositories treat them as empty). Runs after [`Self::gate`]
+    /// and before any network call; nothing is sent on refusal.
+    /// Scoped to the watched/progress entry points: other domains'
+    /// payloads are unaffected by watched/progress corruption.
+    async fn assert_payloads_readable(&self, profile_id: i64) -> Result<()> {
+        let Some(store) = &self.migration_store else {
+            return Ok(());
+        };
+        let watched_key = ruvio_library::watched_payload_key(profile_id);
+        if let Some(text) = store.get(&watched_key).await.map_err(|e| {
+            anyhow::Error::new(SyncError::MigrationBlocked(e.to_string()))
+        })? {
+            if !watched_payload_readable(&text) {
+                return Err(anyhow::Error::new(SyncError::MigrationBlocked(
+                    format!(
+                        "sync blocked: watched payload unreadable for profile {profile_id}"
+                    ),
+                )));
+            }
+        }
+        let progress_key = ruvio_library::watch_progress_payload_key(profile_id);
+        if let Some(text) = store.get(&progress_key).await.map_err(|e| {
+            anyhow::Error::new(SyncError::MigrationBlocked(e.to_string()))
+        })? {
+            if !progress_payload_readable(&text) {
+                return Err(anyhow::Error::new(SyncError::MigrationBlocked(
+                    format!(
+                        "sync blocked: progress payload unreadable for profile {profile_id}"
+                    ),
+                )));
+            }
         }
         Ok(())
     }
@@ -217,6 +286,7 @@ impl SupabaseSyncClient {
 
     pub async fn push_watched(&self, profile_id: i64, items: &[WatchedItem]) -> Result<()> {
         self.gate().await?;
+        self.assert_payloads_readable(profile_id).await?;
         let payload: Vec<Value> = items.iter().map(|i| serde_json::to_value(i).unwrap_or(Value::Null)).collect();
         self.rpc_checked("sync_push_watched_items", self.with_origin(json!({ "p_profile_id": profile_id, "p_items": payload })))
             .await?;
@@ -225,6 +295,7 @@ impl SupabaseSyncClient {
 
     pub async fn delete_watched(&self, profile_id: i64, keys: &[String]) -> Result<()> {
         self.gate().await?;
+        self.assert_payloads_readable(profile_id).await?;
         self.rpc_checked("sync_delete_watched_items", self.with_origin(json!({ "p_profile_id": profile_id, "p_keys": keys })))
             .await?;
         Ok(())
@@ -257,6 +328,7 @@ impl SupabaseSyncClient {
 
     pub async fn push_progress(&self, profile_id: i64, entries: &[WatchProgressEntry]) -> Result<()> {
         self.gate().await?;
+        self.assert_payloads_readable(profile_id).await?;
         let payload: Vec<Value> = entries.iter().map(|e| serde_json::to_value(e).unwrap_or(Value::Null)).collect();
         self.rpc_checked("sync_push_watch_progress", self.with_origin(json!({ "p_profile_id": profile_id, "p_entries": payload })))
             .await?;
@@ -265,6 +337,7 @@ impl SupabaseSyncClient {
 
     pub async fn delete_progress(&self, profile_id: i64, keys: &[String]) -> Result<()> {
         self.gate().await?;
+        self.assert_payloads_readable(profile_id).await?;
         self.rpc_checked("sync_delete_watch_progress", self.with_origin(json!({ "p_profile_id": profile_id, "p_keys": keys })))
             .await?;
         Ok(())

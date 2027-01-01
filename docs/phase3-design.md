@@ -234,13 +234,17 @@ key `ProfileScopedKey.of("library_display_settings_payload")` = `<key>_<profileI
   (Kotlin `runCatching…getOrDefault`), plus a `tracing` warn;
   watched payload > 4 Mi chars is discarded to empty in-memory
   state (`shouldRestoreWatchedPayload`, `WatchedRepository.kt:115,117-118,234-237`).
-  **Ruvio safety divergence (step-3 amendment):** Kotlin overwrites
-  the oversized stored value with `""` on load (`:235`); Ruvio
-  instead preserves the original stored value verbatim, suppresses
-  persistence over it, and blocks sync while unreadable. The same
+  **Ruvio safety divergence (step-3 amendment, Part A hardening):**
+  Kotlin overwrites the oversized stored value with `""` on load
+  (`:235`); Ruvio instead preserves the original stored value
+  verbatim. While unreadable, repository edits return an error and
+  apply nothing (never silently suppressed), and the sync client
+  refuses watched/progress pushes by inspecting the persisted
+  payloads directly in its gate — so the block holds after a
+  restart before any repository has loaded them. The same
   preserve-and-block rule applies to corrupt watched/progress
   payloads (Kotlin corrupt path `:238-240` already avoids the
-  load-time write-back; Ruvio adds the edit/sync block).
+  load-time write-back; Ruvio adds the edit-error/sync block).
 - **Importer interplay.** Repositories only ever *put* whole
   payloads (never `remove` the payload key except account wipe),
   so Phase 2's hash-manifest treats each rewrite as a Ruvio edit
@@ -560,7 +564,7 @@ mechanism that Phase 6 will drive:
 | Next episode | mark past run's step | run rejected, canonical position decides |
 | Watch history | series poster toggled with meta fetch failing | mark = no-op; unmark = series item + fully-watched cleared only |
 | Watch history | episode watched counts toward fully-watched only if released main-season | unaired/special episodes don't complete the series |
-| Payloads | corrupt watched/library/progress JSON | empty state, warn logged; original stored value preserved, edits not persisted over it, sync blocked while unreadable. Watched > 4 Mi chars: same (Ruvio divergence — Kotlin overwrites with `""` at `WatchedRepository.kt:235`) |
+| Payloads | corrupt watched/library/progress JSON | empty state, warn logged; original stored value preserved, edits return an error and apply nothing, sync blocked while unreadable (sync gate inspects the persisted payloads directly, pre-load included). Watched > 4 Mi chars: same (Ruvio divergence — Kotlin overwrites with `""` at `WatchedRepository.kt:235`) |
 | Payloads | progress payload with duplicate keys | newest-per-key on decode, dirty keys intersected with survivors |
 
 ## 6. Parity plan (`parity/fixtures/`)
@@ -674,8 +678,8 @@ Execution-compared: **No** for every row.
 | `watched_mark_unmark_toggle_and_batch_timestamp` | `WatchedRepository.kt:757,772,813` | toggle dispatches mark/unmark; one batch timestamp overwrites caller timestamps |
 | `watched_unmark_first_alias_match` | `WatchedRepository.kt:897,910-916`; `WatchedModels.kt:97,103` | unmark removes the first alias key present |
 | `watched_fully_series_ignores_specials_unavailable` | `WatchedRepository.kt:1035`; test `WatchedRepositoryTest.kt:87` | fully-watched needs all released main-season episodes watched-or-completed |
-| `watched_oversized_payload_preserved_and_sync_blocked` | `WatchedRepository.kt:115,117-118,234-237`; test `WatchedRepositoryTest.kt:18` (**as amended**: Kotlin overwrites with `""` on load at `:235`; Ruvio preserves the original value, suppresses edits over it, blocks sync — safety divergence) | >4 Mi chars → empty state, stored value preserved across loads/edits, sync blocked |
-| `watched_corrupt_payload_preserved_and_sync_blocked` | `WatchedRepository.kt:238-240` (corrupt → empty, no write-back) + same Ruvio preserve/block rule | corrupt JSON → empty state, original preserved across edits, sync blocked |
+| `watched_oversized_payload_preserved_and_sync_blocked` | `WatchedRepository.kt:115,117-118,234-237`; test `WatchedRepositoryTest.kt:18` (**as amended**: Kotlin overwrites with `""` on load at `:235`; Ruvio preserves the original value, edits while unreadable return an error and apply nothing, and the sync gate blocks pushes by inspecting the persisted payload — safety divergence) | >4 Mi chars → empty state, stored value preserved across loads, edits error, sync blocked (incl. after restart, pre-load) |
+| `watched_corrupt_payload_preserved_and_sync_blocked` | `WatchedRepository.kt:238-240` (corrupt → empty, no write-back) + same Ruvio preserve/block rule | corrupt JSON → empty state, original preserved, edits error, sync blocked (incl. after restart, pre-load) |
 | `watched_provider_snapshots_isolated_and_preserved` | `WatchedRepository.kt:723,731-745`; test `WatchedRepositoryTest.kt:244` | provider items never leak into Nuvio source; payload round-trips (§6.1) |
 | `playback_completion_mark_skips_tracker_mirror` | `WatchedRepository.kt:789-794`; test `WatchedRepositoryTest.kt:222` | completion marks carry tracker-skip |
 | `poster_toggle_meta_missing_paths` | `WatchingActions.kt:29` | meta-null / no-released-episodes branches (§4.1) |
@@ -759,6 +763,8 @@ time, report + stop between steps per standing instruction)
    and `nuvio_resume_prompt` (`""` prefix, Q1-A) with an importer
    test (unmapped → incomplete before; mapped → complete after),
    per the Appendix A Q1 obligation. Parity: continuity/CW rows.
+   *(Landed step 4, incl. the already-migrated-install rerun test:
+   newer Ruvio edits win over re-imported legacy CW/resume values.)*
 5. **Library.** Local state + repository local core, payload
    codec, status rules + automation hook, membership lookup,
    pure sort/tab projections (display-settings/repository UI

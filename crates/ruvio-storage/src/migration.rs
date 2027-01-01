@@ -9,8 +9,10 @@
 //!
 //! Completeness (G3): a migration may be marked `complete` only when
 //! every discovered legacy store that holds user data is mapped. The
-//! 17 unmapped Kotlin stores from the inventory
-//! (`docs/phase2-design.md`) are listed in [`UNMAPPED_STORES`]; an
+//! unmapped Kotlin stores from the inventory
+//! (`docs/phase2-design.md`, 17 originally; the continue-watching
+//! preferences and resume-prompt stores were mapped in Phase 3
+//! step 4) are listed in [`UNMAPPED_STORES`]; an
 //! unmapped store file in the legacy dir keeps the state `incomplete`
 //! and is named in the state and the report. No store is declared
 //! droppable in Phase 2 — caches (`nuvio_binge_group_cache`,
@@ -243,6 +245,7 @@ pub const STORE_MAPPINGS: &[StoreMapping] = &[
     StoreMapping { kotlin_store: "CalendarStorage", prefs_file: "nuvio_calendar", target: StoreTarget::Kv("calendar_") },
     StoreMapping { kotlin_store: "CollectionMobileSettingsStorage", prefs_file: "nuvio_collection_mobile_settings", target: StoreTarget::Kv("collections_") },
     StoreMapping { kotlin_store: "CollectionStorage", prefs_file: "nuvio_collections", target: StoreTarget::Kv("collections_") },
+    StoreMapping { kotlin_store: "ContinueWatchingPreferencesStorage", prefs_file: "nuvio_continue_watching_preferences", target: StoreTarget::Kv("") },
     StoreMapping { kotlin_store: "DebridSettingsStorage", prefs_file: "nuvio_debrid_settings", target: StoreTarget::Kv("settings_") },
     StoreMapping { kotlin_store: "DownloadsStorage", prefs_file: "nuvio_downloads", target: StoreTarget::Kv("downloads_") },
     StoreMapping { kotlin_store: "HomeCatalogSettingsStorage", prefs_file: "nuvio_home_catalog_settings", target: StoreTarget::Kv("settings_") },
@@ -256,6 +259,7 @@ pub const STORE_MAPPINGS: &[StoreMapping] = &[
     StoreMapping { kotlin_store: "PlayerTrackPreferenceStorage", prefs_file: "nuvio_player_track_preferences", target: StoreTarget::Kv("settings_") },
     StoreMapping { kotlin_store: "ProfilePinCacheStorage", prefs_file: "nuvio_profile_pin_cache", target: StoreTarget::Secure },
     StoreMapping { kotlin_store: "ProfileStorage", prefs_file: "nuvio_profile_cache", target: StoreTarget::Kv("profiles_") },
+    StoreMapping { kotlin_store: "ResumePromptStorage", prefs_file: "nuvio_resume_prompt", target: StoreTarget::Kv("") },
     StoreMapping { kotlin_store: "SentrySettingsStorage", prefs_file: "nuvio_sentry_settings", target: StoreTarget::Kv("settings_") },
     StoreMapping { kotlin_store: "ServerConfigurationStorage", prefs_file: "server_configuration", target: StoreTarget::Kv("servers_") },
     StoreMapping { kotlin_store: "ServerStorage", prefs_file: "nuvio_servers", target: StoreTarget::Kv("servers_") },
@@ -271,22 +275,23 @@ pub const STORE_MAPPINGS: &[StoreMapping] = &[
 ];
 
 /// Kotlin stores with no Rust mapping yet (inventory). Their presence
-/// in a legacy dir blocks migration completeness (G3). The 17th,
+/// in a legacy dir blocks migration completeness (G3). The 15th,
 /// `SubtitleFontStorage`, keeps no prefs file and so cannot appear in
 /// discovery; it still blocks any future "all stores mapped" claim.
+/// (`nuvio_continue_watching_preferences` and `nuvio_resume_prompt`
+/// left this list in Phase 3 step 4 — mapped with `""` prefixes per
+/// Q1-A; `nuvio_cw_enrichment` stays unmapped until its own step.)
 pub const UNMAPPED_STORES: &[&str] = &[
     "nuvio_avatar_cache",
     "nuvio_binge_group_cache",
     "nuvio_card_depth_style",
     "nuvio_cw_enrichment",
-    "nuvio_continue_watching_preferences",
     "nuvio_custom_poster_url",
     "nuvio_discover_selection",
     "nuvio_episode_release_notifications",
     "episode_shuffle",
     "nuvio_member_access",
     "nuvio_poster_card_style",
-    "nuvio_resume_prompt",
     "nuvio_search_history",
     "nuvio_season_view_mode",
     "nuvio_stream_link_cache",

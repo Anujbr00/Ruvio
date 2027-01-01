@@ -20,10 +20,12 @@
 //!   (`WatchedRepository.kt:115,117-118,234-237`); corrupt JSON
 //!   decodes to empty with no write-back (`:238-240`). Ruvio
 //!   diverges for data safety: the original stored value is
-//!   preserved verbatim, in-memory edits are not persisted over
-//!   it, and [`WatchedSnapshot::payload_unreadable`] blocks sync
-//!   until the stored value is readable again. Same rule applies
-//!   to corrupt payloads.
+//!   preserved verbatim, mutating calls return
+//!   [`WatchedError::PayloadUnreadable`] and apply nothing while
+//!   unreadable, and the sync client refuses watched/progress
+//!   pushes by inspecting the persisted payload directly (so the
+//!   block holds after a restart, before any repository loads).
+//!   Same rule applies to corrupt payloads.
 //!
 //! Mutation order mirrors Kotlin: update in-memory → publish
 //! snapshot → persist payload. Public mutators take the current
@@ -42,6 +44,9 @@ use ruvio_models::{
 };
 use ruvio_storage::{KeyValueStore, StoreError};
 
+use crate::continue_watching_preferences::{
+    clear_dismissed_keys_best_effort, DismissedNextUpClearHook,
+};
 use crate::release_dates::ReleaseContext;
 use crate::watched::{
     is_episodic_type, meta_has_watched_all_main_season_episodes, normalized_marked_at,
@@ -56,6 +61,13 @@ pub enum WatchedError {
     Store(#[from] StoreError),
     #[error("stale profile token")]
     StaleToken,
+    /// The stored payload is unreadable (oversized/corrupt): the
+    /// edit is refused and nothing was applied or persisted, so the
+    /// original stored value survives verbatim. Carries the payload
+    /// key. (Part A hardening: edits while unreadable return this
+    /// error instead of silently applying in memory.)
+    #[error("stored payload unreadable, edit refused: {0}")]
+    PayloadUnreadable(String),
 }
 
 pub type WatchedResult<T> = Result<T, WatchedError>;
@@ -201,6 +213,10 @@ pub struct WatchedRepository {
     clock: Arc<dyn Clock>,
     state: RwLock<Inner>,
     persist_lock: tokio::sync::Mutex<()>,
+    /// Dismissed continue-watching key clearing for the public
+    /// mark path (Kotlin `WatchedRepository.kt:777-779`); wired in
+    /// step 4 with the CW preferences repository.
+    dismissed_clear_hook: Option<Arc<dyn DismissedNextUpClearHook>>,
 }
 
 impl WatchedRepository {
@@ -210,7 +226,18 @@ impl WatchedRepository {
             clock,
             state: RwLock::new(Inner::new(profile_id)),
             persist_lock: tokio::sync::Mutex::new(()),
+            dismissed_clear_hook: None,
         }
+    }
+
+    /// Attach the dismissed-ContinueWatching-clear hook invoked by
+    /// the public mark path (step 4).
+    pub fn with_dismissed_clear_hook(
+        mut self,
+        hook: Arc<dyn DismissedNextUpClearHook>,
+    ) -> Self {
+        self.dismissed_clear_hook = Some(hook);
+        self
     }
 
     pub fn profile_id(&self) -> i64 {
@@ -397,14 +424,32 @@ impl WatchedRepository {
         Ok(())
     }
 
+    /// Refuse edits while the stored payload is unreadable
+    /// (Part A): mutating calls surface
+    /// [`WatchedError::PayloadUnreadable`] and apply nothing, so an
+    /// edit never appears to succeed over preserved bytes.
+    fn ensure_writable(&self) -> WatchedResult<()> {
+        let inner = self.state.read().unwrap();
+        if inner.payload_unreadable {
+            return Err(WatchedError::PayloadUnreadable(watched_payload_key(
+                inner.profile_id,
+            )));
+        }
+        Ok(())
+    }
+
     async fn persist(&self) -> WatchedResult<()> {
         let _guard = self.persist_lock.lock().await;
         {
             let inner = self.state.read().unwrap();
             if inner.payload_unreadable {
-                // Never overwrite an unreadable stored payload with
-                // in-memory state; sync is blocked by the same flag.
-                return Ok(());
+                // Backstop: never overwrite an unreadable stored
+                // payload with in-memory state. Mutators guard at
+                // entry (`ensure_writable`); this keeps any other
+                // persist path honest too.
+                return Err(WatchedError::PayloadUnreadable(watched_payload_key(
+                    inner.profile_id,
+                )));
             }
         }
         let (key, text) = {
@@ -439,13 +484,12 @@ impl WatchedRepository {
         if items.is_empty() {
             return Ok(());
         }
+        self.ensure_writable()?;
         // One batch timestamp for the whole mark (Kotlin overwrites
         // whatever the caller passed). Push/mirror deferred to the
-        // sync phase; dirty keys are maintained now.
-        // NOTE(step 4): the public mark path also clears dismissed
-        // continue-watching keys for episode contents
-        // (WatchedRepository.kt public `markWatched`); that hook
-        // lands with the CW preferences repository.
+        // sync phase; dirty keys are maintained now. (The public
+        // mark path additionally clears dismissed
+        // continue-watching keys — see `mark_watched`.)
         let marked_at = self.clock.now_epoch_ms();
         {
             let mut inner = self.state.write().unwrap();
@@ -467,11 +511,29 @@ impl WatchedRepository {
     }
 
     /// Public mark (Kotlin `markWatched(items)`, Mirror semantics).
+    /// Before marking, clears dismissed continue-watching keys for
+    /// each distinct episode content (`WatchedRepository.kt:777-779`)
+    /// via the step-4 hook; the completion/local-only internal paths
+    /// do not clear (mirrors Kotlin's public/internal split).
     pub async fn mark_watched(
         &self,
         token: &ProfileToken,
         items: &[WatchedItem],
     ) -> WatchedResult<()> {
+        self.check_token(token).await?;
+        if items.is_empty() {
+            return Ok(());
+        }
+        self.ensure_writable()?;
+        if let Some(hook) = &self.dismissed_clear_hook {
+            let mut content_ids: Vec<String> = Vec::new();
+            for item in items.iter().filter(|i| i.is_episode()) {
+                if !content_ids.contains(&item.id) {
+                    content_ids.push(item.id.clone());
+                }
+            }
+            clear_dismissed_keys_best_effort(hook, &content_ids).await;
+        }
         self.mark_internal(token, items, WatchedTrackerHistorySync::Mirror, true)
             .await
     }
@@ -513,6 +575,7 @@ impl WatchedRepository {
         if items.is_empty() {
             return Ok(());
         }
+        self.ensure_writable()?;
         let mut removed_any = false;
         {
             let mut inner = self.state.write().unwrap();
@@ -605,6 +668,7 @@ impl WatchedRepository {
             return Ok(());
         }
         self.check_token(token).await?;
+        self.ensure_writable()?;
         let mut changed = false;
         {
             let mut inner = self.state.write().unwrap();
@@ -653,6 +717,7 @@ impl WatchedRepository {
         keys: &BTreeSet<String>,
     ) -> WatchedResult<()> {
         self.check_token(token).await?;
+        self.ensure_writable()?;
         let mut changed = false;
         {
             let mut inner = self.state.write().unwrap();
@@ -1002,13 +1067,23 @@ mod tests {
         repo2.ensure_loaded().await.expect("reload");
         assert_eq!(store.get(&key).await.expect("read"), Some(oversized.clone()));
 
-        // An edit applies in memory but must not overwrite the
-        // original stored value.
+        // While unreadable, edits return an error and apply
+        // nothing (Part A); the original stored value is untouched.
         let token = repo.token();
-        repo.mark_watched(&token, &[witem("tt1", "movie", None, None, 0)])
+        let err = repo
+            .mark_watched(&token, &[witem("tt1", "movie", None, None, 0)])
             .await
-            .expect("edit");
-        assert!(repo.is_watched("tt1", "movie", None, None), "edit visible in memory");
+            .expect_err("edit while unreadable must error");
+        assert!(
+            matches!(err, WatchedError::PayloadUnreadable(_)),
+            "{err:?}"
+        );
+        assert!(!repo.is_watched("tt1", "movie", None, None), "no edit applied");
+        assert!(repo
+            .unmark_watched_by_id(&token, "tt1", "movie", None, None)
+            .await
+            .is_err());
+        assert!(repo.payload_unreadable(), "still blocked");
         assert_eq!(store.get(&key).await.expect("read"), Some(oversized.clone()));
 
         // Once the stored value is readable again, a reload clears
@@ -1131,10 +1206,15 @@ mod tests {
         assert_eq!(store.get(&key).await.expect("read"), Some("{not json".to_string()));
 
         let token = repo.token();
-        repo.mark_watched(&token, &[witem("tt1", "movie", None, None, 0)])
+        let err = repo
+            .mark_watched(&token, &[witem("tt1", "movie", None, None, 0)])
             .await
-            .expect("edit");
-        assert!(repo.is_watched("tt1", "movie", None, None));
+            .expect_err("edit while unreadable must error");
+        assert!(
+            matches!(err, WatchedError::PayloadUnreadable(_)),
+            "{err:?}"
+        );
+        assert!(!repo.is_watched("tt1", "movie", None, None), "no edit applied");
         assert_eq!(store.get(&key).await.expect("read"), Some("{not json".to_string()),
             "edit must not overwrite the unreadable original");
     }

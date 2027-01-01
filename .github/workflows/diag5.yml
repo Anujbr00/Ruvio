@@ -1,0 +1,55 @@
+# TEMPORARY diagnostic (remove when step 4 is green).
+name: diag5-capture
+on:
+  workflow_dispatch:
+  push:
+    branches: [arena/34f0dc40-ruvio]
+    paths: [".github/workflows/diag5.yml"]
+permissions:
+  contents: write
+jobs:
+  diag:
+    name: capture rust errors
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+      - name: Install native libraries (eframe/winit)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libgtk-3-dev libxkbcommon-dev libwayland-dev libxcb1-dev libxcb-render0-dev libxcb-shm0-dev libxcb-randr0-dev libgbm-dev libegl-dev libx11-dev libxrandr-dev libxi-dev libxcursor-dev libasound2-dev libudev-dev libdbus-1-dev pkg-config > /dev/null 2>&1 || true
+      - name: Check + test workspace (capture)
+        continue-on-error: true
+        run: |
+          export CARGO_TERM_COLOR=never
+          mkdir -p diag5
+          {
+            echo "head: $(git rev-parse HEAD)"
+            echo "===== CHECK ====="
+            cargo check -p ruvio-library -p ruvio-models -p ruvio-sync -p ruvio-storage --all-targets --keep-going > diag5/check.log 2>&1
+            echo "check exit: $?"
+            grep -A8 "^error" diag5/check.log | head -220
+            echo "===== TEST workspace ====="
+            cargo test --workspace --no-fail-fast > diag5/test.log 2>&1
+            echo "test exit: $?"
+            grep -E "^error" diag5/test.log | head -10
+            awk '/^test result: (ok|FAILED)\./ {p+=$4; f+=$6; i+=$8} END {printf "TOTALS passed=%d failed=%d ignored=%d\n", p, f, i}' diag5/test.log
+            grep -E "^test result:" diag5/test.log | tail -10
+            echo "--- failures ---"
+            grep -E "^failures:$|^    [a-z_:]+::" diag5/test.log | head -40
+            echo "--- panics ---"
+            grep -B1 -A8 "panicked at" diag5/test.log | head -160
+          } > diag5/out.txt 2>&1 || true
+          cat diag5/out.txt
+      - name: Publish diag output
+        if: always()
+        run: |
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          git add diag5
+          if ! git diff --cached --quiet; then
+            git commit -q -m "TEMP diag5 capture (step 4) [skip ci]"
+            git push -q origin "HEAD:refs/heads/${{ github.ref_name }}"
+          fi

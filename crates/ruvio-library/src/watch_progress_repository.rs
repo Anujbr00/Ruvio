@@ -23,11 +23,13 @@
 //!   rewritten by this repository.
 //! - Unreadable (corrupt) payloads: Kotlin's codec decodes to empty
 //!   with no write-back (WatchProgressRules.kt:37-55). Ruvio keeps
-//!   the original stored value verbatim, suppresses persistence
-//!   over it, and blocks sync while unreadable — the same rule as
-//!   the watched repository (step-3 amendment). The progress codec
-//!   has no oversized guard in Kotlin, so none is applied here: a
-//!   decodable payload of any size loads.
+//!   the original stored value verbatim, refuses edits with
+//!   [`ProgressError::PayloadUnreadable`] while unreadable, and the
+//!   sync client refuses watched/progress pushes by inspecting the
+//!   persisted payload directly — the same rule as the watched
+//!   repository (step-3 amendment, Part A hardening). The progress
+//!   codec has no oversized guard in Kotlin, so none is applied
+//!   here: a decodable payload of any size loads.
 //!
 //! Profile routing mirrors Kotlin: an upsert whose target profile
 //! is not the loaded profile writes that profile's stored payload
@@ -48,6 +50,9 @@ use ruvio_models::{
 };
 use ruvio_storage::{KeyValueStore, StoreError};
 
+use crate::continue_watching_preferences::{
+    clear_dismissed_keys_best_effort, DismissedNextUpClearHook,
+};
 use crate::continuity::DEFAULT_CONTINUE_WATCHING_LIMIT;
 use crate::progress::{
     continue_watching_entries, migrated_progress_payload, newest_by_progress_key,
@@ -64,6 +69,12 @@ use crate::watching_actions::ProgressClearHook;
 pub enum ProgressError {
     #[error(transparent)]
     Store(#[from] StoreError),
+    /// The stored payload is unreadable (corrupt): the edit is
+    /// refused and nothing was applied or persisted, so the
+    /// original stored value survives verbatim. Carries the payload
+    /// key. (Part A hardening, mirroring `WatchedError`.)
+    #[error("stored payload unreadable, edit refused: {0}")]
+    PayloadUnreadable(String),
 }
 
 pub type ProgressResult<T> = Result<T, ProgressError>;
@@ -364,6 +375,10 @@ pub struct WatchProgressRepository {
     state: RwLock<Inner>,
     persist_lock: tokio::sync::Mutex<()>,
     remote_write_deduplicator: RemoteWriteDeduplicator,
+    /// Dismissed continue-watching clearing on accepted series
+    /// upserts (Kotlin `WatchProgressRepository.kt:1459-1461`);
+    /// wired in step 4 with the CW preferences repository.
+    dismissed_clear_hook: Option<Arc<dyn DismissedNextUpClearHook>>,
 }
 
 impl WatchProgressRepository {
@@ -374,7 +389,18 @@ impl WatchProgressRepository {
             state: RwLock::new(Inner::new(profile_id)),
             persist_lock: tokio::sync::Mutex::new(()),
             remote_write_deduplicator: RemoteWriteDeduplicator::default(),
+            dismissed_clear_hook: None,
         }
+    }
+
+    /// Attach the dismissed-ContinueWatching-clear hook invoked by
+    /// accepted series upserts (step 4).
+    pub fn with_dismissed_clear_hook(
+        mut self,
+        hook: Arc<dyn DismissedNextUpClearHook>,
+    ) -> Self {
+        self.dismissed_clear_hook = Some(hook);
+        self
     }
 
     pub fn profile_id(&self) -> i64 {
@@ -504,14 +530,32 @@ impl WatchProgressRepository {
         Ok(())
     }
 
+    /// Refuse edits while the stored payload is unreadable
+    /// (Part A): mutating calls surface
+    /// [`ProgressError::PayloadUnreadable`] and apply nothing.
+    /// Applies to the active profile's payload; the
+    /// stored-profile write path guards its own target payload.
+    fn ensure_writable(&self) -> ProgressResult<()> {
+        let inner = self.state.read().unwrap();
+        if inner.payload_unreadable {
+            return Err(ProgressError::PayloadUnreadable(
+                watch_progress_payload_key(inner.profile_id),
+            ));
+        }
+        Ok(())
+    }
+
     async fn persist(&self) -> ProgressResult<()> {
         let _guard = self.persist_lock.lock().await;
         let (key, text) = {
             let inner = self.state.read().unwrap();
             if inner.payload_unreadable {
-                // Never overwrite an unreadable stored payload with
-                // in-memory state; sync is blocked by the same flag.
-                return Ok(());
+                // Backstop: never overwrite an unreadable stored
+                // payload with in-memory state (mutators guard at
+                // entry via `ensure_writable`).
+                return Err(ProgressError::PayloadUnreadable(
+                    watch_progress_payload_key(inner.profile_id),
+                ));
             }
             let payload = encode_payload(
                 &inner.values(),
@@ -623,10 +667,17 @@ impl WatchProgressRepository {
             return Ok(UpsertOutcome::SkippedDuplicate);
         }
 
-        // NOTE(step 4): Kotlin clears dismissed continue-watching
-        // keys for series content here
-        // (`WatchProgressRepository.kt:1459-1461`); that hook lands
-        // with the CW preferences repository.
+        // Part A: edits over an unreadable payload are refused
+        // outright (nothing applied), whatever the persist flag.
+        self.ensure_writable()?;
+
+        // Kotlin clears dismissed continue-watching keys for
+        // series content here (`WatchProgressRepository.kt:1459-1461`).
+        if entry.parent_meta_type.eq_ignore_ascii_case("series") {
+            if let Some(hook) = &self.dismissed_clear_hook {
+                clear_dismissed_keys_best_effort(hook, &[entry.parent_meta_id.clone()]).await;
+            }
+        }
 
         if sync_remote && entry.is_completed && entry.duration_ms <= 0 {
             // No duration to sync (MX Player completion): clear the
@@ -660,6 +711,10 @@ impl WatchProgressRepository {
         entries: &[WatchProgressEntry],
     ) -> ProgressResult<bool> {
         self.ensure_loaded().await?;
+        if entries.is_empty() {
+            return Ok(false);
+        }
+        self.ensure_writable()?;
         let mut changed = false;
         for candidate in entries {
             let resolved = {
@@ -706,6 +761,7 @@ impl WatchProgressRepository {
         if video_ids.is_empty() {
             return Ok(0);
         }
+        self.ensure_writable()?;
         let id_set: BTreeSet<&str> = video_ids.iter().map(|s| s.as_str()).collect();
         let removed_keys: Vec<String> = {
             let mut inner = self.state.write().unwrap();
@@ -749,6 +805,7 @@ impl WatchProgressRepository {
         if normalized.is_empty() {
             return Ok(0);
         }
+        self.ensure_writable()?;
         let scoped = season_number.is_some() && episode_number.is_some();
         let removed_keys: Vec<String> = {
             let mut inner = self.state.write().unwrap();
@@ -863,7 +920,8 @@ impl WatchProgressRepository {
     /// (`upsertStoredProfileProgress`, :1491-1513), preserving that
     /// profile's push/delta fields and dirtying the progress key.
     /// A corrupt target payload is never overwritten (block rule):
-    /// the resolved entry is returned unwritten.
+    /// the write is refused with
+    /// [`ProgressError::PayloadUnreadable`] (Part A).
     async fn upsert_stored_profile_progress(
         &self,
         profile_id: i64,
@@ -881,8 +939,8 @@ impl WatchProgressRepository {
                     match decode_payload_text(trimmed) {
                         Some(payload) => payload,
                         None => {
-                            tracing::warn!(profile_id, "corrupt stored-profile progress payload; write suppressed");
-                            return Ok(entry.clone());
+                            tracing::warn!(profile_id, "corrupt stored-profile progress payload; write refused");
+                            return Err(ProgressError::PayloadUnreadable(key));
                         }
                     }
                 }
@@ -939,6 +997,7 @@ impl ProgressClearHook for WatchProgressClearHook {
             .await
             .map_err(|e| match e {
                 ProgressError::Store(store_error) => WatchedError::Store(store_error),
+                ProgressError::PayloadUnreadable(key) => WatchedError::PayloadUnreadable(key),
             })?;
         Ok(())
     }
@@ -1303,13 +1362,24 @@ mod tests {
         assert!(repo.snapshot().payload_unreadable);
         assert_eq!(store.get(&key).await.expect("read"), Some("{not json".to_string()));
 
-        // An upsert applies in memory but must not overwrite the
-        // unreadable original.
+        // While unreadable, edits return an error and apply
+        // nothing (Part A); the unreadable original is untouched.
         let mut up = input();
         up.position_ms = 500_000;
         up.duration_ms = 3_600_000;
-        repo.upsert_playback_progress(&up, true, false).await.expect("upsert");
-        assert_eq!(repo.snapshot().entries.len(), 1);
+        let err = repo
+            .upsert_playback_progress(&up, true, false)
+            .await
+            .expect_err("upsert while unreadable must error");
+        assert!(
+            matches!(err, ProgressError::PayloadUnreadable(_)),
+            "{err:?}"
+        );
+        assert!(repo.snapshot().entries.is_empty(), "no edit applied");
+        assert!(repo
+            .clear_progress(&["tt-show:1:1".to_string()], None)
+            .await
+            .is_err());
         assert_eq!(store.get(&key).await.expect("read"), Some("{not json".to_string()));
 
         // Repair + reload clears the block; edits persist again.
