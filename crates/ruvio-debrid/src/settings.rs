@@ -1878,4 +1878,94 @@ mod tests {
         }
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    /// BL-5 through the production wrapper stack:
+    /// RehydratingStore over JsonFileStore (the `ruvio-app::open`
+    /// composition). Crash before the inner transaction lands →
+    /// reopen → complete old state; landed transaction → complete
+    /// new state. SecureStore keys and the gate stay untouched.
+    #[tokio::test]
+    async fn sync_replace_crash_atomic_through_rehydrating_store() {
+        use ruvio_storage::RehydratingStore;
+        let dir = crash_test_dir("debrid-rehydrating");
+        let path = dir.join("kv.json");
+        let secure: Arc<dyn SecureStore> = Arc::new(InMemorySecureStore::default());
+        let pending = format!(r#"{{"deviceCode":"{DEVICE}"}}"#);
+        let new_payload = json!({
+            "debrid_enabled": encode_sync_boolean(false),
+            "debrid_stream_name_template": encode_sync_string("remote-name"),
+        });
+        let expected_new = json!({
+            "debrid_enabled": encode_sync_boolean(false),
+            "debrid_stream_name_template": encode_sync_string("remote-name"),
+        });
+
+        async fn repo_over(
+            path: &std::path::Path,
+            secure: Arc<dyn SecureStore>,
+            crash_budget: Option<usize>,
+        ) -> DebridSettingsRepository {
+            let store = ruvio_storage::JsonFileStore::open(path.to_path_buf())
+                .await
+                .unwrap();
+            let inner: Arc<dyn KeyValueStore> = match crash_budget {
+                Some(budget) => Arc::new(CrashKv::new(Arc::new(store), budget)),
+                None => Arc::new(store),
+            };
+            let kv: Arc<dyn KeyValueStore> =
+                Arc::new(RehydratingStore::new(inner, secure.clone()));
+            DebridSettingsRepository::new(kv, secure, 1)
+        }
+
+        // Seed OLD state through the wrapper stack.
+        let old_export;
+        {
+            let seed = repo_over(&path, secure.clone(), None).await;
+            seed.set_torbox_api_key(TB).await.unwrap();
+            seed.set_enabled(true).await.unwrap();
+            seed.set_instant_playback_preparation_limit(2).await.unwrap();
+            seed.set_stream_name_template("seed-name").await.unwrap();
+            seed.save_pending_device_authorization(TORBOX_ID, &pending)
+                .await
+                .unwrap();
+            old_export = seed.export_to_sync_payload().await.unwrap();
+        }
+
+        // Crash inside the wrapper, before the inner transaction.
+        {
+            let repo = repo_over(&path, secure.clone(), Some(0)).await;
+            assert!(repo.replace_from_sync_payload(&new_payload).await.is_err());
+        }
+        {
+            let repo = repo_over(&path, secure.clone(), None).await;
+            let reopened = repo.export_to_sync_payload().await.unwrap();
+            assert!(
+                reopened == old_export || reopened == expected_new,
+                "partial state after crash: {reopened}"
+            );
+            assert_eq!(reopened, old_export);
+            assert_eq!(repo.api_key_for(TORBOX_ID).await.unwrap(), TB);
+            assert_eq!(
+                repo.load_pending_device_authorization(TORBOX_ID)
+                    .await
+                    .unwrap()
+                    .as_deref(),
+                Some(pending.as_str())
+            );
+            assert!(!repo.allow_account_mutations().await.unwrap());
+        }
+
+        // Landed transaction + reopen: complete NEW state.
+        {
+            let repo = repo_over(&path, secure.clone(), Some(1)).await;
+            repo.replace_from_sync_payload(&new_payload).await.unwrap();
+        }
+        {
+            let repo = repo_over(&path, secure.clone(), None).await;
+            assert_eq!(repo.export_to_sync_payload().await.unwrap(), expected_new);
+            assert_eq!(repo.api_key_for(TORBOX_ID).await.unwrap(), TB);
+            assert!(!repo.allow_account_mutations().await.unwrap());
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
