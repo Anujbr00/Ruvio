@@ -519,11 +519,31 @@ applicable), totals read from CI, push to the phase branch.
    local-only `allow_account_mutations` gate storage (default
    false), static sanitized errors, and deletion of the old
    whole-snapshot blob persistence. One-time startup scrub
-   (§3.2) landed here with the app-open wiring test.
+   (§3.2) landed here with the app-open wiring test. Step-2
+   acceptance check (2027-01-01): the deleted whole-snapshot blob
+   (`debrid_settings`) was NOT covered by v1 (its key is not
+   secret-classified), so a v2 scrub
+   (`__ruvio_secret_kv_scrub_v2__`) extracts its `provider_api_keys`
+   to profile-1 SecureStore keys (existing values win, tombstones
+   delete-only) and deletes the blob, under its own marker so
+   v1-completed installs are covered; profile deletion and
+   account wipe now also clear debrid SecureStore keys + pending
+   device-auth payloads.
 3. **Provider clients, read-only surface** (§3.5): DTOs,
    validate/cache-check/info/cloud-list/link-mint endpoints,
    Torbox paging, token redaction. Executed-Kotlin DTO decode
-   parity where pure.
+   parity where pure. **Done** (`ruvio-debrid::clients`,
+   526/0/0): `TorboxApiClient`/`PremiumizeApiClient`/
+   `RealDebridApiClient` over the `HttpClient` trait
+   (`request_raw`, redirects never followed), the 25-row
+   `DEBRID_ENDPOINTS` inventory, typed/sanitized errors
+   (401/403, 429+Retry-After, timeout, malformed; no URLs/bodies
+   in errors, sentinel-leak tests), recorded-request read-only
+   audit, and mutating stubs (`createTorrent`, `directdl`,
+   `addMagnet`, `selectFiles`, `unrestrictLink`,
+   `deleteTorrent(&CreatedTorrent)`) that refuse at the gate
+   with zero HTTP when `allow_account_mutations` is off.
+   Mutating flows themselves land in step 4.
 4. **Resolver + availability + preparer** (§3.6) behind the
    §3.3 gate (mutating methods present but refusal-tested),
    including the `deleteTorrent` flow restriction and its
