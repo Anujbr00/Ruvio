@@ -138,11 +138,11 @@ fn watched_payload_2() -> serde_json::Value {
 fn watch_progress_payload_1() -> serde_json::Value {
     serde_json::json!({
         "entries": [
-            {"contentType": "series", "parentMetaId": "tt-show", "parentMetaType": "series", "videoId": "tt-show:1:1", "title": "Show", "seasonNumber": 1, "episodeNumber": 1, "episodeTitle": "Pilot", "lastPositionMs": 1800000, "durationMs": 3600000, "lastUpdatedEpochMs": 1704500000000, "isCompleted": false, "futureField": true},
-            {"contentType": "movie", "parentMetaId": "tt-movie", "parentMetaType": "movie", "videoId": "tt-movie", "title": "Movie One", "lastPositionMs": 3600000, "durationMs": 3600000, "lastUpdatedEpochMs": 1704600000000, "isCompleted": true},
-            {"contentType": "series", "parentMetaId": "tt-server", "parentMetaType": "series", "videoId": "tt-server:1:1", "title": "Server Show", "seasonNumber": 1, "episodeNumber": 1, "lastPositionMs": 720000, "durationMs": 3600000, "lastUpdatedEpochMs": 1704400000000, "isCompleted": false, "progressKey": "srv-key-123"}
+            {"contentType": "series", "parentMetaId": "tt-show", "parentMetaType": "series", "videoId": "tt-show:1:1", "title": "Show", "seasonNumber": 1, "episodeNumber": 1, "episodeTitle": "Pilot", "lastPositionMs": 1800000, "durationMs": 3600000, "lastUpdatedEpochMs": 1704500000000i64, "isCompleted": false, "futureField": true},
+            {"contentType": "movie", "parentMetaId": "tt-movie", "parentMetaType": "movie", "videoId": "tt-movie", "title": "Movie One", "lastPositionMs": 3600000, "durationMs": 3600000, "lastUpdatedEpochMs": 1704600000000i64, "isCompleted": true},
+            {"contentType": "series", "parentMetaId": "tt-server", "parentMetaType": "series", "videoId": "tt-server:1:1", "title": "Server Show", "seasonNumber": 1, "episodeNumber": 1, "lastPositionMs": 720000, "durationMs": 3600000, "lastUpdatedEpochMs": 1704400000000i64, "isCompleted": false, "progressKey": "srv-key-123"}
         ],
-        "lastSuccessfulPushEpochMs": 1704500000000,
+        "lastSuccessfulPushEpochMs": 1704500000000i64,
         "deltaCursorEventId": 42,
         "deltaInitialized": true,
         "dirtyProgressKeys": ["tt-show_s1e1", "srv-key-123", "ghost-key"],
@@ -153,7 +153,7 @@ fn watch_progress_payload_1() -> serde_json::Value {
 fn watch_progress_payload_2() -> serde_json::Value {
     serde_json::json!({
         "entries": [
-            {"contentType": "movie", "parentMetaId": "tt-other-movie", "parentMetaType": "movie", "videoId": "tt-other-movie", "title": "Other Profile Movie", "lastPositionMs": 600000, "durationMs": 3600000, "lastUpdatedEpochMs": 1704700000000, "isCompleted": false}
+            {"contentType": "movie", "parentMetaId": "tt-other-movie", "parentMetaType": "movie", "videoId": "tt-other-movie", "title": "Other Profile Movie", "lastPositionMs": 600000, "durationMs": 3600000, "lastUpdatedEpochMs": 1704700000000i64, "isCompleted": false}
         ],
         "dirtyProgressKeys": ["tt-other-movie"]
     })
