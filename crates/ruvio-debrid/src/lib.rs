@@ -11,6 +11,7 @@
 //! - Premiumize: `https://www.premiumize.me/api` (apikey) — `cache/check`, `transfer/create`, `item/list`
 //! - Real-Debrid: `https://api.real-debrid.com/rest/1.0` (Bearer) — `torrents/instantAvailability`, `addMagnet`, `unrestrict/link`
 
+pub mod clients;
 pub mod formatter;
 pub mod providers;
 pub mod settings;
@@ -21,6 +22,12 @@ use std::collections::BTreeMap;
 
 use ruvio_models::*;
 
+pub use clients::{
+    CreatedTorrent, DebridError, EndpointSpec, PremiumizeAccountInfo, PremiumizeApiClient,
+    PremiumizeCloudItem, RealDebridAccountInfo, RealDebridApiClient, RealDebridFileInfo,
+    RealDebridTorrentInfo, TorBoxAccountInfo, TorBoxCloudItem, TorBoxCloudKind, TorBoxFileInfo,
+    TorBoxTorrentInfo, TorboxApiClient, DEBRID_ENDPOINTS,
+};
 pub use providers::{PremiumizeClient, RealDebridClient, TorBoxClient};
 pub use settings::DebridSettingsRepository;
 
