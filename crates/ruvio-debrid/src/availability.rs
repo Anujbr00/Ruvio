@@ -822,16 +822,24 @@ mod tests {
     async fn is_cached_tri_state_and_configuration() {
         let (repo, _kv, _secure) = configured_repo("torbox", KEY).await;
         let mock = Arc::new(MockHttpClient::new());
-        mock.route(
+        // Per-hash answers: a static route would let the
+        // single-hash alias rule map A's answer onto B.
+        mock.route_sequence(
             "POST",
             "https://api.torbox.app/v1/api/torrents/checkcached?format=object",
-            CannedResponse::json(
-                200,
-                &serde_json::json!({
-                    "success": true,
-                    "data": { HASH_A: { "name": "movie.mkv", "size": 1 } }
-                }),
-            ),
+            vec![
+                CannedResponse::json(
+                    200,
+                    &serde_json::json!({
+                        "success": true,
+                        "data": { HASH_A: { "name": "movie.mkv", "size": 1 } }
+                    }),
+                ),
+                CannedResponse::json(
+                    200,
+                    &serde_json::json!({ "success": true, "data": {} }),
+                ),
+            ],
         );
         let svc = service(repo.clone(), mock.clone());
         assert_eq!(svc.is_cached(&HASH_A.to_uppercase()).await, Some(true));
