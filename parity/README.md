@@ -94,6 +94,30 @@ Inputs are taken from the Kotlin `commonTest` suites where they exist
   `canonical_subtitle_type` (private in Kotlin; exercised indirectly
   via the addon-subtitles cases).
 
+| `tmdb/standalone-*` | `TmdbMetadataService.fetchStandaloneMeta` over recorded responses (fake HTTP) | `TmdbClient::fetch_standalone_meta` |
+| `tmdb/enrich-*` | `TmdbMetadataService.enrichMeta` (+ `applyEnrichment` gates) | `TmdbClient::enrich_meta` |
+| `tmdb/person-*` | `TmdbMetadataService.fetchPersonDetail` | `TmdbClient::fetch_person_detail` |
+| `tmdb/backdrop-*` | `TmdbMetadataService.fetchLocalizedBackdrop` | `TmdbClient::fetch_localized_backdrop` |
+| `tmdb/entity-browse-*`, `tmdb/entity-rail-*` | `TmdbMetadataService.fetchEntityBrowse` / `fetchEntityRailPage` | `TmdbClient::fetch_entity_browse` / `fetch_entity_rail_page` |
+
+Phase 4 step 4 notes (module `tmdb`):
+
+- `expected.requestedUrls` is the recorded request multiset SORTED:
+  the Kotlin fetchers run concurrently (order nondeterministic);
+  the Rust port requests the same multiset sequentially.
+- Cases use distinct TMDB ids per case: the Kotlin object caches
+  persist across cases in one harness run (Rust caches land in
+  step 5), so unique ids keep every case a cache-miss on both sides.
+- The harness encoders mirror the Rust serde output shapes of the
+  `ruvio-models` types (skip-if-none/empty omitted; Rust-only legacy
+  fields never emitted). Notably `MetaPreview.poster_shape`
+  serializes under that snake_case key in Rust (no serde rename),
+  and `MetaCompany.id` is emitted as `""` (required in Rust, absent
+  in Kotlin). Fixture inputs use the same keys.
+- Secrets: request URLs carry only the sentinel `parity-test-key`;
+  `parity.yml` fails if any other `api_key=` value appears under
+  `parity/fixtures/tmdb/`.
+
 ## Shims
 
 Platform/external stand-ins only (same rules as `probe/`):
