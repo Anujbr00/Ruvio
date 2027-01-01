@@ -27,6 +27,11 @@ jobs:
           cargo build -p ruvio-ffi --lib 2>&1 | tee /tmp/build.log || true
           test ${PIPESTATUS[0]} -eq 0
 
+      - name: Run ruvio-ffi tests (diagnostics)
+        run: |
+          cargo test -p ruvio-ffi 2>&1 | tee /tmp/test.log || true
+          test ${PIPESTATUS[0]} -eq 0
+
       - name: Dump failure diagnostics as annotations
         if: failure()
         run: |
@@ -49,11 +54,6 @@ jobs:
               for ln in keep:
                   print(f"::error::test | {ln.replace('%', '%25')[:300]}")
           PYEOF
-
-      - name: Run ruvio-ffi tests (diagnostics)
-        run: |
-          cargo test -p ruvio-ffi 2>&1 | tee /tmp/test.log || true
-          test ${PIPESTATUS[0]} -eq 0
 
       - name: Generate Kotlin bindings
         run: |
