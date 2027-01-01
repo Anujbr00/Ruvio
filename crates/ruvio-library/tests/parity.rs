@@ -17,7 +17,7 @@ use std::path::PathBuf;
 
 use ruvio_library::continuity::{
     build_playback_video_id, continue_watching_progress_entries, decide_series_primary_action,
-    latest_completed_series_episode, next_released_episode_after, resume_progress_for_series,
+    next_released_episode_after, resume_progress_for_series,
     should_prefer_resume, DecideSeriesActionParams, DEFAULT_CONTINUE_WATCHING_LIMIT,
 };
 use ruvio_library::display::*;
@@ -27,7 +27,7 @@ use ruvio_library::progress::*;
 use ruvio_library::release_dates::*;
 use ruvio_library::watched::*;
 use ruvio_models::{
-    completion_fraction_for, watched_key,
+    completion_fraction_for, should_store_progress, watched_key,
     LibraryDeltaEvent, LibraryItem, LibrarySection, LibrarySourceMode, LibrarySyncKey,
     ProgressSyncRecord, StoredWatchProgressPayload, TrackingListStatus, WatchProgressEntry,
     WatchedItem, WatchingCompletedEpisode, WatchingContentRef, WatchingProgressRecord,
