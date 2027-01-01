@@ -1,0 +1,33 @@
+head: fe522e2b3bb0256e8cc7effbe84c35ff18abcc44
+===== CHECK =====
+check exit: 101
+error[E0428]: the name `default_true` is defined multiple times
+  --> crates/ruvio-models/src/watching.rs:98:1
+   |
+11 | fn default_true() -> bool {
+   | ------------------------- previous definition of the value `default_true` here
+...
+98 | fn default_true() -> bool {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^ `default_true` redefined here
+   |
+--
+error: could not compile `ruvio-models` (lib) due to 1 previous error; 6 warnings emitted
+warning: build failed, waiting for other jobs to finish...
+    Checking rusqlite v0.31.0
+warning: `ruvio-models` (lib test) generated 6 warnings (6 duplicates)
+error: could not compile `ruvio-models` (lib test) due to 1 previous error; 6 warnings emitted
+    Checking ruvio-storage v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-storage)
+warning: type `Manifest` is more private than the item `load_manifest`
+   --> crates/ruvio-storage/src/migration.rs:631:1
+    |
+631 | pub(crate) async fn load_manifest(target: &dyn KeyValueStore) -> crate::StoreResult<Manifest> {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ function `load_manifest` is reachable at visibility `pub(crate)`
+    |
+note: but type `Manifest` is only usable at visibility `pub(self)`
+===== TEST workspace =====
+test exit: 101
+error[E0428]: the name `default_true` is defined multiple times
+error: could not compile `ruvio-models` (lib) due to 1 previous error; 6 warnings emitted
+TOTALS passed=0 failed=0 ignored=0
+--- failures ---
+--- panics ---

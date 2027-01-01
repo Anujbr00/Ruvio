@@ -1,0 +1,486 @@
+warning: unused workspace dependency `encoding_rs`
+  --> Cargo.toml:64:1
+   |
+64 | encoding_rs = "0.8"
+   | ^^^^^^^^^^^
+   |
+   = note: `cargo::unused_workspace_dependencies` is set to `warn` by default
+help: consider removing the workspace dependency `encoding_rs`
+warning: unused workspace dependency `hex`
+  --> Cargo.toml:58:1
+   |
+58 | hex = "0.4"
+   | ^^^
+   |
+help: consider removing the workspace dependency `hex`
+warning: unused workspace dependency `hmac`
+  --> Cargo.toml:57:1
+   |
+57 | hmac = "0.12"
+   | ^^^^
+   |
+help: consider removing the workspace dependency `hmac`
+warning: unused workspace dependency `percent-encoding`
+  --> Cargo.toml:59:1
+   |
+59 | percent-encoding = "2"
+   | ^^^^^^^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `percent-encoding`
+warning: unused workspace dependency `semver`
+  --> Cargo.toml:63:1
+   |
+63 | semver = "1"
+   | ^^^^^^
+   |
+help: consider removing the workspace dependency `semver`
+warning: unused field `repository` in `workspace.package`
+  --> Cargo.toml:38:1
+   |
+38 | repository = "https://github.com/Anujbr00/Ruvio"
+   | ^^^^^^^^^^
+   |
+   = note: `cargo::unused_workspace_package_fields` is set to `warn` by default
+help: consider removing the field `workspace.package.repository`
+warning: unused field `rust-version` in `workspace.package`
+  --> Cargo.toml:39:1
+   |
+39 | rust-version = "1.75"
+   | ^^^^^^^^^^^^
+   |
+help: consider removing the field `workspace.package.rust-version`
+warning: workspace (manifest) generated 7 warnings
+    Updating crates.io index
+     Locking 668 packages to highest compatible versions
+      Adding base64 v0.22.1 (available: v0.23.1)
+      Adding eframe v0.29.1 (available: v0.38.1)
+      Adding egui v0.29.1 (available: v0.38.1)
+      Adding ffmpeg-next v7.1.0 (available: v9.1.0)
+      Adding generic-array v0.14.7 (available: v0.14.9)
+      Adding librqbit v8.1.1 (available: v9.1.0)
+      Adding md5 v0.7.0 (available: v0.8.1)
+      Adding reqwest v0.12.28 (available: v0.13.6)
+      Adding rquickjs v0.9.0 (available: v0.15.0)
+      Adding rusqlite v0.31.0 (available: v0.44.0)
+      Adding scraper v0.22.0 (available: v0.29.0)
+      Adding sha1 v0.10.7 (available: v0.11.0)
+      Adding sha2 v0.10.9 (available: v0.11.3)
+      Adding tokio-tungstenite v0.26.2 (available: v0.30.0)
+ Downloading crates ...
+  Downloaded cfg_aliases v0.2.2
+  Downloaded sha1 v0.10.7
+  Downloaded anyhow v1.0.105
+  Downloaded serde_urlencoded v0.7.1
+  Downloaded percent-encoding v2.3.2
+  Downloaded adler2 v2.0.1
+  Downloaded ahash v0.8.17
+  Downloaded cpufeatures v0.2.17
+  Downloaded crypto-common v0.1.7
+  Downloaded adler32furious v0.1.3
+  Downloaded fallible-iterator v0.3.0
+  Downloaded digest v0.10.7
+  Downloaded cpufeatures v0.3.2
+  Downloaded data-encoding v2.12.0
+  Downloaded find-msvc-tools v0.1.18
+  Downloaded crc32fast v1.5.6
+  Downloaded fallible-streaming-iterator v0.1.9
+  Downloaded serde_derive v1.0.230
+  Downloaded async-trait v0.1.96
+  Downloaded icu_locale_core v2.4.0
+  Downloaded rand v0.10.5
+  Downloaded async-compression v0.4.58
+  Downloaded displaydoc v0.2.7
+  Downloaded flate2 v1.2.0
+  Downloaded serde_json v1.0.158
+  Downloaded shlex v2.0.1
+  Downloaded zeroize v1.9.2
+  Downloaded memchr v2.8.4
+  Downloaded tower-service v0.3.3
+  Downloaded zerotrie v0.2.5
+  Downloaded uuid v1.30.1
+  Downloaded tinyvec v1.13.3
+  Downloaded icu_provider v2.4.0
+  Downloaded tracing-attributes v0.1.32
+  Downloaded compression-core v0.4.34
+  Downloaded serde v1.0.230
+  Downloaded typenum v1.20.1
+  Downloaded idna v1.1.0
+  Downloaded hyper-util v0.1.23
+  Downloaded rustls-webpki v0.103.17
+  Downloaded icu_collections v2.4.0
+  Downloaded tower v0.5.3
+  Downloaded zerofrom v0.1.8
+  Downloaded zerovec-derive v0.11.7
+  Downloaded smallvec v1.16.8
+  Downloaded rustls v0.23.49
+  Downloaded simd-adler32 v0.3.10
+  Downloaded tokio-rustls v0.26.6
+  Downloaded ppv-lite86 v0.2.21
+  Downloaded url v2.5.9
+  Downloaded want v0.3.2
+  Downloaded writeable v0.6.4
+  Downloaded bitflags v2.13.4
+  Downloaded http-body v1.1.0
+  Downloaded http-body-util v0.1.5
+  Downloaded tower-layer v0.3.3
+  Downloaded try-lock v0.2.5
+  Downloaded utf-8 v0.7.6
+  Downloaded slab v0.4.12
+  Downloaded sync_wrapper v1.0.3
+  Downloaded tokio-macros v2.7.2
+  Downloaded untrusted v0.9.0
+  Downloaded version_check v0.9.5
+  Downloaded zerofrom-derive v0.1.8
+  Downloaded socket2 v0.6.7
+  Downloaded rand_core v0.9.5
+  Downloaded webpki-roots v0.26.11
+  Downloaded yoke-derive v0.8.4
+  Downloaded subtle v2.6.1
+  Downloaded tinystr v0.8.5
+  Downloaded utf_types v1.0.0
+  Downloaded zlib-rs v0.6.10
+  Downloaded stable_deref_trait v1.2.1
+  Downloaded thiserror-impl v2.0.30
+  Downloaded tracing-core v0.1.37
+  Downloaded unicode-ident v1.0.27
+  Downloaded zmij v1.0.23
+  Downloaded httparse v1.10.1
+  Downloaded log v0.4.35
+  Downloaded num-traits v0.2.19
+  Downloaded rand v0.9.5
+  Downloaded thiserror v2.0.30
+  Downloaded tokio-util v0.7.20
+  Downloaded tungstenite v0.26.2
+  Downloaded utf8_iter v1.1.0
+  Downloaded cc v1.16.0
+  Downloaded ryu v1.0.24
+  Downloaded synstructure v0.14.0
+  Downloaded tracing v0.1.45
+  Downloaded rusqlite v0.31.0
+  Downloaded tokio-tungstenite v0.26.2
+  Downloaded tower-http v0.6.11
+  Downloaded zerovec v0.11.9
+  Downloaded sirocco v0.4.3
+  Downloaded futures-util v0.3.34
+  Downloaded pin-project-lite v0.2.19
+  Downloaded vcpkg v0.2.15
+  Downloaded yoke v0.8.4
+  Downloaded atomic-waker v1.1.2
+  Downloaded hashbrown v0.14.5
+  Downloaded icu_normalizer_data v2.4.0
+  Downloaded webpki-roots v1.0.12
+  Downloaded zerocopy v0.8.66
+  Downloaded futures-io v0.3.34
+  Downloaded syn v3.0.15
+  Downloaded quinn v0.11.12
+  Downloaded rand_pcg v0.10.3
+  Downloaded getrandom v0.4.4
+  Downloaded once_cell v1.21.4
+  Downloaded potential_utf v0.1.6
+  Downloaded tokio v1.55.1
+  Downloaded mio v1.2.6
+  Downloaded proc-macro2 v1.0.113
+  Downloaded serde_core v1.0.230
+  Downloaded http v1.6.0
+  Downloaded rustls-pki-types v1.16.0
+  Downloaded chacha20 v0.10.2
+  Downloaded quote v1.0.47
+  Downloaded futures-sink v0.3.34
+  Downloaded generic-array v0.14.7
+  Downloaded idna_adapter v1.2.2
+  Downloaded cfg-if v1.0.5
+  Downloaded futures-core v0.3.34
+  Downloaded futures-task v0.3.34
+  Downloaded itoa v1.0.19
+  Downloaded form_urlencoded v1.2.3
+  Downloaded rustc-hash v2.1.5
+  Downloaded lru-slab v0.1.3
+  Downloaded block-buffer v0.10.4
+  Downloaded hyper-rustls v0.27.11
+  Downloaded pkg-config v0.3.34
+  Downloaded rand_chacha v0.9.0
+  Downloaded rand_core v0.10.1
+  Downloaded autocfg v1.5.2
+  Downloaded litemap v0.8.3
+  Downloaded quinn-udp v0.5.16
+  Downloaded ipnet v2.12.3
+  Downloaded hashlink v0.9.1
+  Downloaded iana-time-zone v0.1.65
+  Downloaded futures-channel v0.3.34
+  Downloaded getrandom v0.2.17
+  Downloaded compression-codecs v0.4.52
+  Downloaded miniz_oxide v0.9.1
+  Downloaded base64 v0.22.1
+  Downloaded bytes v1.12.2
+  Downloaded base64 v0.23.1
+  Downloaded reqwest v0.12.28
+  Downloaded icu_properties v2.4.0
+  Downloaded hyper v1.13.1
+  Downloaded icu_properties_data v2.4.0
+  Downloaded chrono v0.4.46
+  Downloaded quinn-proto v0.11.19
+  Downloaded icu_normalizer v2.4.0
+  Downloaded ring v0.17.14
+  Downloaded getrandom v0.3.4
+  Downloaded futures-macro v0.3.34
+  Downloaded libsqlite3-sys v0.28.0
+  Downloaded libc v0.2.192
+   Compiling proc-macro2 v1.0.113
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling libc v0.2.192
+    Checking cfg-if v1.0.5
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+    Checking bytes v1.12.2
+   Compiling cc v1.16.0
+   Compiling syn v3.0.15
+    Checking itoa v1.0.19
+    Checking pin-project-lite v0.2.19
+   Compiling version_check v0.9.5
+    Checking stable_deref_trait v1.2.1
+   Compiling serde_core v1.0.230
+    Checking mio v1.2.6
+    Checking socket2 v0.6.7
+    Checking once_cell v1.21.4
+    Checking smallvec v1.16.8
+   Compiling zerocopy v0.8.66
+    Checking futures-core v0.3.34
+   Compiling serde v1.0.230
+    Checking memchr v2.8.4
+   Compiling zmij v1.0.23
+   Compiling ring v0.17.14
+    Checking zeroize v1.9.2
+   Compiling serde_json v1.0.158
+    Checking rustls-pki-types v1.16.0
+    Checking http v1.6.0
+   Compiling synstructure v0.14.0
+    Checking writeable v0.6.4
+   Compiling thiserror v2.0.30
+    Checking utf_types v1.0.0
+    Checking litemap v0.8.3
+    Checking tracing-core v0.1.37
+    Checking utf8_iter v1.1.0
+   Compiling tokio-macros v2.7.2
+   Compiling zerofrom-derive v0.1.8
+   Compiling yoke-derive v0.8.4
+    Checking tokio v1.55.1
+   Compiling zerovec-derive v0.11.7
+    Checking zerofrom v0.1.8
+    Checking yoke v0.8.4
+   Compiling displaydoc v0.2.7
+   Compiling serde_derive v1.0.230
+   Compiling tracing-attributes v0.1.32
+    Checking zerovec v0.11.9
+    Checking tinystr v0.8.5
+    Checking icu_locale_core v2.4.0
+    Checking tracing v0.1.45
+    Checking potential_utf v0.1.6
+    Checking zerotrie v0.2.5
+   Compiling thiserror-impl v2.0.30
+    Checking getrandom v0.2.17
+   Compiling icu_normalizer_data v2.4.0
+    Checking futures-sink v0.3.34
+   Compiling icu_properties_data v2.4.0
+   Compiling httparse v1.10.1
+    Checking untrusted v0.9.0
+    Checking bitflags v2.13.4
+    Checking icu_provider v2.4.0
+    Checking icu_collections v2.4.0
+   Compiling futures-macro v0.3.34
+   Compiling ahash v0.8.17
+   Compiling rustls v0.23.49
+   Compiling anyhow v1.0.105
+    Checking futures-task v0.3.34
+    Checking percent-encoding v2.3.2
+    Checking slab v0.4.12
+   Compiling crc32fast v1.5.6
+    Checking futures-util v0.3.34
+    Checking rustls-webpki v0.103.17
+    Checking http-body v1.1.0
+   Compiling vcpkg v0.2.15
+   Compiling pkg-config v0.3.34
+    Checking subtle v2.6.1
+    Checking adler2 v2.0.1
+    Checking simd-adler32 v0.3.10
+    Checking miniz_oxide v0.9.1
+   Compiling libsqlite3-sys v0.28.0
+    Checking icu_properties v2.4.0
+    Checking icu_normalizer v2.4.0
+    Checking sync_wrapper v1.0.3
+   Compiling autocfg v1.5.2
+    Checking try-lock v0.2.5
+    Checking tower-service v0.3.3
+    Checking want v0.3.2
+    Checking idna_adapter v1.2.2
+    Checking hashbrown v0.14.5
+    Checking flate2 v1.2.0
+   Compiling num-traits v0.2.19
+    Checking form_urlencoded v1.2.3
+   Compiling async-trait v0.1.96
+    Checking webpki-roots v1.0.12
+    Checking atomic-waker v1.1.2
+    Checking compression-core v0.4.34
+    Checking compression-codecs v0.4.52
+    Checking hyper v1.13.1
+    Checking hashlink v0.9.1
+    Checking tokio-rustls v0.26.6
+    Checking idna v1.1.0
+    Checking futures-channel v0.3.34
+    Checking fallible-iterator v0.3.0
+    Checking base64 v0.23.1
+    Checking fallible-streaming-iterator v0.1.9
+    Checking tower-layer v0.3.3
+    Checking log v0.4.35
+    Checking ipnet v2.12.3
+    Checking tower v0.5.3
+    Checking url v2.5.9
+    Checking hyper-util v0.1.23
+    Checking async-compression v0.4.58
+    Checking http-body-util v0.1.5
+    Checking tokio-util v0.7.20
+   Compiling generic-array v0.14.7
+   Compiling getrandom v0.4.4
+    Checking ryu v1.0.24
+    Checking iana-time-zone v0.1.65
+    Checking serde_urlencoded v0.7.1
+    Checking chrono v0.4.46
+    Checking tower-http v0.6.11
+    Checking hyper-rustls v0.27.11
+   Compiling getrandom v0.3.4
+    Checking typenum v1.20.1
+    Checking base64 v0.22.1
+    Checking reqwest v0.12.28
+    Checking uuid v1.30.1
+    Checking ruvio-config v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-config)
+    Checking rand_core v0.9.5
+    Checking block-buffer v0.10.4
+    Checking crypto-common v0.1.7
+    Checking ppv-lite86 v0.2.21
+    Checking ruvio-models v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-models)
+    Checking digest v0.10.7
+error[E0428]: the name `default_true` is defined multiple times
+  --> crates/ruvio-models/src/watching.rs:98:1
+   |
+11 | fn default_true() -> bool {
+   | ------------------------- previous definition of the value `default_true` here
+...
+98 | fn default_true() -> bool {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^ `default_true` redefined here
+   |
+   = note: `default_true` must be defined only once in the value namespace of this module
+
+    Checking cpufeatures v0.2.17
+    Checking sha1 v0.10.7
+    Checking rand_chacha v0.9.0
+    Checking utf-8 v0.7.6
+    Checking rand v0.9.5
+    Checking data-encoding v2.12.0
+    Checking webpki-roots v0.26.11
+warning: variant `STREAMING_STYLE` should have an upper camel case name
+   --> crates/ruvio-models/src/watching.rs:222:5
+    |
+222 |     STREAMING_STYLE,
+    |     ^^^^^^^^^^^^^^^ help: convert the identifier to upper camel case: `StreamingStyle`
+    |
+    = note: `#[warn(non_camel_case_types)]` (part of `#[warn(nonstandard_style)]`) on by default
+
+warning: variant `SPLIT_UPCOMING` should have an upper camel case name
+   --> crates/ruvio-models/src/watching.rs:223:5
+    |
+223 |     SPLIT_UPCOMING,
+    |     ^^^^^^^^^^^^^^ help: convert the identifier to upper camel case: `SplitUpcoming`
+
+warning: variant `DETAILS_FOR_UPCOMING` should have an upper camel case name
+   --> crates/ruvio-models/src/watching.rs:233:5
+    |
+233 |     DETAILS_FOR_UPCOMING,
+    |     ^^^^^^^^^^^^^^^^^^^^ help: convert the identifier to upper camel case: `DetailsForUpcoming`
+
+warning: ambiguous glob re-exports
+  --> crates/ruvio-models/src/lib.rs:28:9
+   |
+28 | pub use library::*;
+   |         ^^^^^^^^^^ the name `ContinueWatchingSectionStyle` in the type namespace is first re-exported here
+...
+37 | pub use watching::*;
+   |         ----------- but the name `ContinueWatchingSectionStyle` in the type namespace is also re-exported here
+   |
+   = note: `#[warn(ambiguous_glob_reexports)]` on by default
+
+warning: ambiguous glob re-exports
+  --> crates/ruvio-models/src/lib.rs:28:9
+   |
+28 | pub use library::*;
+   |         ^^^^^^^^^^ the name `ContinueWatchingSortMode` in the type namespace is first re-exported here
+...
+37 | pub use watching::*;
+   |         ----------- but the name `ContinueWatchingSortMode` in the type namespace is also re-exported here
+
+warning: ambiguous glob re-exports
+  --> crates/ruvio-models/src/lib.rs:28:9
+   |
+28 | pub use library::*;
+   |         ^^^^^^^^^^ the name `ContinueWatchingClickAction` in the type namespace is first re-exported here
+...
+37 | pub use watching::*;
+   |         ----------- but the name `ContinueWatchingClickAction` in the type namespace is also re-exported here
+
+    Checking ruvio-net v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-net)
+    Checking tungstenite v0.26.2
+    Checking tokio-tungstenite v0.26.2
+    Checking ruvio-supabase v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-supabase)
+For more information about this error, try `rustc --explain E0428`.
+warning: `ruvio-models` (lib) generated 6 warnings
+error: could not compile `ruvio-models` (lib) due to 1 previous error; 6 warnings emitted
+warning: build failed, waiting for other jobs to finish...
+    Checking rusqlite v0.31.0
+warning: `ruvio-models` (lib test) generated 6 warnings (6 duplicates)
+error: could not compile `ruvio-models` (lib test) due to 1 previous error; 6 warnings emitted
+    Checking ruvio-storage v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-storage)
+warning: type `Manifest` is more private than the item `load_manifest`
+   --> crates/ruvio-storage/src/migration.rs:631:1
+    |
+631 | pub(crate) async fn load_manifest(target: &dyn KeyValueStore) -> crate::StoreResult<Manifest> {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ function `load_manifest` is reachable at visibility `pub(crate)`
+    |
+note: but type `Manifest` is only usable at visibility `pub(self)`
+   --> crates/ruvio-storage/src/migration.rs:627:1
+    |
+627 | struct Manifest {
+    | ^^^^^^^^^^^^^^^
+    = note: `#[warn(private_interfaces)]` on by default
+
+warning: type `Manifest` is more private than the item `save_manifest`
+   --> crates/ruvio-storage/src/migration.rs:641:1
+    |
+641 | / pub(crate) async fn save_manifest(
+642 | |     target: &dyn KeyValueStore,
+643 | |     manifest: &Manifest,
+644 | | ) -> crate::StoreResult<()> {
+    | |___________________________^ function `save_manifest` is reachable at visibility `pub(crate)`
+    |
+note: but type `Manifest` is only usable at visibility `pub(self)`
+   --> crates/ruvio-storage/src/migration.rs:627:1
+    |
+627 | struct Manifest {
+    | ^^^^^^^^^^^^^^^
+
+warning: `ruvio-storage` (lib test) generated 2 warnings (2 duplicates)
+warning: `ruvio-storage` (lib) generated 2 warnings
+warning: unused dependency `chrono`
+  --> crates/ruvio-models/Cargo.toml:11:1
+   |
+11 | chrono.workspace = true
+   | ^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `chrono`
+warning: unused dependency `uuid`
+  --> crates/ruvio-models/Cargo.toml:12:1
+   |
+12 | uuid.workspace = true
+   | ^^^^
+   |
+help: consider removing the dependency on `uuid`
+warning: `ruvio-models` (manifest) generated 2 warnings
