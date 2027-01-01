@@ -6,67 +6,25 @@ jobs:
   diag:
     name: diag
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Download kotlinc + jars
-        run: |
-          curl -fsSL -o /tmp/kotlin.zip https://github.com/JetBrains/kotlin/releases/download/v2.4.10/kotlin-compiler-2.4.10.zip
-          unzip -q /tmp/kotlin.zip -d /tmp
-          mkdir -p /tmp/jars
-          base=https://repo1.maven.org/maven2
-          curl -fsSL -o /tmp/jars/ser-json.jar      "$base/org/jetbrains/kotlinx/kotlinx-serialization-json-jvm/1.10.0/kotlinx-serialization-json-jvm-1.10.0.jar"
-          curl -fsSL -o /tmp/jars/ser-core.jar      "$base/org/jetbrains/kotlinx/kotlinx-serialization-core-jvm/1.10.0/kotlinx-serialization-core-jvm-1.10.0.jar"
-          curl -fsSL -o /tmp/jars/coroutines.jar    "$base/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.10.2/kotlinx-coroutines-core-jvm-1.10.2.jar"
-      - name: Stage + compile parity harness (errors as annotations)
+      - name: cargo check (errors as annotations)
         run: |
           set -uo pipefail
-          mkdir -p build/srcA build/srcB build/gen
-          S=composeApp/src/commonMain/kotlin/com/nuvio/app/features
-          A=composeApp/src/androidMain/kotlin/com/nuvio/app/features
-          cp "$S/player/PlayerLanguagePreferences.kt" "$S/player/PlayerSubtitleCueParser.kt" "$S/player/AddonSubtitleLoader.kt" build/srcA/
-          cp "$A/player/OpenSubtitlesHasher.kt" build/srcA/
-          cp "$S/addons/AddonModels.kt" "$S/addons/AddonTransportUrls.kt" "$S/addons/AddonHttpClient.kt" build/srcA/
-          cp "$S/catalog/CatalogData.kt" build/srcA/
-          cp "$S/streams/StreamModels.kt" "$S/streams/StreamClearKeys.kt" build/srcA/
-          cp "$S/home/HomeCatalogParser.kt" "$S/home/HomeModels.kt" build/srcA/
-          cp "$S/details/MetaDetailsParser.kt" "$S/details/MetaDetailsModels.kt" "$S/details/RuntimeFormat.kt" "$S/details/SeriesSeasonSupport.kt" build/srcA/
-          cp "$S/details/PersonDetail.kt" build/srcA/
-          # Phase 4 step 4: TMDB metadata mapping core + pure sources.
-          cp "$S/tmdb/TmdbMetadataService.kt" "$S/tmdb/TmdbService.kt" "$S/tmdb/TmdbSettings.kt" "$S/tmdb/TmdbImages.kt" "$S/tmdb/TmdbAgeRatings.kt" build/srcA/
-          # Phase 3 pure rules (watching/watchprogress/watched/library/tracking sources + release-date parser).
-          C=composeApp/src/commonMain/kotlin/com/nuvio/app/core
-          cp "$C/time/EpisodeReleaseDateParser.kt" "$C/time/EpisodeReleaseDatePlatform.kt" build/srcA/
-          cp "$S/watching/domain/WatchingModels.kt" "$S/watching/domain/WatchingPolicies.kt" "$S/watching/domain/SeriesContinuity.kt" build/srcA/
-          cp "$S/watching/sync/ProgressSyncAdapter.kt" build/srcA/
-          cp "$S/watchprogress/WatchProgressModels.kt" "$S/watchprogress/WatchProgressRules.kt" "$S/watchprogress/WatchProgressIdentity.kt" build/srcA/
-          cp "$S/watched/WatchedModels.kt" "$S/watched/StoredWatchedPayload.kt" build/srcA/
-          cp "$S/library/LibraryModels.kt" "$S/library/LibraryStatusRules.kt" "$S/library/LibrarySyncReconciler.kt" "$S/library/LibraryDisplaySettings.kt" build/srcA/
-          cp "$S/library/sync/LibrarySyncAdapter.kt" build/srcA/
-          cp "$S/tracking/TrackingSources.kt" build/srcA/
-          cp probe/harness/shims/*.kt parity/harness/shims/*.kt parity/harness/ParityMain.kt build/srcA/
-          # PLP's expect object needs its actual in a separate module
-          # (kotlinc-jvm rejects same-module expect/actual pairs).
-          mv build/srcA/DeviceLanguage.kt build/srcB/
-          mv build/srcA/Phase3PlatformActual.kt build/srcB/
-          SER_PLUGIN=$(find /tmp/kotlinc/lib -name 'kotlinx-serialization-compiler-plugin*.jar' | head -n 1)
-          COMMON_SOURCES=$(ls build/srcA/*.kt | paste -sd,)
-          /tmp/kotlinc/bin/kotlinc \
-            -cp /tmp/jars/ser-json.jar:/tmp/jars/ser-core.jar:/tmp/jars/coroutines.jar \
-            -Xplugin="$SER_PLUGIN" \
-            -opt-in=kotlin.io.encoding.ExperimentalEncodingApi \
-            -Xmulti-platform \
-            -Xexpect-actual-classes \
-            -Xcommon-sources="$COMMON_SOURCES" \
-            build/srcA/*.kt build/srcB/*.kt -include-runtime -d build/parity.jar > build/build.log 2>&1 || true
-          echo "error-count: $(grep -c 'error:' build/build.log || true)"
-          grep -E "error:" build/build.log | head -50 | while IFS= read -r line; do echo "::error::$line"; done || true
-          if [ -f build/parity.jar ]; then
-            echo "::error::COMPILE_OK"
-            java -cp build/parity.jar:/tmp/jars/ser-json.jar:/tmp/jars/ser-core.jar:/tmp/jars/coroutines.jar \
-              parityharness.ParityMainKt parity/fixtures build/gen > build/run.log 2>&1 || true
-            tail -5 build/run.log || true
-            grep -iE "exception|error" build/run.log | head -20 | while IFS= read -r line; do echo "::error::RUN $line"; done || true
-          else
-            echo "::error::COMPILE_FAILED"
-          fi
+          cargo check --workspace --all-targets 2>&1 | tee /tmp/check.log | grep -E "^error(\[|:)" | head -40 | while IFS= read -r l; do echo "::error::$l"; done || true
+          echo "check-error-lines: $(grep -c '^error' /tmp/check.log || true)"
+        env:
+          CARGO_TERM_COLOR: never
+      - name: cargo test totals
+        run: |
+          set -uo pipefail
+          cargo test --workspace 2>&1 | tee /tmp/test.log | tail -3 || true
+          P=$(grep -oE "[0-9]+ passed" /tmp/test.log | awk '{s+=$1} END {print s+0}')
+          F=$(grep -oE "[0-9]+ failed" /tmp/test.log | awk '{s+=$1} END {print s+0}')
+          I=$(grep -oE "[0-9]+ ignored" /tmp/test.log | awk '{s+=$1} END {print s+0}')
+          echo "::error::TOTALS passed=$P failed=$F ignored=$I"
+          grep -E "FAILED|panicked" /tmp/test.log | head -25 | while IFS= read -r l; do echo "::error::$l"; done || true
+          grep -A2 "panicked at" /tmp/test.log | head -40 | while IFS= read -r l; do echo "::error::PANIC $l"; done || true
+        env:
+          CARGO_TERM_COLOR: never
