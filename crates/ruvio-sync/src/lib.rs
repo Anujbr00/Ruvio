@@ -33,6 +33,8 @@ use serde_json::{json, Value};
 
 use std::sync::Arc;
 
+use ruvio_addons::sync::{push_params, AddonRow};
+use ruvio_addons::AddonSyncTransport;
 use ruvio_models::*;
 use ruvio_storage::KeyValueStore;
 use ruvio_supabase::SupabaseClient;
@@ -450,30 +452,83 @@ impl SupabaseSyncClient {
 
     // ---------- Addons ----------
 
-    /// Pull addons from the `addons` table (AddonSync.pull).
-    pub async fn pull_addons(&self, profile_id: i64) -> Result<Vec<ManagedAddon>> {
-        self.disabled_pull("pull_addons")?;
-        let value = self
+    /// Pull addons from the `addons` table (AddonSync.pull,
+    /// phase 4 step 7): rows ordered by `sort_order` plus the
+    /// exact total when the server reports one (`Count.EXACT`;
+    /// `None` mirrors Kotlin `countOrNull()` == null, where no
+    /// completeness check applies). Pull is ungated (§3.4).
+    pub async fn pull_addons(&self, profile_id: i64) -> Result<(Vec<AddonRow>, Option<usize>)> {
+        let (value, total) = self
             .supabase
-            .select("addons", &format!("select=*&profile_id=eq.{profile_id}&order=sort_order.asc"))
+            .select_with_count(
+                "addons",
+                &format!("select=*&profile_id=eq.{profile_id}&order=sort_order.asc"),
+            )
             .await?;
-        Ok(decode::decode_managed_addons(&value))
+        Ok((decode_addon_rows(&value)?, total))
     }
 
-    pub async fn push_addons(&self, profile_id: i64, addons: &[ManagedAddon]) -> Result<()> {
+    /// Full-replace push of the whole addon list
+    /// (AddonSync.push, phase 4 step 7): the migration gate
+    /// runs first (§3.4 — every push path passes
+    /// `assert_sync_allowed`), then the Kotlin `AddonRow`
+    /// payload `{url, name, enabled, sort_order}` with
+    /// `sort_order` reindexed and the sync-origin client id.
+    pub async fn push_addons(&self, profile_id: i64, rows: &[AddonRow]) -> Result<()> {
         self.gate().await?;
-        // Disabled (Phase 4 pre-step): payload shape is wrong —
-        // serializes ManagedAddon instead of Kotlin AddonRow
-        // {url, name, enabled, sort_order} (AddonSync.kt:23-30).
-        // Re-enable only with the AddonRow-shaped payload + parity
-        // test (docs/phase4-design.md step 7).
-        self.disabled("sync_push_addons")?;
-        let payload: Vec<Value> = addons.iter().map(|a| serde_json::to_value(a).unwrap_or(Value::Null)).collect();
-        self.rpc_checked("sync_push_addons", self.with_origin(json!({ "p_profile_id": profile_id, "p_addons": payload })))
-            .await?;
+        self.rpc_checked(
+            "sync_push_addons",
+            self.with_origin(push_params(profile_id, rows)),
+        )
+        .await?;
         Ok(())
     }
 
+}
+
+/// Decode `addons` table rows into Kotlin `AddonRow`s
+/// (phase 4 step 7). Unknown columns are ignored; a malformed
+/// row fails the decode (the manager then keeps its local
+/// list and pending edits untouched).
+pub fn decode_addon_rows(value: &Value) -> Result<Vec<AddonRow>> {
+    serde_json::from_value(value.clone())
+        .map_err(|e| anyhow::anyhow!("decode addons rows failed: {e}"))
+}
+
+/// [`AddonSyncTransport`] over [`SupabaseSyncClient`] — the
+/// manager's pull/push seam with the correct Kotlin shapes
+/// (phase 4 step 7). NOT wired in `RuvioApp`: the app keeps
+/// `DisabledAddonSyncTransport` (push and pull+merge disabled
+/// per scope guard) until sync is explicitly enabled there.
+pub struct SupabaseAddonSyncTransport {
+    client: SupabaseSyncClient,
+}
+
+impl SupabaseAddonSyncTransport {
+    pub fn new(client: SupabaseSyncClient) -> Self {
+        Self { client }
+    }
+
+    pub fn client(&self) -> &SupabaseSyncClient {
+        &self.client
+    }
+}
+
+#[async_trait::async_trait]
+impl AddonSyncTransport for SupabaseAddonSyncTransport {
+    async fn pull_rows(
+        &self,
+        profile_id: i64,
+    ) -> anyhow::Result<(Vec<AddonRow>, Option<usize>)> {
+        self.client.pull_addons(profile_id).await
+    }
+
+    async fn push_rows(&self, profile_id: i64, rows: &[AddonRow]) -> anyhow::Result<()> {
+        self.client.push_addons(profile_id, rows).await
+    }
+}
+
+impl SupabaseSyncClient {
     // ---------- Collections ----------
 
     pub async fn pull_collections(&self, profile_id: i64) -> Result<Value> {

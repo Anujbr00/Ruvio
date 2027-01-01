@@ -91,6 +91,45 @@ impl SupabaseClient {
         Ok(serde_json::from_value(value)?)
     }
 
+    /// Like [`Self::select`] with PostgREST exact-count
+    /// (`Prefer: count=exact`): returns the decoded body plus
+    /// the total row count from the `Content-Range` header
+    /// (`0-73/74` → `Some(74)`), or `None` when the server
+    /// reports `*` (unknown). Mirrors Kotlin supabase-kt
+    /// `Count.EXACT` + `countOrNull()`. Phase 4 step 7
+    /// (addon full-replace completeness check, §3.4).
+    pub async fn select_with_count(
+        &self,
+        table: &str,
+        query: &str,
+    ) -> Result<(Value, Option<usize>)> {
+        let url = if query.is_empty() {
+            format!("{}/{table}", self.rest_base())
+        } else {
+            format!("{}/{table}?{query}", self.rest_base())
+        };
+        let (status, headers, bytes) = self
+            .http
+            .send_bounded(
+                self.http
+                    .request(reqwest::Method::GET, &url)
+                    .header("Prefer", "count=exact"),
+            )
+            .await
+            .map_err(|e| anyhow!("select {table} failed: {e}"))?;
+        if !(200..300).contains(&(status as i32)) {
+            bail!(
+                "select {table} failed: HTTP {status}: {}",
+                String::from_utf8_lossy(&bytes)
+            );
+        }
+        let total = headers
+            .get("content-range")
+            .and_then(|v| v.to_str().ok())
+            .and_then(parse_content_range_total);
+        Ok((serde_json::from_slice(&bytes)?, total))
+    }
+
     /// Insert/upsert via PostgREST (`Prefer: resolution=merge-duplicates`).
     pub async fn upsert(&self, table: &str, rows: Value) -> Result<Value> {
         let url = format!("{}/{}", self.rest_base(), table);
@@ -167,4 +206,31 @@ impl SupabaseClient {
 
 pub fn value_to<T: Serialize>(v: &T) -> Value {
     serde_json::to_value(v).unwrap_or(Value::Null)
+}
+
+/// Parse the total from a PostgREST `Content-Range` header:
+/// `"0-73/74"` → `Some(74)`, `"*/74"` → `Some(74)`,
+/// `"0-0/*"`/`"*"` (unknown) → `None`.
+pub fn parse_content_range_total(header: &str) -> Option<usize> {
+    let total = header.rsplit('/').next()?.trim();
+    if total == "*" || total.is_empty() {
+        return None;
+    }
+    total.parse().ok()
+}
+
+#[cfg(test)]
+mod step7_count_tests {
+    use super::parse_content_range_total;
+
+    #[test]
+    fn parses_totals() {
+        assert_eq!(parse_content_range_total("0-73/74"), Some(74));
+        assert_eq!(parse_content_range_total("*/74"), Some(74));
+        assert_eq!(parse_content_range_total("0-0/1"), Some(1));
+        assert_eq!(parse_content_range_total("0-0/*"), None);
+        assert_eq!(parse_content_range_total("*"), None);
+        assert_eq!(parse_content_range_total(""), None);
+        assert_eq!(parse_content_range_total("garbage"), None);
+    }
 }

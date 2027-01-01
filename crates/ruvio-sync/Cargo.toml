@@ -12,6 +12,7 @@ anyhow.workspace = true
 ruvio-models = { path = "../ruvio-models" }
 ruvio-library = { path = "../ruvio-library" }
 ruvio-supabase = { path = "../ruvio-supabase" }
+ruvio-addons = { path = "../ruvio-addons" }
 ruvio-storage = { path = "../ruvio-storage" }
 thiserror.workspace = true
 

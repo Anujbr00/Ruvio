@@ -219,28 +219,6 @@ pub fn decode_progress_rows(value: &Value) -> Vec<WatchProgressEntry> {
         .collect()
 }
 
-pub fn decode_managed_addons(value: &Value) -> Vec<ManagedAddon> {
-    rows(value)
-        .iter()
-        .filter_map(|r| r.as_object())
-        .filter_map(|o| {
-            // `addons` table rows carry manifest_url + payload columns.
-            let url = g_str(o, &["manifest_url", "manifestUrl", "url"])?;
-            let manifest = o
-                .get("manifest")
-                .and_then(|m| serde_json::from_value::<AddonManifest>(m.clone()).ok());
-            Some(ManagedAddon {
-                manifest_url: url,
-                manifest,
-                user_set_name: g_str(o, &["user_set_name", "userSetName"]),
-                enabled: field(o, &["enabled"]).and_then(|v| v.as_bool()).unwrap_or(true),
-                is_refreshing: false,
-                error_message: None,
-            })
-        })
-        .collect()
-}
-
 pub fn decode_credentials(value: &Value) -> Vec<(String, String)> {
     rows(value)
         .iter()

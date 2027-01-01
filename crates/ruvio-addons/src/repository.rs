@@ -1363,19 +1363,75 @@ mod tests {
         }
     }
 
-    #[derive(Default)]
+    /// Release gate for held reads/writes (AddonSyncTest's
+    /// `holdRead`/`holdWrite` latches).
+    struct Gate {
+        open: std::sync::atomic::AtomicBool,
+        notify: Notify,
+    }
+    impl Gate {
+        fn open() -> Self {
+            Self {
+                open: std::sync::atomic::AtomicBool::new(true),
+                notify: Notify::new(),
+            }
+        }
+        fn closed() -> Self {
+            Self {
+                open: std::sync::atomic::AtomicBool::new(false),
+                notify: Notify::new(),
+            }
+        }
+        async fn wait(&self) {
+            while !self.open.load(std::sync::atomic::Ordering::SeqCst) {
+                self.notify.notified().await;
+            }
+        }
+        fn release(&self) {
+            self.open.store(true, std::sync::atomic::Ordering::SeqCst);
+            self.notify.notify_waiters();
+        }
+        fn close(&self) {
+            self.open.store(false, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
+
+    /// In-memory "server": holds the remote row list, records
+    /// every push attempt (reindexed, as on the wire), applies
+    /// successful pushes to the remote list, and can hold or
+    /// fail reads/writes — mirroring AddonSyncTest's dispatcher.
     struct StubTransport {
-        pull: StdMutex<Option<(Vec<AddonRow>, Option<usize>)>>,
+        remote: StdMutex<(Vec<AddonRow>, Option<usize>)>,
         pulls: StdMutex<Vec<i64>>,
         pushes: StdMutex<Vec<(i64, Vec<AddonRow>)>>,
-        pull_delay_ms: u64,
+        fail_pull: std::sync::atomic::AtomicBool,
+        fail_push: std::sync::atomic::AtomicBool,
+        pull_gate: Arc<Gate>,
+        push_gate: Arc<Gate>,
     }
     impl StubTransport {
         fn new() -> Arc<Self> {
-            Arc::new(Self::default())
+            Arc::new(Self {
+                remote: StdMutex::new((Vec::new(), None)),
+                pulls: StdMutex::new(Vec::new()),
+                pushes: StdMutex::new(Vec::new()),
+                fail_pull: std::sync::atomic::AtomicBool::new(false),
+                fail_push: std::sync::atomic::AtomicBool::new(false),
+                pull_gate: Arc::new(Gate::open()),
+                push_gate: Arc::new(Gate::open()),
+            })
+        }
+        fn set_remote(&self, rows: Vec<AddonRow>, total: Option<usize>) {
+            *self.remote.lock().unwrap() = (rows, total);
+        }
+        fn remote_rows(&self) -> Vec<AddonRow> {
+            self.remote.lock().unwrap().0.clone()
         }
         fn pushes(&self) -> Vec<(i64, Vec<AddonRow>)> {
             self.pushes.lock().unwrap().clone()
+        }
+        fn pull_count(&self) -> usize {
+            self.pulls.lock().unwrap().len()
         }
     }
 
@@ -1383,13 +1439,21 @@ mod tests {
     impl AddonSyncTransport for StubTransport {
         async fn pull_rows(&self, profile_id: i64) -> Result<(Vec<AddonRow>, Option<usize>)> {
             self.pulls.lock().unwrap().push(profile_id);
-            if self.pull_delay_ms > 0 {
-                tokio::time::sleep(Duration::from_millis(self.pull_delay_ms)).await;
+            self.pull_gate.wait().await;
+            if self.fail_pull.load(std::sync::atomic::Ordering::SeqCst) {
+                anyhow::bail!("injected pull failure");
             }
-            Ok(self.pull.lock().unwrap().clone().unwrap_or_default())
+            Ok(self.remote.lock().unwrap().clone())
         }
         async fn push_rows(&self, profile_id: i64, rows: &[AddonRow]) -> Result<()> {
-            self.pushes.lock().unwrap().push((profile_id, rows.to_vec()));
+            let recorded = crate::sync::reindex_sort_order(rows);
+            self.pushes.lock().unwrap().push((profile_id, recorded.clone()));
+            self.push_gate.wait().await;
+            if self.fail_push.load(std::sync::atomic::Ordering::SeqCst) {
+                anyhow::bail!("injected push failure");
+            }
+            let len = recorded.len();
+            *self.remote.lock().unwrap() = (recorded, Some(len));
             Ok(())
         }
     }
@@ -1787,10 +1851,10 @@ mod tests {
             .save_installed_urls(1, &["https://a.example/manifest.json".into()])
             .await
             .unwrap();
-        rig.transport.pull.lock().unwrap().replace((
+        rig.transport.set_remote(
             vec![AddonRow::new("https://a.example/manifest.json")],
             Some(1),
-        ));
+        );
         rig.repo.initialize().await.unwrap();
         rig.repo.await_manifests_loaded().await;
 
@@ -1858,7 +1922,7 @@ mod tests {
             .unwrap();
         assert_eq!(rig.repo.pending_edits().await.len(), 1);
 
-        rig.transport.pull.lock().unwrap().replace((
+        rig.transport.set_remote(
             vec![AddonRow {
                 url: "https://a.example/manifest.json".into(),
                 name: None,
@@ -1866,7 +1930,7 @@ mod tests {
                 sort_order: 0,
             }],
             Some(1),
-        ));
+        );
         rig.repo.pull_from_server(1).await.unwrap();
         assert!(rig.transport.pushes().is_empty(), "no push when merged == remote");
         assert!(rig.repo.pending_edits().await.is_empty(), "acknowledged");
@@ -1876,12 +1940,351 @@ mod tests {
     #[tokio::test]
     async fn incomplete_pull_aborts_before_merge() {
         let rig = rig(Arc::new(MockHttpClient::new()), Some(account()));
-        rig.transport.pull.lock().unwrap().replace((
+        rig.transport.set_remote(
             vec![AddonRow::new("https://a.example/manifest.json")],
             Some(2), // server says 2, delivered 1
-        ));
+        );
         let err = rig.repo.pull_from_server(1).await.unwrap_err();
         assert!(err.to_string().contains("Incomplete add-on list"), "{err}");
+    }
+
+
+    // ---- phase 4 step 7: AddonSyncTest mirrors -----------------------------
+    // Mirrors androidFullHostTest AddonSyncTest.kt scenarios over
+    // StubTransport (remote list + hold/fail gates).
+
+    fn sync_url(i: i64) -> String {
+        format!("https://server.test/{i}/manifest.json")
+    }
+
+    fn remote74() -> Vec<AddonRow> {
+        (1..=74)
+            .map(|i| AddonRow {
+                url: sync_url(i),
+                name: Some(format!("Custom {i}")),
+                enabled: false,
+                sort_order: i - 1,
+            })
+            .collect()
+    }
+
+    async fn seed_local(rig: &Rig, urls: &[String]) {
+        rig.storage.save_installed_urls(1, urls).await.unwrap();
+        let states: Vec<(String, bool)> = urls.iter().map(|u| (u.clone(), false)).collect();
+        rig.storage.save_enabled_states(1, &states).await.unwrap();
+    }
+
+    async fn wait_pending_empty(rig: &Rig) {
+        for _ in 0..400 {
+            if rig.repo.pending_edits().await.is_empty() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("pending edits never acknowledged");
+    }
+
+    async fn wait_pulls(rig: &Rig, at_least: usize) {
+        let transport = rig.transport.clone();
+        wait_until("pull started", move || transport.pull_count() >= at_least).await;
+    }
+
+    async fn wait_pushes(rig: &Rig, at_least: usize) {
+        let transport = rig.transport.clone();
+        wait_until("push recorded", move || transport.pushes().len() >= at_least).await;
+    }
+
+    #[tokio::test]
+    async fn install_existing_during_slow_read_keeps_list_without_uploading() {
+        let mock = Arc::new(MockHttpClient::new());
+        mock.get(
+            &sync_url(70),
+            CannedResponse::json(200, &manifest_json("Demo", &["catalog"])),
+        );
+        let rig = rig(mock, Some(account()));
+        rig.transport.set_remote(remote74(), Some(74));
+        rig.repo.initialize().await.unwrap();
+
+        rig.transport.pull_gate.close();
+        let repo = rig.repo.clone();
+        let pull = tokio::spawn(async move { repo.pull_from_server(1).await });
+        wait_pulls(&rig, 1).await;
+
+        let installed = rig.repo.add_addon(&sync_url(70)).await.unwrap();
+        assert!(matches!(installed, AddAddonResult::Success(_)), "{installed:?}");
+        rig.transport.pull_gate.release();
+        pull.await.unwrap().unwrap();
+
+        assert!(rig.transport.pushes().is_empty(), "merged == remote: no upload");
+        wait_pending_empty(&rig).await;
+        assert!(rig.storage.load_pending_edits(1).await.unwrap().is_none());
+        let stored = rig.storage.load_installed_urls(1).await.unwrap();
+        assert_eq!(stored, remote74().iter().map(|r| r.manifest_url()).collect::<Vec<_>>());
+        let addons = rig.repo.addons_async().await;
+        assert_eq!(addons.len(), 74);
+        assert_eq!(addons[69].user_set_name.as_deref(), Some("Custom 70"));
+        assert!(!addons[69].enabled, "remote enabled state preserved");
+        tokio::time::sleep(Duration::from_millis(700)).await;
+        assert!(rig.transport.pushes().is_empty(), "debounced cycle must not push");
+    }
+
+    #[tokio::test]
+    async fn remove_cached_during_slow_read_preserves_unseen_rows() {
+        let rig = rig(Arc::new(MockHttpClient::new()), Some(account()));
+        seed_local(&rig, &[sync_url(70)]).await;
+        rig.transport.set_remote(remote74(), Some(74));
+        rig.repo.initialize().await.unwrap();
+
+        rig.transport.pull_gate.close();
+        let repo = rig.repo.clone();
+        let pull = tokio::spawn(async move { repo.pull_from_server(1).await });
+        wait_pulls(&rig, 1).await;
+        rig.repo.remove_addon(&sync_url(70)).await.unwrap();
+        assert!(rig.transport.pushes().is_empty());
+        rig.transport.pull_gate.release();
+        pull.await.unwrap().unwrap();
+
+        wait_pending_empty(&rig).await;
+        let expected: Vec<AddonRow> = remote74()
+            .into_iter()
+            .filter(|r| r.url != sync_url(70))
+            .enumerate()
+            .map(|(i, r)| AddonRow {
+                sort_order: i as i64,
+                ..r
+            })
+            .collect();
+        assert_eq!(rig.transport.pushes()[0].1, expected);
+        let stored = rig.storage.load_installed_urls(1).await.unwrap();
+        assert_eq!(stored, expected.iter().map(|r| r.manifest_url()).collect::<Vec<_>>());
+        assert!(rig.storage.load_pending_edits(1).await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn failed_read_keeps_install_for_next_session() {
+        let mock = Arc::new(MockHttpClient::new());
+        mock.get(
+            &sync_url(75),
+            CannedResponse::json(200, &manifest_json("Demo", &["catalog"])),
+        );
+        let rig = rig(mock, Some(account()));
+        rig.transport.set_remote(remote74(), Some(74));
+        rig.repo.initialize().await.unwrap();
+
+        rig.transport.fail_pull.store(true, std::sync::atomic::Ordering::SeqCst);
+        let installed = rig.repo.add_addon(&sync_url(75)).await.unwrap();
+        assert!(matches!(installed, AddAddonResult::Success(_)));
+        tokio::time::sleep(Duration::from_millis(800)).await;
+        assert!(rig.transport.pushes().is_empty(), "failed read: nothing uploaded");
+        assert!(
+            rig.storage.load_pending_edits(1).await.unwrap().is_some(),
+            "install stays pending"
+        );
+
+        rig.transport.fail_pull.store(false, std::sync::atomic::Ordering::SeqCst);
+        rig.repo.clear_local_state().await;
+        rig.repo.initialize().await.unwrap();
+        rig.repo.pull_from_server(1).await.unwrap();
+        let uploaded = &rig.transport.pushes()[0].1;
+        assert_eq!(uploaded.len(), 75);
+        assert_eq!(uploaded[74].url, sync_url(75));
+        assert_eq!(uploaded[74].name.as_deref(), Some("Demo"));
+        assert!(rig.storage.load_pending_edits(1).await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn partial_read_cannot_replace_list_and_foreground_retries_toggle() {
+        let rig = rig(Arc::new(MockHttpClient::new()), Some(account()));
+        seed_local(&rig, &[sync_url(1)]).await;
+        rig.transport.set_remote(vec![remote74()[0].clone()], Some(74));
+        rig.repo.initialize().await.unwrap();
+
+        rig.repo.set_addon_enabled(&sync_url(1), true).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(800)).await;
+        assert!(rig.transport.pushes().is_empty(), "partial read must not push");
+        assert!(rig.storage.load_pending_edits(1).await.unwrap().is_some());
+        assert_eq!(
+            rig.storage.load_installed_urls(1).await.unwrap(),
+            vec![sync_url(1)],
+            "partial read must not replace the local list"
+        );
+
+        rig.transport.set_remote(remote74(), Some(74));
+        rig.repo.retry_pending_edits(1).await;
+        wait_pushes(&rig, 1).await;
+        let pushed = rig.transport.pushes()[0].1.clone();
+        assert_eq!(pushed.len(), 74);
+        assert!(pushed[0].enabled, "toggle applied on retry");
+        wait_pending_empty(&rig).await;
+    }
+
+    #[tokio::test]
+    async fn editing_during_upload_keeps_new_edit_for_next_write() {
+        let rig = rig(Arc::new(MockHttpClient::new()), Some(account()));
+        let two: Vec<AddonRow> = remote74().into_iter().take(2).collect();
+        rig.transport.set_remote(two, Some(2));
+        rig.repo.initialize().await.unwrap();
+        rig.repo.pull_from_server(1).await.unwrap();
+        assert_eq!(rig.repo.addons().len(), 2);
+        assert!(rig.transport.pushes().is_empty());
+
+        rig.transport.push_gate.close();
+        rig.repo.remove_addon(&sync_url(1)).await.unwrap();
+        wait_pushes(&rig, 1).await;
+        assert_eq!(
+            rig.transport.pushes()[0].1.iter().map(|r| r.url.clone()).collect::<Vec<_>>(),
+            vec![sync_url(2)]
+        );
+        rig.repo.remove_addon(&sync_url(2)).await.unwrap();
+        rig.transport.push_gate.release();
+
+        wait_pushes(&rig, 2).await;
+        assert!(rig.transport.pushes()[1].1.is_empty(), "second write is empty");
+        wait_pending_empty(&rig).await;
+        assert!(rig.transport.remote_rows().is_empty());
+        assert!(rig.storage.load_installed_urls(1).await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn failed_upload_retries_edit_against_new_remote_addons() {
+        let rig = rig(Arc::new(MockHttpClient::new()), Some(account()));
+        rig.transport.set_remote(remote74().into_iter().take(2).collect(), Some(2));
+        rig.repo.initialize().await.unwrap();
+        rig.repo.pull_from_server(1).await.unwrap();
+
+        rig.transport.fail_push.store(true, std::sync::atomic::Ordering::SeqCst);
+        rig.repo.remove_addon(&sync_url(1)).await.unwrap();
+        wait_pushes(&rig, 1).await;
+
+        let mut grown = remote74().into_iter().take(2).collect::<Vec<_>>();
+        grown.push(AddonRow {
+            url: sync_url(3),
+            name: Some("Other device".into()),
+            enabled: false,
+            sort_order: 2,
+        });
+        rig.transport.set_remote(grown, Some(3));
+        rig.transport.fail_push.store(false, std::sync::atomic::Ordering::SeqCst);
+        rig.repo.pull_from_server(1).await.unwrap();
+
+        wait_pending_empty(&rig).await;
+        let last = rig.transport.pushes().last().unwrap().1.clone();
+        assert_eq!(
+            last.iter().map(|r| r.url.clone()).collect::<Vec<_>>(),
+            vec![sync_url(2), sync_url(3)]
+        );
+        assert!(rig.storage.load_pending_edits(1).await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn stale_reorder_cannot_restore_deleted_list() {
+        let rig = rig(Arc::new(MockHttpClient::new()), Some(account()));
+        let urls: Vec<String> = remote74().iter().map(|r| r.manifest_url()).collect();
+        seed_local(&rig, &urls).await;
+        rig.transport.set_remote(Vec::new(), Some(0));
+        rig.repo.initialize().await.unwrap();
+
+        assert!(rig.repo.move_addon(0, 1).await.unwrap());
+        wait_pending_empty(&rig).await;
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert!(rig.repo.addons().is_empty());
+        assert!(rig.transport.pushes().is_empty(), "merged == remote: no write");
+    }
+
+    #[tokio::test]
+    async fn guest_edits_stay_local_and_foreign_pending_is_ignored() {
+        let rig = rig(Arc::new(MockHttpClient::new()), Some(account()));
+        let foreign = AddonAccount {
+            user_id: "another-user".into(),
+            server: "https://api.example.test".into(),
+        };
+        let payload = crate::sync::encode_pending_edits(
+            &foreign,
+            &[AddonEdit::remove(sync_url(1))],
+        )
+        .unwrap();
+        rig.store
+            .put("addons_pending_addon_edits_1", &payload)
+            .await
+            .unwrap();
+        rig.transport.set_remote(remote74(), Some(74));
+        rig.repo.initialize().await.unwrap();
+        rig.repo.pull_from_server(1).await.unwrap();
+        assert_eq!(rig.repo.addons().len(), 74, "foreign remove ignored");
+        assert!(rig.transport.pushes().is_empty());
+        assert_eq!(
+            rig.store.get("addons_pending_addon_edits_1").await.unwrap().as_deref(),
+            Some(payload.as_str())
+        );
+
+        // Guest (anonymous -> no account): edits stay local and
+        // must not overwrite the foreign pending payload.
+        rig.accounts.set(None);
+        rig.repo.initialize().await.unwrap();
+        rig.repo.remove_addon(&sync_url(2)).await.unwrap();
+        assert_eq!(rig.storage.load_installed_urls(1).await.unwrap().len(), 73);
+        assert_eq!(
+            rig.store.get("addons_pending_addon_edits_1").await.unwrap().as_deref(),
+            Some(payload.as_str())
+        );
+        tokio::time::sleep(Duration::from_millis(700)).await;
+        assert!(rig.transport.pushes().is_empty());
+    }
+
+    #[tokio::test]
+    async fn profile_change_discards_stale_read_and_defers_edit() {
+        let rig = rig(Arc::new(MockHttpClient::new()), Some(account()));
+        seed_local(&rig, &[sync_url(1)]).await;
+        rig.transport.set_remote(remote74(), Some(74));
+        rig.repo.initialize().await.unwrap();
+
+        rig.transport.pull_gate.close();
+        let repo = rig.repo.clone();
+        let pull = tokio::spawn(async move { repo.pull_from_server(1).await });
+        wait_pulls(&rig, 1).await;
+        rig.repo.remove_addon(&sync_url(1)).await.unwrap();
+
+        rig.profiles.set(2, Some((2, false)));
+        rig.repo.on_profile_changed(2).await.unwrap();
+        rig.repo.initialize().await.unwrap();
+        rig.transport.pull_gate.release();
+        pull.await.unwrap().unwrap();
+
+        assert!(rig.repo.addons().is_empty(), "stale read discarded");
+        assert!(rig.storage.load_installed_urls(2).await.unwrap().is_empty());
+        assert!(rig.storage.load_pending_edits(2).await.unwrap().is_none());
+        tokio::time::sleep(Duration::from_millis(700)).await;
+        assert!(rig.transport.pushes().is_empty());
+
+        rig.profiles.set(1, Some((1, false)));
+        rig.repo.on_profile_changed(1).await.unwrap();
+        rig.repo.pull_from_server(1).await.unwrap();
+        wait_pushes(&rig, 1).await;
+        let pushed_urls: Vec<String> = rig.transport.pushes()[0]
+            .1
+            .iter()
+            .map(|r| r.url.clone())
+            .collect();
+        assert_eq!(pushed_urls, (2..=74).map(sync_url).collect::<Vec<_>>());
+        wait_pending_empty(&rig).await;
+    }
+
+    #[tokio::test]
+    async fn rapid_edits_coalesce_into_one_debounced_push() {
+        let rig = rig(Arc::new(MockHttpClient::new()), Some(account()));
+        rig.transport.set_remote(remote74().into_iter().take(2).collect(), Some(2));
+        rig.repo.initialize().await.unwrap();
+        rig.repo.pull_from_server(1).await.unwrap();
+
+        rig.repo.set_addon_enabled(&sync_url(1), true).await.unwrap();
+        rig.repo.set_addon_enabled(&sync_url(2), true).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(1000)).await;
+        let pushes = rig.transport.pushes();
+        assert_eq!(pushes.len(), 1, "debounce coalesces rapid edits");
+        assert!(pushes[0].1.iter().all(|r| r.enabled));
+        tokio::time::sleep(Duration::from_millis(700)).await;
+        assert_eq!(rig.transport.pushes().len(), 1, "no follow-up push");
+        wait_pending_empty(&rig).await;
     }
 
     #[tokio::test]

@@ -6,7 +6,8 @@
 
 use std::sync::Arc;
 
-use ruvio_config::RuntimeConfigs;
+use ruvio_addons::sync::AddonRow;
+use ruvio_config::{RuntimeConfigs, ServerCapabilities, ServerConfiguration};
 use ruvio_net::HttpCore;
 use ruvio_library::{
     library_payload_key, watch_progress_payload_key, watched_payload_key,
@@ -16,7 +17,7 @@ use ruvio_storage::{
     write_migration_state, KeyValueStore, MemoryStore, MigrationState,
 };
 use ruvio_supabase::SupabaseClient;
-use ruvio_sync::{SupabaseSyncClient, SyncError};
+use ruvio_sync::{decode_addon_rows, SupabaseSyncClient, SyncError};
 
 fn client_with_gate(store: Arc<MemoryStore>) -> SupabaseSyncClient {
     let configs = RuntimeConfigs::from_env();
@@ -24,6 +25,26 @@ fn client_with_gate(store: Arc<MemoryStore>) -> SupabaseSyncClient {
         .expect("http core");
     let supabase = SupabaseClient::new(http);
     SupabaseSyncClient::new(supabase).with_migration_store(store)
+}
+
+/// Client pointed at a closed local port: connection-refused is
+/// immediate and deterministic offline, letting gate-open tests
+/// prove an RPC/select was attempted without real network.
+fn client_at_closed_port(store: Arc<MemoryStore>) -> SupabaseSyncClient {
+    let config = ServerConfiguration {
+        backend_url: "http://127.0.0.1:1".to_string(),
+        publishable_key: "test-key".to_string(),
+        capabilities: ServerCapabilities {
+            email_password_auth: true,
+            tv_login: false,
+            watch_party: false,
+        },
+        is_custom: true,
+        discovery_url: None,
+        fallback_backend_url: None,
+    };
+    let http = HttpCore::new(config, "ruvio-gate-test".to_string()).expect("http core");
+    SupabaseSyncClient::new(SupabaseClient::new(http)).with_migration_store(store)
 }
 
 #[tokio::test]
@@ -421,10 +442,10 @@ async fn readable_library_payload_passes_gate_and_corruption_is_profile_scoped()
     );
 }
 
-// ---------- Phase 4 pre-step audit: addon push disabled ----------
+// ---------- Phase 4 step 7: addon push enabled behind the gate ----------
 
 #[tokio::test]
-async fn push_addons_is_disabled_after_gate_before_any_network_call() {
+async fn push_addons_gate_precedes_rpc_and_enabled_push_attempts_it() {
     // Incomplete migration still blocks first (gate precedence).
     // (Absent state passes the gate by design — NotStarted with no
     // legacy data — so write an explicit Incomplete state.)
@@ -444,20 +465,68 @@ async fn push_addons_is_disabled_after_gate_before_any_network_call() {
         "gate must precede the disabled check: {err:?}"
     );
 
-    // With the gate open, the typed disabled error fires before any
-    // RPC: the client's backend is the unreachable default config,
-    // so a network attempt would surface a transport error instead.
+    // Gate open (step 7 enabled the AddonRow-shaped push at
+    // this layer): the RPC is attempted — against a closed
+    // port it fails as an untyped transport error naming the
+    // RPC, proving the gate passed and no PushDisabled fires.
+    // (The app still wires the disabled transport; see
+    // SupabaseAddonSyncTransport docs.)
     write_migration_state(store.as_ref(), &MigrationState::Complete)
         .await
         .unwrap();
-    let err = client.push_addons(1, &[]).await.unwrap_err();
+    let client = client_at_closed_port(store);
+    let row = AddonRow {
+        url: "https://a.example/manifest.json".to_string(),
+        name: Some("A".to_string()),
+        enabled: true,
+        sort_order: 7,
+    };
+    let err = client.push_addons(1, &[row]).await.unwrap_err();
     assert!(
-        matches!(
-            err.downcast_ref::<SyncError>(),
-            Some(SyncError::PushDisabled("sync_push_addons"))
-        ),
-        "addon push must be disabled pending AddonRow parity: {err:?}"
+        err.downcast_ref::<SyncError>().is_none(),
+        "enabled push must not fail with a typed SyncError: {err:?}"
     );
+    assert!(
+        err.to_string().contains("sync_push_addons"),
+        "RPC must be attempted by name: {err}"
+    );
+}
+
+#[tokio::test]
+async fn pull_addons_attempts_select_when_enabled() {
+    // Step 7: addon pull is enabled (ungated, §3.4) at this
+    // layer; a closed-port backend surfaces the select attempt.
+    let store = Arc::new(MemoryStore::new());
+    write_migration_state(store.as_ref(), &MigrationState::Complete)
+        .await
+        .unwrap();
+    let client = client_at_closed_port(store);
+    let err = client.pull_addons(1).await.unwrap_err();
+    assert!(
+        err.downcast_ref::<SyncError>().is_none(),
+        "enabled pull must not fail with a typed SyncError: {err:?}"
+    );
+    assert!(
+        err.to_string().contains("select addons failed"),
+        "select must be attempted: {err}"
+    );
+}
+
+#[test]
+fn decode_addon_rows_matches_kotlin_row_shape() {
+    let value = serde_json::json!([
+        {"url": "https://a.example/manifest.json", "name": "Custom", "enabled": false, "sort_order": 3, "future_column": 1},
+        {"url": "https://b.example/manifest.json"}
+    ]);
+    let rows = decode_addon_rows(&value).unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0].url, "https://a.example/manifest.json");
+    assert_eq!(rows[0].name.as_deref(), Some("Custom"));
+    assert!(!rows[0].enabled);
+    assert_eq!(rows[0].sort_order, 3);
+    assert_eq!(rows[1].name, None);
+    assert!(rows[1].enabled, "Kotlin default enabled=true");
+    assert!(decode_addon_rows(&serde_json::json!([{"url": 42}])).is_err());
 }
 
 // ---------- Phase 4 pre-step 2: pulls + engine disabled (RB-3) ----------
@@ -491,7 +560,8 @@ async fn pulls_are_disabled_with_typed_error_before_network() {
     expect_sync_disabled(client.progress_delta_cursor(1).await, "sync_get_watch_progress_delta_cursor").await;
     expect_sync_disabled(client.pull_progress_delta(1, 0, 10).await, "sync_pull_watch_progress_delta").await;
     expect_sync_disabled(client.pull_progress(1, None, 10).await, "sync_pull_watch_progress").await;
-    expect_sync_disabled(client.pull_addons(1).await, "pull_addons").await;
+    // pull_addons is enabled since step 7 (see
+    // pull_addons_attempts_select_when_enabled).
     expect_sync_disabled(client.pull_collections(1).await, "sync_pull_collections").await;
     expect_sync_disabled(client.pull_calendar_series(1, None).await, "sync_pull_calendar_series").await;
     expect_sync_disabled(client.pull_media_servers(1).await, "sync_pull_media_servers").await;
