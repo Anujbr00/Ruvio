@@ -11,6 +11,7 @@
 //! - Premiumize: `https://www.premiumize.me/api` (apikey) — `cache/check`, `transfer/create`, `item/list`
 //! - Real-Debrid: `https://api.real-debrid.com/rest/1.0` (Bearer) — `torrents/instantAvailability`, `addMagnet`, `unrestrict/link`
 
+pub mod availability;
 pub mod clients;
 pub mod device_auth;
 pub mod file_selectors;
@@ -41,6 +42,10 @@ pub use resolver::{
 };
 pub use providers::{PremiumizeClient, RealDebridClient, TorBoxClient};
 pub use settings::DebridSettingsRepository;
+pub use availability::{
+    local_availability_hash, resolve_torbox_alias_matches, LocalDebridAvailabilityService,
+    LocalDebridCachedItem,
+};
 pub use device_auth::{
     clear_pending_device_session, load_pending_device_session, poll_premiumize_device_auth,
     poll_torbox_device_auth, premiumize_client_id_from_env,
@@ -191,44 +196,6 @@ impl LocalDebridService {
             }
         }
         out
-    }
-
-    /// Batch cache-check across configured providers; annotates streams with
-    /// `StreamDebridCacheStatus` (LocalDebridAvailabilityService.kt).
-    pub async fn annotate_cache_status(&self, streams: &mut [StreamItem]) -> Result<()> {
-        let hashes: Vec<String> = streams
-            .iter()
-            .filter_map(|s| s.p2p_info_hash())
-            .collect();
-        if hashes.is_empty() {
-            return Ok(());
-        }
-        for client in self.clients() {
-            let provider = client.provider();
-            if !provider.supports(DebridProviderCapability::LocalTorrentCacheCheck) && !provider.supports(DebridProviderCapability::ClientResolve) {
-                continue;
-            }
-            let cached = client.check_cached(&hashes).await.unwrap_or_default();
-            if cached.is_empty() {
-                continue;
-            }
-            let cached_set: std::collections::BTreeSet<String> =
-                cached.iter().map(|h| h.to_ascii_lowercase()).collect();
-            for stream in streams.iter_mut() {
-                if let Some(hash) = stream.p2p_info_hash() {
-                    if cached_set.contains(&hash.to_ascii_lowercase()) && stream.debrid_cache_status.is_none() {
-                        stream.debrid_cache_status = Some(StreamDebridCacheStatus {
-                            provider_id: provider.id.clone(),
-                            provider_name: provider.display_name.clone(),
-                            state: StreamDebridCacheState::Cached,
-                            cached_name: stream.behavior_hints.filename.clone(),
-                            cached_size: stream.behavior_hints.video_size,
-                        });
-                    }
-                }
-            }
-        }
-        Ok(())
     }
 
     /// Resolve one stream (clientResolve or torrent) into a playable URL.

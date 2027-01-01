@@ -25,6 +25,7 @@
 //! raw bodies; provider messages are passed through the shared
 //! redactor and stripped of the key value before surfacing.
 
+use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -505,6 +506,28 @@ struct TorBoxEnvelope<T> {
 /// Tolerant field extraction from provider JSON objects (Kotlin
 /// decodes with `ignoreUnknownKeys` and nullable fields; ids may
 /// be numbers or strings).
+/// Hash-list normalization shared by the cache checks (Kotlin:
+/// trim/lowercase, blanks dropped, distinct, order preserved).
+fn normalize_hash_list(hashes: &[String]) -> Vec<String> {
+    let mut seen = HashSet::new();
+    let mut normalized = Vec::new();
+    for hash in hashes {
+        let hash = hash.trim().to_lowercase();
+        if !hash.is_empty() && seen.insert(hash.clone()) {
+            normalized.push(hash);
+        }
+    }
+    normalized
+}
+
+/// Kotlin `JsonElement.asLongOrNull`: integral JSON number, else
+/// string content parsed as a long (no trimming, like Kotlin).
+fn json_element_long(value: &Value) -> Option<i64> {
+    value
+        .as_i64()
+        .or_else(|| value.as_str().and_then(|s| s.parse::<i64>().ok()))
+}
+
 fn value_str(value: &Value, key: &str) -> Option<String> {
     match value.get(key) {
         Some(Value::String(s)) => Some(s.clone()),
@@ -731,6 +754,52 @@ impl<H: HttpClient> TorboxApiClient<H> {
             .collect())
     }
 
+    /// Item-returning variant of `check_cached` for the
+    /// availability service (Kotlin `LocalDebridService`
+    /// `TorboxCachedItemDto` map): keyed by lowercased hash with
+    /// name/size. Empty normalized input returns an empty map
+    /// without HTTP.
+    pub async fn check_cached_items(
+        &self,
+        hashes: &[String],
+    ) -> Result<BTreeMap<String, TorBoxCachedItem>, DebridError> {
+        let normalized = normalize_hash_list(hashes);
+        if normalized.is_empty() {
+            return Ok(BTreeMap::new());
+        }
+        let body = serde_json::json!({ "hashes": normalized }).to_string();
+        let url = format!("{TORBOX_BASE}/v1/api/torrents/checkcached?format=object");
+        let opts = RequestOptions::new(QUERY_TIMEOUT);
+        let raw = self
+            .core
+            .send_raw(
+                "POST",
+                &url,
+                Some(body.as_bytes()),
+                Some("application/json"),
+                &opts,
+            )
+            .await?;
+        let data: Value = self.core.torbox_data(&raw)?;
+        let Some(map) = data.as_object() else {
+            return Err(DebridError::Malformed);
+        };
+        let mut out = BTreeMap::new();
+        for (key, value) in map {
+            if !value.is_object() {
+                return Err(DebridError::Malformed);
+            }
+            out.insert(
+                key.to_lowercase(),
+                TorBoxCachedItem {
+                    name: value_str(value, "name"),
+                    size: value_i64(value, "size"),
+                },
+            );
+        }
+        Ok(out)
+    }
+
     /// `GET /v1/api/torrents/mylist?id=&bypass_cache=true` (#6).
     pub async fn torrent_info(&self, id: i64) -> Result<TorBoxTorrentInfo, DebridError> {
         let query = query_string(&[("id", Some(id.to_string().as_str())), ("bypass_cache", Some("true"))]);
@@ -906,6 +975,13 @@ impl<H: std::fmt::Debug> std::fmt::Debug for TorboxApiClient<H> {
 }
 
 // ---------------------------------------------------------------------
+
+/// One cached-hash detail (`TorboxCachedItemDto`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TorBoxCachedItem {
+    pub name: Option<String>,
+    pub size: Option<i64>,
+}
 
 /// TorBox device-start payload (`TorboxDeviceAuthorizationDto`).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize, Default)]
@@ -1137,6 +1213,63 @@ impl<H: HttpClient> PremiumizeApiClient<H> {
         }
     }
 
+    /// Item-returning variant of `check_cache` for the
+    /// availability service: positional (cached, filename,
+    /// filesize) rows aligned with the trimmed/non-blank input
+    /// (Kotlin `PremiumizeCacheCheckDto` arrays). Empty input
+    /// returns empty without HTTP.
+    pub async fn check_cache_items(
+        &self,
+        items: &[String],
+    ) -> Result<Vec<PremiumizeCacheItem>, DebridError> {
+        let normalized: Vec<&str> = items
+            .iter()
+            .map(|s| s.trim())
+            .filter(|s| !s.is_empty())
+            .collect();
+        if normalized.is_empty() {
+            return Ok(Vec::new());
+        }
+        let body = normalized
+            .iter()
+            .map(|item| format!("{}={}", form_encode("items[]"), form_encode(item)))
+            .collect::<Vec<_>>()
+            .join("&");
+        let url = format!("{PREMIUMIZE_BASE}/api/cache/check");
+        let opts = RequestOptions::new(QUERY_TIMEOUT);
+        let raw = self
+            .core
+            .send_raw(
+                "POST",
+                &url,
+                Some(body.as_bytes()),
+                Some("application/x-www-form-urlencoded"),
+                &opts,
+            )
+            .await?;
+        let value = self.core.premiumize_value(&raw)?;
+        let flags = match value.get("response") {
+            Some(Value::Array(flags)) => flags,
+            _ => return Err(DebridError::Malformed),
+        };
+        let filenames = value.get("filename").and_then(Value::as_array);
+        let filesizes = value.get("filesize").and_then(Value::as_array);
+        Ok(flags
+            .iter()
+            .enumerate()
+            .map(|(index, flag)| PremiumizeCacheItem {
+                cached: flag.as_bool() == Some(true),
+                filename: filenames
+                    .and_then(|arr| arr.get(index))
+                    .and_then(Value::as_str)
+                    .map(str::to_string),
+                filesize: filesizes
+                    .and_then(|arr| arr.get(index))
+                    .and_then(json_element_long),
+            })
+            .collect())
+    }
+
     /// `POST /api/transfer/directdl` (#18, mutating): creates the
     /// transfer server-side when uncached — gate-checked first,
     /// so link minting that needs an account change is blocked
@@ -1227,6 +1360,15 @@ impl<H: std::fmt::Debug> std::fmt::Debug for PremiumizeApiClient<H> {
 }
 
 // ---------------------------------------------------------------------
+
+/// One cache-check row (`PremiumizeCacheCheckDto` positional
+/// arrays zipped by the availability service).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PremiumizeCacheItem {
+    pub cached: bool,
+    pub filename: Option<String>,
+    pub filesize: Option<i64>,
+}
 
 /// Premiumize device-start payload (`PremiumizeDeviceAuthorizationDto`).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
