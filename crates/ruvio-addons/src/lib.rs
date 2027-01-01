@@ -58,10 +58,20 @@ pub use sync::{
 
 /// HTTP client for addon endpoints (no Supabase auth headers).
 /// Wraps a `ruvio_net::HttpClient`; the plain-reqwest fields of the
-/// old direct client are gone (Phase 4 step 1).
-#[derive(Clone)]
+/// old direct client are gone (Phase 4 step 1). The transport is
+/// `Arc`-wrapped so the client is cloneable for any `H` (manager
+/// and dispatcher tasks share one client, like the Kotlin
+/// platform HTTP functions share the platform client).
 pub struct AddonHttpClient<H = ReqwestHttpClient> {
-    http: H,
+    http: std::sync::Arc<H>,
+}
+
+impl<H> Clone for AddonHttpClient<H> {
+    fn clone(&self) -> Self {
+        Self {
+            http: self.http.clone(),
+        }
+    }
 }
 
 impl Default for AddonHttpClient<ReqwestHttpClient> {
@@ -82,7 +92,9 @@ impl<H: HttpClient> AddonHttpClient<H> {
     /// configure a `ReqwestHttpClient` and pass it here, or use
     /// `MockHttpClient` under the `test-support` feature.)
     pub fn with_http(http: H) -> Self {
-        Self { http }
+        Self {
+            http: std::sync::Arc::new(http),
+        }
     }
 
     /// Access the transport (tests/observability).

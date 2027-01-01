@@ -24,9 +24,11 @@ jobs:
               if line.startswith('test ') and 'FAILED' in line and shown < 40:
                   print(f'::error::{line.strip()}')
                   shown += 1
-          for m in re.finditer(r'^error(?:\[|:).*$', text, re.M):
-              if shown < 60:
-                  print(f'::error::{m.group(0)[:300]}')
+          lines = text.splitlines()
+          for i, line in enumerate(lines):
+              if line.startswith('error') and shown < 60:
+                  loc = lines[i+1].strip() if i + 1 < len(lines) else ''
+                  print(f'::error::{line[:220]} @ {loc[:160]}')
                   shown += 1
           print(f'::error::TOTALS passed={passed} failed={failed} ignored={ignored}')
           PY
