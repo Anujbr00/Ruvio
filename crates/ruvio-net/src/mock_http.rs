@@ -81,6 +81,11 @@ pub struct RecordedRequest {
 #[derive(Debug, Default)]
 pub struct MockHttpClient {
     routes: Mutex<HashMap<(String, String), CannedResponse>>,
+    /// Per-route response sequences (Phase 5 step 4): successive
+    /// hits pop successive canned responses, then fall back to
+    /// the static route. Lets a flow's duplicate-check-then-add
+    /// sequence answer differently per stage.
+    sequences: Mutex<HashMap<(String, String), std::collections::VecDeque<CannedResponse>>>,
     requests: Mutex<Vec<RecordedRequest>>,
 }
 
@@ -101,6 +106,32 @@ impl MockHttpClient {
         self.route("GET", url, response)
     }
 
+    /// Register a sequence of responses for `(method, url)`,
+    /// popped in order on successive hits (then the static
+    /// `route`, if any, takes over).
+    pub fn route_sequence(
+        &self,
+        method: &str,
+        url: &str,
+        responses: Vec<CannedResponse>,
+    ) -> &Self {
+        self.sequences.lock().unwrap().insert(
+            (method.to_string(), url.to_string()),
+            responses.into_iter().collect(),
+        );
+        self
+    }
+
+    fn take_canned(&self, method: &str, url: &str) -> Option<CannedResponse> {
+        let key = (method.to_string(), url.to_string());
+        if let Some(queue) = self.sequences.lock().unwrap().get_mut(&key) {
+            if let Some(next) = queue.pop_front() {
+                return Some(next);
+            }
+        }
+        self.routes.lock().unwrap().get(&key).cloned()
+    }
+
     pub fn requests(&self) -> Vec<RecordedRequest> {
         self.requests.lock().unwrap().clone()
     }
@@ -116,15 +147,9 @@ impl MockHttpClient {
             url: url.to_string(),
             headers: opts.headers.clone(),
         });
-        let canned = self
-            .routes
-            .lock()
-            .unwrap()
-            .get(&(method.to_string(), url.to_string()))
-            .cloned()
-            .ok_or_else(|| {
-                HttpError::Connect(redacted(&format!("mock: no route for {method} {url}")))
-            })?;
+        let canned = self.take_canned(method, url).ok_or_else(|| {
+            HttpError::Connect(redacted(&format!("mock: no route for {method} {url}")))
+        })?;
         if canned.connect_error {
             return Err(HttpError::Connect(redacted(&format!(
                 "mock connect error for {method} {url}"
@@ -161,15 +186,9 @@ impl MockHttpClient {
             url: url.to_string(),
             headers: opts.headers.clone(),
         });
-        let canned = self
-            .routes
-            .lock()
-            .unwrap()
-            .get(&(method.to_string(), url.to_string()))
-            .cloned()
-            .ok_or_else(|| {
-                HttpError::Connect(redacted(&format!("mock: no route for {method} {url}")))
-            })?;
+        let canned = self.take_canned(method, url).ok_or_else(|| {
+            HttpError::Connect(redacted(&format!("mock: no route for {method} {url}")))
+        })?;
         if canned.connect_error {
             return Err(HttpError::Connect(redacted(&format!(
                 "mock connect error for {method} {url}"

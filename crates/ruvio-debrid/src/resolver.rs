@@ -1645,12 +1645,18 @@ mod tests {
             CannedResponse::json(200, &serde_json::json!({"id": "X1"}))
                 .delay(Duration::from_secs(90)),
         );
-        mock.get(
+        // Duplicate check answers per stage: empty before the add,
+        // our timed-out add present afterwards.
+        mock.route_sequence(
+            "GET",
             &format!("{RD_BASE}/torrents?offset=0&limit=100"),
-            CannedResponse::json(
-                200,
-                &serde_json::json!([{"id": "X1", "hash": HASH, "status": "downloaded"}]),
-            ),
+            vec![
+                CannedResponse::json(200, &serde_json::json!([])),
+                CannedResponse::json(
+                    200,
+                    &serde_json::json!([{"id": "X1", "hash": HASH, "status": "downloaded"}]),
+                ),
+            ],
         );
         // Fail selectFiles so cleanup must delete our (timed-out) add.
         mock.route(
