@@ -218,11 +218,11 @@ pub struct ProgressDeltaEvent {
 /// as Kotlin's codec behaves (no `extra` retention for this store).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StoredContinueWatchingPreferences {
-    #[serde(default = "default_true")]
+    #[serde(rename = "isVisible", default = "default_true")]
     pub is_visible: bool,
     #[serde(default)]
     pub style: ContinueWatchingSectionStyle,
-    #[serde(default = "default_true")]
+    #[serde(rename = "upNextFromFurthestEpisode", default = "default_true")]
     pub up_next_from_furthest_episode: bool,
     #[serde(rename = "use_episode_thumbnails_in_cw", default = "default_true")]
     pub use_episode_thumbnails: bool,
@@ -232,9 +232,9 @@ pub struct StoredContinueWatchingPreferences {
     pub show_premieres_in_cw: bool,
     #[serde(rename = "blur_continue_watching_next_up", default)]
     pub blur_next_up: bool,
-    #[serde(default)]
+    #[serde(rename = "dismissedNextUpKeys", default)]
     pub dismissed_next_up_keys: BTreeSet<String>,
-    #[serde(default = "default_true")]
+    #[serde(rename = "showResumePromptOnLaunch", default = "default_true")]
     pub show_resume_prompt_on_launch: bool,
     #[serde(rename = "sort_mode", default)]
     pub sort_mode: ContinueWatchingSortMode,
