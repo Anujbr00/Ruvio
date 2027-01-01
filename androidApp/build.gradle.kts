@@ -224,9 +224,10 @@ dependencies {
     androidTestImplementation(libs.androidx.activity.compose)
     androidTestImplementation(libs.compose.foundation)
     androidTestImplementation("androidx.compose.ui:ui-test-junit4:${libs.versions.composeMultiplatform.get()}")
-    // FFI smoke test only (RuvioFfiSmokeTest): the app itself does
-    // not call Rust yet. @aar carries the Android native libs.
-    androidTestImplementation("net.java.dev.jna:jna:5.14.0@aar")
+    // androidTest coroutines for the generated-bindings smoke test
+    // (runBlocking/async). JNA is no longer test-only: the UniFFI
+    // generated bindings carry it as a full-flavor dep (above).
+    androidTestImplementation(libs.kotlinx.coroutines.core)
     // UniFFI generated bindings live in src/full/kotlin (full
     // flavor only): JNA + coroutines are their runtime deps.
     // Playstore must stay free of both. (The androidTest JNA

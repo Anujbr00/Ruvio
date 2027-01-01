@@ -2,94 +2,78 @@ package com.nuvio.android
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.sun.jna.Callback
-import com.sun.jna.Library
-import com.sun.jna.Native
-import com.sun.jna.Pointer
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicReference
+import uniffi.ruvio_ffi.RuvioException
+import uniffi.ruvio_ffi.RuvioHandle
+import uniffi.ruvio_ffi.version
 
 /**
- * Phase-5 step-3 on-device smoke test for the Rust FFI lib.
+ * Phase-5 step-3 on-device smoke test for the Rust FFI lib,
+ * now on the UniFFI 0.33 generated Kotlin bindings (no
+ * hand-written JNA, no callbacks).
  *
- * Exercises the real C ABI through JNA (test-only dependency):
- * load libruvio_ffi.so, create/init an app over a filesDir-backed
- * config, ping, manifest parse, kv storage round trip, async
- * invoke completion + cancellation, and error mapping. This is
- * test code only — the app itself does not call Rust yet.
+ * Exercises: typed error mapping on create, init over a
+ * filesDir-backed config, sync invoke (ping, manifest parse,
+ * kv round trip), typed dispatch errors, async invoke
+ * completion, and a cancellation spike probe: a 6s smoke_delay
+ * is cancelled via coroutine cancellation after 250ms; the
+ * Rust-side completion marker in kv proves whether the Rust
+ * work actually stopped (marker stays at the completed call's
+ * value) or ran on to completion (marker becomes "6000").
+ * This is test code only — the app itself does not call Rust.
  */
 @RunWith(AndroidJUnit4::class)
 class RuvioFfiSmokeTest {
 
-    interface RuvioLib : Library {
-        fun ruvio_create(configJson: String?): Pointer?
-        fun ruvio_destroy(handle: Pointer?)
-        fun ruvio_free_string(ptr: Pointer?)
-        fun ruvio_last_error(): String?
-        fun ruvio_version(): String?
-        fun ruvio_invoke(handle: Pointer?, requestJson: String?): Pointer?
-        fun ruvio_invoke_async(
-            handle: Pointer?,
-            requestJson: String?,
-            callback: AsyncCallback?,
-            userdata: Pointer?,
-        ): Long
-
-        fun ruvio_cancel(handle: Pointer?, requestId: Long): Int
-    }
-
-    interface AsyncCallback : Callback {
-        fun invoke(userdata: Pointer?, response: String?)
-    }
-
-    companion object {
-        @JvmStatic
-        val lib: RuvioLib = Native.load("ruvio_ffi", RuvioLib::class.java)
-    }
-
-    private fun invoke(handle: Pointer?, request: String): String {
-        val ptr = lib.ruvio_invoke(handle, request)
-        assertNotNull("ruvio_invoke returned null: ${lib.ruvio_last_error()}", ptr)
-        val text = ptr!!.getString(0)
-        lib.ruvio_free_string(ptr)
-        return text
-    }
+    private fun kvGet(key: String): String =
+        JSONObject().put("method", "kv_get")
+            .put("params", JSONObject().put("key", key)).toString()
 
     @Test
     fun ffiSmoke() {
-        assertTrue(lib.ruvio_version()?.startsWith("ruvio-ffi/") == true)
+        assertTrue(version().startsWith("ruvio-ffi/"))
 
-        // Error mapping on create: bad config JSON -> null + last_error.
-        assertNull(lib.ruvio_create("{not json"))
-        assertFalse(lib.ruvio_last_error().isNullOrEmpty())
+        // Error mapping on create: bad config JSON -> InvalidConfig.
+        val bad = try {
+            RuvioHandle("{not json")
+            null
+        } catch (e: RuvioException.InvalidConfig) {
+            e
+        }
+        assertNotNull("bad config must throw InvalidConfig", bad)
+        assertTrue(bad!!.v1.contains("invalid config JSON"))
 
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val config = JSONObject()
             .put("data_dir", context.filesDir.absolutePath)
             .put("platform", "android")
             .toString()
-        val handle = lib.ruvio_create(config)
-        assertNotNull("ruvio_create failed: ${lib.ruvio_last_error()}", handle)
+        val handle = RuvioHandle(config)
         try {
-            // Init + ping.
-            val ping = JSONObject(invoke(handle, JSONObject().put("method", "ping").toString()))
+            // Init + ping (sync invoke).
+            val ping = JSONObject(handle.invoke(JSONObject().put("method", "ping").toString()))
             assertTrue(ping.optBoolean("pong"))
 
             // Parse one manifest.
             val manifestText =
                 """{"name":"Smoke","version":"1.0","scrapers":[{"id":"s1","name":"S One","version":"1","filename":"s.js"}]}"""
             val parsed = JSONObject(
-                invoke(handle, JSONObject().put("method", "manifest_parse")
-                    .put("params", JSONObject().put("text", manifestText)).toString()),
+                handle.invoke(
+                    JSONObject().put("method", "manifest_parse")
+                        .put("params", JSONObject().put("text", manifestText)).toString(),
+                ),
             )
             assertEquals("Smoke", parsed.optString("name"))
             assertEquals(
@@ -99,65 +83,75 @@ class RuvioFfiSmokeTest {
 
             // Storage round trip.
             val stored = JSONObject(
-                invoke(handle, JSONObject().put("method", "kv_put")
-                    .put("params", JSONObject().put("key", "smoke_k").put("value", "smoke_v"))
-                    .toString()),
+                handle.invoke(
+                    JSONObject().put("method", "kv_put")
+                        .put("params", JSONObject().put("key", "smoke_k").put("value", "smoke_v"))
+                        .toString(),
+                ),
             )
             assertTrue(stored.optBoolean("stored"))
-            val got = JSONObject(
-                invoke(handle, JSONObject().put("method", "kv_get")
-                    .put("params", JSONObject().put("key", "smoke_k")).toString()),
-            )
+            val got = JSONObject(handle.invoke(kvGet("smoke_k")))
             assertEquals("smoke_v", got.optString("value"))
-            val missing = JSONObject(
-                invoke(handle, JSONObject().put("method", "kv_get")
-                    .put("params", JSONObject().put("key", "smoke_missing")).toString()),
-            )
+            val missing = JSONObject(handle.invoke(kvGet("smoke_missing")))
             assertTrue(missing.isNull("value"))
 
-            // Error mapping: unknown method -> {"error": ...}.
-            val err = JSONObject(invoke(handle, JSONObject().put("method", "nope").toString()))
-            assertTrue(err.optString("error").contains("unknown method"))
+            // Error mapping: unknown method -> typed UnknownMethod.
+            try {
+                handle.invoke(JSONObject().put("method", "nope").toString())
+                fail("unknown method must throw UnknownMethod")
+            } catch (e: RuvioException.UnknownMethod) {
+                assertEquals("nope", e.v1)
+            }
 
-            // Async completion.
-            val latch = CountDownLatch(1)
-            val slot = AtomicReference<String?>()
-            val completing = object : AsyncCallback {
-                override fun invoke(userdata: Pointer?, response: String?) {
-                    slot.set(response)
-                    latch.countDown()
+            runBlocking {
+                // Async completion via the generated suspend fun.
+                val delayReq = JSONObject().put("method", "smoke_delay")
+                    .put("params", JSONObject().put("ms", 30)).toString()
+                val out = JSONObject(handle.invokeAsync(delayReq))
+                assertEquals(30L, out.optLong("delayed_ms"))
+                // Completion marker landed in kv.
+                val marker = JSONObject(handle.invoke(kvGet("smoke_delay_done")))
+                assertEquals("30", marker.optString("value"))
+
+                // Cancellation spike probe: cancel a 6s smoke_delay
+                // after 250ms. If coroutine cancellation drops the
+                // Rust future promptly, the abort-on-drop guard stops
+                // the work and the marker never becomes "6000" (it
+                // would only be written at ~6s if work ran on).
+                val longReq = JSONObject().put("method", "smoke_delay")
+                    .put("params", JSONObject().put("ms", 6000)).toString()
+                val deferred = async(Dispatchers.Default) { handle.invokeAsync(longReq) }
+                delay(250)
+                deferred.cancel()
+                // Record whether the cancelled job settles promptly
+                // (diagnostic only; the marker below is the proof).
+                val settledPromptly = withTimeoutOrNull(2_000) {
+                    deferred.join()
+                    true
+                } ?: false
+                // Now past the 6s mark since launch (~6.75s).
+                delay(4_500)
+                val markerAfter = JSONObject(handle.invoke(kvGet("smoke_delay_done")))
+                assertEquals(
+                    "SPIKE: cancelled Rust work must stop (marker=" +
+                        "${markerAfter.optString("value")}, settledPromptly=$settledPromptly)",
+                    "30",
+                    markerAfter.optString("value"),
+                )
+                // The cancelled call surfaces as CancellationException.
+                try {
+                    deferred.await()
+                    fail("cancelled deferred must throw CancellationException")
+                } catch (e: CancellationException) {
+                    // Expected.
                 }
             }
-            val delayReq = JSONObject().put("method", "smoke_delay")
-                .put("params", JSONObject().put("ms", 30)).toString()
-            val id = lib.ruvio_invoke_async(handle, delayReq, completing, null)
-            assertTrue("async invoke must return id > 0", id > 0)
-            assertTrue(
-                "async callback must fire",
-                latch.await(10, TimeUnit.SECONDS),
-            )
-            assertEquals(30L, JSONObject(slot.get()).optLong("delayed_ms"))
-            assertEquals(0, lib.ruvio_cancel(handle, id))
 
-            // Async cancellation suppresses the callback.
-            val cancelLatch = CountDownLatch(1)
-            val cancellable = object : AsyncCallback {
-                override fun invoke(userdata: Pointer?, response: String?) {
-                    cancelLatch.countDown()
-                }
-            }
-            val longReq = JSONObject().put("method", "smoke_delay")
-                .put("params", JSONObject().put("ms", 5000)).toString()
-            val id2 = lib.ruvio_invoke_async(handle, longReq, cancellable, null)
-            assertTrue(id2 > 0)
-            assertEquals(1, lib.ruvio_cancel(handle, id2))
-            assertFalse(
-                "cancelled callback must not fire",
-                cancelLatch.await(300, TimeUnit.MILLISECONDS),
-            )
-            assertEquals(0, lib.ruvio_cancel(handle, id2))
+            // Handle still healthy after cancellation.
+            val ping2 = JSONObject(handle.invoke(JSONObject().put("method", "ping").toString()))
+            assertTrue(ping2.optBoolean("pong"))
         } finally {
-            lib.ruvio_destroy(handle)
+            handle.destroy()
         }
     }
 }
