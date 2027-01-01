@@ -1,0 +1,527 @@
+warning: unused workspace dependency `encoding_rs`
+  --> Cargo.toml:64:1
+   |
+64 | encoding_rs = "0.8"
+   | ^^^^^^^^^^^
+   |
+   = note: `cargo::unused_workspace_dependencies` is set to `warn` by default
+help: consider removing the workspace dependency `encoding_rs`
+warning: unused workspace dependency `hex`
+  --> Cargo.toml:58:1
+   |
+58 | hex = "0.4"
+   | ^^^
+   |
+help: consider removing the workspace dependency `hex`
+warning: unused workspace dependency `hmac`
+  --> Cargo.toml:57:1
+   |
+57 | hmac = "0.12"
+   | ^^^^
+   |
+help: consider removing the workspace dependency `hmac`
+warning: unused workspace dependency `percent-encoding`
+  --> Cargo.toml:59:1
+   |
+59 | percent-encoding = "2"
+   | ^^^^^^^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `percent-encoding`
+warning: unused workspace dependency `semver`
+  --> Cargo.toml:63:1
+   |
+63 | semver = "1"
+   | ^^^^^^
+   |
+help: consider removing the workspace dependency `semver`
+warning: unused field `repository` in `workspace.package`
+  --> Cargo.toml:38:1
+   |
+38 | repository = "https://github.com/Anujbr00/Ruvio"
+   | ^^^^^^^^^^
+   |
+   = note: `cargo::unused_workspace_package_fields` is set to `warn` by default
+help: consider removing the field `workspace.package.repository`
+warning: unused field `rust-version` in `workspace.package`
+  --> Cargo.toml:39:1
+   |
+39 | rust-version = "1.75"
+   | ^^^^^^^^^^^^
+   |
+help: consider removing the field `workspace.package.rust-version`
+warning: workspace (manifest) generated 7 warnings
+    Updating crates.io index
+     Locking 668 packages to highest compatible versions
+      Adding base64 v0.22.1 (available: v0.23.1)
+      Adding eframe v0.29.1 (available: v0.38.1)
+      Adding egui v0.29.1 (available: v0.38.1)
+      Adding ffmpeg-next v7.1.0 (available: v9.1.0)
+      Adding generic-array v0.14.7 (available: v0.14.9)
+      Adding librqbit v8.1.1 (available: v9.1.0)
+      Adding md5 v0.7.0 (available: v0.8.1)
+      Adding reqwest v0.12.28 (available: v0.13.6)
+      Adding rquickjs v0.9.0 (available: v0.15.0)
+      Adding rusqlite v0.31.0 (available: v0.44.0)
+      Adding scraper v0.22.0 (available: v0.29.0)
+      Adding sha1 v0.10.7 (available: v0.11.0)
+      Adding sha2 v0.10.9 (available: v0.11.3)
+      Adding tokio-tungstenite v0.26.2 (available: v0.30.0)
+ Downloading crates ...
+  Downloaded atomic-waker v1.1.2
+  Downloaded thiserror-impl v2.0.30
+  Downloaded tracing v0.1.45
+  Downloaded version_check v0.9.5
+  Downloaded potential_utf v0.1.6
+  Downloaded autocfg v1.5.2
+  Downloaded anyhow v1.0.105
+  Downloaded tower v0.5.3
+  Downloaded adler2 v2.0.1
+  Downloaded fallible-iterator v0.3.0
+  Downloaded ipnet v2.12.3
+  Downloaded async-trait v0.1.96
+  Downloaded cfg-if v1.0.5
+  Downloaded unicode-ident v1.0.27
+  Downloaded icu_locale_core v2.4.0
+  Downloaded tower-layer v0.3.3
+  Downloaded url v2.5.9
+  Downloaded base64 v0.23.1
+  Downloaded yoke v0.8.4
+  Downloaded tinyvec v1.13.3
+  Downloaded async-compression v0.4.58
+  Downloaded tracing-attributes v0.1.32
+  Downloaded uuid v1.30.1
+  Downloaded zerofrom v0.1.8
+  Downloaded zmij v1.0.23
+  Downloaded serde_json v1.0.158
+  Downloaded getrandom v0.2.17
+  Downloaded icu_provider v2.4.0
+  Downloaded find-msvc-tools v0.1.18
+  Downloaded chacha20 v0.10.2
+  Downloaded iana-time-zone v0.1.65
+  Downloaded tower-service v0.3.3
+  Downloaded try-lock v0.2.5
+  Downloaded utf8_iter v1.1.0
+  Downloaded yoke-derive v0.8.4
+  Downloaded ahash v0.8.17
+  Downloaded futures-task v0.3.34
+  Downloaded memchr v2.8.4
+  Downloaded quote v1.0.47
+  Downloaded futures-core v0.3.34
+  Downloaded pkg-config v0.3.34
+  Downloaded quinn v0.11.12
+  Downloaded zerofrom-derive v0.1.8
+  Downloaded compression-core v0.4.34
+  Downloaded fallible-streaming-iterator v0.1.9
+  Downloaded http-body v1.1.0
+  Downloaded hyper-util v0.1.23
+  Downloaded icu_normalizer_data v2.4.0
+  Downloaded rustls-pki-types v1.16.0
+  Downloaded tokio-macros v2.7.2
+  Downloaded tokio-rustls v0.26.6
+  Downloaded log v0.4.35
+  Downloaded serde_urlencoded v0.7.1
+  Downloaded zeroize v1.9.2
+  Downloaded zerovec-derive v0.11.7
+  Downloaded synstructure v0.14.0
+  Downloaded want v0.3.2
+  Downloaded thiserror v2.0.30
+  Downloaded tinystr v0.8.5
+  Downloaded utf_types v1.0.0
+  Downloaded untrusted v0.9.0
+  Downloaded writeable v0.6.4
+  Downloaded tracing-core v0.1.37
+  Downloaded rand_pcg v0.10.3
+  Downloaded zerotrie v0.2.5
+  Downloaded itoa v1.0.19
+  Downloaded tokio v1.55.1
+  Downloaded tokio-util v0.7.20
+  Downloaded zerovec v0.11.9
+  Downloaded shlex v2.0.1
+  Downloaded futures-channel v0.3.34
+  Downloaded futures-sink v0.3.34
+  Downloaded litemap v0.8.3
+  Downloaded once_cell v1.21.4
+  Downloaded proc-macro2 v1.0.113
+  Downloaded zlib-rs v0.6.10
+  Downloaded vcpkg v0.2.15
+  Downloaded tower-http v0.6.11
+  Downloaded lru-slab v0.1.3
+  Downloaded miniz_oxide v0.9.1
+  Downloaded slab v0.4.12
+  Downloaded webpki-roots v1.0.12
+  Downloaded http v1.6.0
+  Downloaded http-body-util v0.1.5
+  Downloaded quinn-udp v0.5.16
+  Downloaded zerocopy v0.8.66
+  Downloaded stable_deref_trait v1.2.1
+  Downloaded futures-util v0.3.34
+  Downloaded hashbrown v0.14.5
+  Downloaded rand_core v0.10.1
+  Downloaded displaydoc v0.2.7
+  Downloaded hashlink v0.9.1
+  Downloaded icu_properties v2.4.0
+  Downloaded cpufeatures v0.3.2
+  Downloaded simd-adler32 v0.3.10
+  Downloaded bytes v1.12.2
+  Downloaded cc v1.16.0
+  Downloaded httparse v1.10.1
+  Downloaded libc v0.2.192
+  Downloaded adler32furious v0.1.3
+  Downloaded pin-project-lite v0.2.19
+  Downloaded crc32fast v1.5.6
+  Downloaded icu_collections v2.4.0
+  Downloaded rand v0.10.5
+  Downloaded chrono v0.4.46
+  Downloaded bitflags v2.13.4
+  Downloaded compression-codecs v0.4.52
+  Downloaded rustls-webpki v0.103.17
+  Downloaded hyper-rustls v0.27.11
+  Downloaded getrandom v0.4.4
+  Downloaded form_urlencoded v1.2.3
+  Downloaded ring v0.17.14
+  Downloaded cfg_aliases v0.2.2
+  Downloaded mio v1.2.6
+  Downloaded num-traits v0.2.19
+  Downloaded ryu v1.0.24
+  Downloaded idna v1.1.0
+  Downloaded percent-encoding v2.3.2
+  Downloaded icu_normalizer v2.4.0
+  Downloaded subtle v2.6.1
+  Downloaded sync_wrapper v1.0.3
+  Downloaded icu_properties_data v2.4.0
+  Downloaded reqwest v0.12.28
+  Downloaded sirocco v0.4.3
+  Downloaded rustc-hash v2.1.5
+  Downloaded socket2 v0.6.7
+  Downloaded idna_adapter v1.2.2
+  Downloaded serde_derive v1.0.230
+  Downloaded rusqlite v0.31.0
+  Downloaded hyper v1.13.1
+  Downloaded base64 v0.22.1
+  Downloaded quinn-proto v0.11.19
+  Downloaded flate2 v1.2.0
+  Downloaded serde v1.0.230
+  Downloaded serde_core v1.0.230
+  Downloaded smallvec v1.16.8
+  Downloaded rustls v0.23.49
+  Downloaded syn v3.0.15
+  Downloaded libsqlite3-sys v0.28.0
+   Compiling proc-macro2 v1.0.113
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling libc v0.2.192
+    Checking cfg-if v1.0.5
+   Compiling shlex v2.0.1
+    Checking stable_deref_trait v1.2.1
+   Compiling find-msvc-tools v0.1.18
+    Checking bytes v1.12.2
+   Compiling cc v1.16.0
+    Checking pin-project-lite v0.2.19
+   Compiling syn v3.0.15
+    Checking itoa v1.0.19
+    Checking smallvec v1.16.8
+   Compiling serde_core v1.0.230
+    Checking futures-core v0.3.34
+    Checking socket2 v0.6.7
+    Checking mio v1.2.6
+    Checking once_cell v1.21.4
+    Checking utf_types v1.0.0
+    Checking litemap v0.8.3
+    Checking writeable v0.6.4
+   Compiling ring v0.17.14
+    Checking utf8_iter v1.1.0
+   Compiling icu_properties_data v2.4.0
+    Checking memchr v2.8.4
+   Compiling serde v1.0.230
+   Compiling icu_normalizer_data v2.4.0
+    Checking http v1.6.0
+   Compiling crc32fast v1.5.6
+   Compiling zmij v1.0.23
+    Checking percent-encoding v2.3.2
+    Checking zeroize v1.9.2
+    Checking rustls-pki-types v1.16.0
+    Checking http-body v1.1.0
+    Checking getrandom v0.2.17
+    Checking simd-adler32 v0.3.10
+   Compiling serde_json v1.0.158
+    Checking futures-task v0.3.34
+   Compiling version_check v0.9.5
+   Compiling zerocopy v0.8.66
+    Checking adler2 v2.0.1
+    Checking slab v0.4.12
+   Compiling synstructure v0.14.0
+    Checking untrusted v0.9.0
+   Compiling httparse v1.10.1
+    Checking futures-util v0.3.34
+    Checking miniz_oxide v0.9.1
+   Compiling ahash v0.8.17
+    Checking sync_wrapper v1.0.3
+   Compiling rustls v0.23.49
+   Compiling zerofrom-derive v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling zerovec-derive v0.11.7
+   Compiling displaydoc v0.2.7
+    Checking zerofrom v0.1.8
+    Checking yoke v0.8.4
+   Compiling tokio-macros v2.7.2
+    Checking zerovec v0.11.9
+    Checking zerotrie v0.2.5
+   Compiling serde_derive v1.0.230
+    Checking tokio v1.55.1
+    Checking tinystr v0.8.5
+    Checking icu_locale_core v2.4.0
+    Checking potential_utf v0.1.6
+    Checking icu_collections v2.4.0
+    Checking icu_provider v2.4.0
+    Checking icu_properties v2.4.0
+    Checking icu_normalizer v2.4.0
+   Compiling tracing-attributes v0.1.32
+    Checking tracing-core v0.1.37
+    Checking tower-service v0.3.3
+    Checking try-lock v0.2.5
+   Compiling autocfg v1.5.2
+    Checking want v0.3.2
+    Checking idna_adapter v1.2.2
+   Compiling num-traits v0.2.19
+    Checking tracing v0.1.45
+    Checking flate2 v1.2.0
+    Checking form_urlencoded v1.2.3
+    Checking bitflags v2.13.4
+   Compiling vcpkg v0.2.15
+   Compiling pkg-config v0.3.34
+   Compiling getrandom v0.4.4
+    Checking compression-core v0.4.34
+    Checking subtle v2.6.1
+    Checking atomic-waker v1.1.2
+    Checking compression-codecs v0.4.52
+    Checking hyper v1.13.1
+   Compiling libsqlite3-sys v0.28.0
+    Checking idna v1.1.0
+    Checking futures-channel v0.3.34
+    Checking tower-layer v0.3.3
+   Compiling thiserror v2.0.30
+    Checking ipnet v2.12.3
+    Checking futures-sink v0.3.34
+    Checking base64 v0.23.1
+   Compiling anyhow v1.0.105
+    Checking hyper-util v0.1.23
+    Checking tokio-util v0.7.20
+    Checking rustls-webpki v0.103.17
+    Checking tower v0.5.3
+    Checking url v2.5.9
+    Checking hashbrown v0.14.5
+    Checking async-compression v0.4.58
+   Compiling thiserror-impl v2.0.30
+    Checking webpki-roots v1.0.12
+    Checking http-body-util v0.1.5
+    Checking iana-time-zone v0.1.65
+    Checking ryu v1.0.24
+    Checking serde_urlencoded v0.7.1
+    Checking chrono v0.4.46
+    Checking tower-http v0.6.11
+    Checking tokio-rustls v0.26.6
+    Checking hyper-rustls v0.27.11
+    Checking hashlink v0.9.1
+    Checking uuid v1.30.1
+    Checking log v0.4.35
+    Checking base64 v0.22.1
+    Checking fallible-iterator v0.3.0
+    Checking fallible-streaming-iterator v0.1.9
+   Compiling async-trait v0.1.96
+    Checking reqwest v0.12.28
+    Checking ruvio-models v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-models)
+    Checking ruvio-config v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-config)
+    Checking rusqlite v0.31.0
+    Checking ruvio-storage v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-storage)
+warning: type `Manifest` is more private than the item `load_manifest`
+   --> crates/ruvio-storage/src/migration.rs:626:1
+    |
+626 | pub(crate) async fn load_manifest(target: &dyn KeyValueStore) -> crate::StoreResult<Manifest> {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ function `load_manifest` is reachable at visibility `pub(crate)`
+    |
+note: but type `Manifest` is only usable at visibility `pub(self)`
+   --> crates/ruvio-storage/src/migration.rs:622:1
+    |
+622 | struct Manifest {
+    | ^^^^^^^^^^^^^^^
+    = note: `#[warn(private_interfaces)]` on by default
+
+warning: type `Manifest` is more private than the item `save_manifest`
+   --> crates/ruvio-storage/src/migration.rs:636:1
+    |
+636 | / pub(crate) async fn save_manifest(
+637 | |     target: &dyn KeyValueStore,
+638 | |     manifest: &Manifest,
+639 | | ) -> crate::StoreResult<()> {
+    | |___________________________^ function `save_manifest` is reachable at visibility `pub(crate)`
+    |
+note: but type `Manifest` is only usable at visibility `pub(self)`
+   --> crates/ruvio-storage/src/migration.rs:622:1
+    |
+622 | struct Manifest {
+    | ^^^^^^^^^^^^^^^
+
+warning: `ruvio-storage` (lib) generated 2 warnings
+    Checking ruvio-library v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-library)
+error[E0726]: implicit elided lifetime not allowed here
+   --> crates/ruvio-library/src/watched_repository.rs:641:15
+    |
+641 |         ctx: &ReleaseContext,
+    |               ^^^^^^^^^^^^^^ expected lifetime parameter
+    |
+help: indicate the anonymous lifetime
+    |
+641 |         ctx: &ReleaseContext<'_>,
+    |                             ++++
+
+error[E0726]: implicit elided lifetime not allowed here
+   --> crates/ruvio-library/src/watched_repository.rs:675:15
+    |
+675 |         ctx: &ReleaseContext,
+    |               ^^^^^^^^^^^^^^ expected lifetime parameter
+    |
+help: indicate the anonymous lifetime
+    |
+675 |         ctx: &ReleaseContext<'_>,
+    |                             ++++
+
+error[E0433]: cannot find module or crate `tokio` in this scope
+   --> crates/ruvio-library/src/watched_repository.rs:178:19
+    |
+178 |     persist_lock: tokio::sync::Mutex<()>,
+    |                   ^^^^^ use of unresolved module or unlinked crate `tokio`
+    |
+    = help: if you wanted to use a crate named `tokio`, use `cargo add tokio` to add it to your `Cargo.toml`
+help: consider importing this module
+    |
+ 25 + use std::sync;
+    |
+help: if you import `sync`, refer to it directly
+    |
+178 -     persist_lock: tokio::sync::Mutex<()>,
+178 +     persist_lock: sync::Mutex<()>,
+    |
+
+error[E0433]: cannot find module or crate `tokio` in this scope
+   --> crates/ruvio-library/src/watched_repository.rs:187:27
+    |
+187 |             persist_lock: tokio::sync::Mutex::new(()),
+    |                           ^^^^^ use of unresolved module or unlinked crate `tokio`
+    |
+    = help: if you wanted to use a crate named `tokio`, use `cargo add tokio` to add it to your `Cargo.toml`
+help: consider importing this struct
+    |
+ 25 + use std::sync::Mutex;
+    |
+help: if you import `Mutex`, refer to it directly
+    |
+187 -             persist_lock: tokio::sync::Mutex::new(()),
+187 +             persist_lock: Mutex::new(()),
+    |
+
+error[E0603]: struct import `WatchedItem` is private
+  --> crates/ruvio-library/src/watched_repository.rs:38:5
+   |
+38 |     WatchedItem, WatchedTrackerHistorySync,
+   |     ^^^^^^^^^^^ private struct import
+   |
+note: the struct import `WatchedItem` is defined here...
+  --> crates/ruvio-library/src/watched.rs:5:5
+   |
+ 5 | use ruvio_models::WatchedItem;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+note: ...and refers to the struct `WatchedItem` which is defined here
+  --> crates/ruvio-models/src/lib.rs:28:9
+   |
+28 | pub use library::*;
+   |         ^^^^^^^ you could import this directly
+
+warning: ambiguous glob re-exports
+  --> crates/ruvio-library/src/lib.rs:35:9
+   |
+35 | pub use policies::*;
+   |         ^^^^^^^^^^^ the name `released_main_season_episodes` in the value namespace is first re-exported here
+...
+38 | pub use watched::*;
+   |         ---------- but the name `released_main_season_episodes` in the value namespace is also re-exported here
+   |
+   = note: `#[warn(ambiguous_glob_reexports)]` on by default
+
+warning: unused import: `to_series_watched_item`
+   --> crates/ruvio-library/src/watching_actions.rs:287:51
+    |
+287 |     use crate::watched::{preview_to_watched_item, to_series_watched_item};
+    |                                                   ^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error[E0599]: no method named `calculate_fully_watched_series_state` found for struct `watched_repository::WatchedRepository` in the current scope
+   --> crates/ruvio-library/src/watched_repository.rs:891:14
+    |
+174 | pub struct WatchedRepository {
+    | ---------------------------- method `calculate_fully_watched_series_state` not found for this struct
+...
+890 |         assert!(!repo
+891 |             .calculate_fully_watched_series_state(&meta3, &ctx(), &watched_pred, &|_| false));
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is an associated function, not a method
+    |
+    = note: found the following associated functions; to be used as methods, functions must have a `self` parameter
+note: the candidate is defined in an impl for the type `watched_repository::WatchedRepository`
+   --> crates/ruvio-library/src/watched_repository.rs:618:5
+    |
+618 | /     pub fn calculate_fully_watched_series_state(
+619 | |         meta: &MetaDetails,
+620 | |         ctx: &ReleaseContext,
+621 | |         is_episode_watched: &dyn Fn(&MetaVideo) -> bool,
+622 | |         is_episode_completed: &dyn Fn(&MetaVideo) -> bool,
+623 | |     ) -> bool {
+    | |_____________^
+help: there is a method `update_fully_watched_series_states` with a similar name, but with different arguments
+   --> crates/ruvio-library/src/watched_repository.rs:542:5
+    |
+181 |   impl WatchedRepository {
+...
+542 | /     pub async fn update_fully_watched_series_states(
+543 | |         &self,
+544 | |         token: &ProfileToken,
+545 | |         states: &BTreeMap<String, bool>,
+546 | |     ) -> WatchedResult<()> {
+    | |__________________________^
+help: use associated function syntax instead
+    |
+890 -         assert!(!repo
+891 -             .calculate_fully_watched_series_state(&meta3, &ctx(), &watched_pred, &|_| false));
+890 +         assert!(!watched_repository::WatchedRepository::calculate_fully_watched_series_state(&meta3, &ctx(), &watched_pred, &|_| false));
+    |
+
+error[E0277]: the trait bound `ruvio_models::WatchProgressEntry: std::default::Default` is not satisfied
+   --> crates/ruvio-library/src/watching_actions.rs:504:15
+    |
+504 |             ..Default::default()
+    |               ^^^^^^^^^^^^^^^^^^ the trait `std::default::Default` is not implemented for `ruvio_models::WatchProgressEntry`
+
+Some errors have detailed explanations: E0433, E0603, E0726.
+For more information about an error, try `rustc --explain E0433`.
+warning: `ruvio-library` (lib) generated 1 warning
+error: could not compile `ruvio-library` (lib) due to 5 previous errors; 1 warning emitted
+warning: build failed, waiting for other jobs to finish...
+Some errors have detailed explanations: E0277, E0599, E0603, E0726.
+For more information about an error, try `rustc --explain E0277`.
+warning: `ruvio-library` (lib test) generated 2 warnings (1 duplicate)
+error: could not compile `ruvio-library` (lib test) due to 5 previous errors; 2 warnings emitted
+warning: unused dependency `chrono`
+  --> crates/ruvio-models/Cargo.toml:11:1
+   |
+11 | chrono.workspace = true
+   | ^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `chrono`
+warning: unused dependency `uuid`
+  --> crates/ruvio-models/Cargo.toml:12:1
+   |
+12 | uuid.workspace = true
+   | ^^^^
+   |
+help: consider removing the dependency on `uuid`
+warning: `ruvio-models` (manifest) generated 2 warnings

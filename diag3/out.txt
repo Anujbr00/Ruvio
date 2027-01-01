@@ -1,0 +1,99 @@
+head: 838e3abec5212a63ad80ee68a5dccf0c0a22dfd5
+===== CHECK =====
+check exit: 101
+error[E0726]: implicit elided lifetime not allowed here
+   --> crates/ruvio-library/src/watched_repository.rs:641:15
+    |
+641 |         ctx: &ReleaseContext,
+    |               ^^^^^^^^^^^^^^ expected lifetime parameter
+    |
+help: indicate the anonymous lifetime
+    |
+641 |         ctx: &ReleaseContext<'_>,
+--
+error[E0726]: implicit elided lifetime not allowed here
+   --> crates/ruvio-library/src/watched_repository.rs:675:15
+    |
+675 |         ctx: &ReleaseContext,
+    |               ^^^^^^^^^^^^^^ expected lifetime parameter
+    |
+help: indicate the anonymous lifetime
+    |
+675 |         ctx: &ReleaseContext<'_>,
+--
+error[E0433]: cannot find module or crate `tokio` in this scope
+   --> crates/ruvio-library/src/watched_repository.rs:178:19
+    |
+178 |     persist_lock: tokio::sync::Mutex<()>,
+    |                   ^^^^^ use of unresolved module or unlinked crate `tokio`
+    |
+    = help: if you wanted to use a crate named `tokio`, use `cargo add tokio` to add it to your `Cargo.toml`
+help: consider importing this module
+    |
+--
+error[E0433]: cannot find module or crate `tokio` in this scope
+   --> crates/ruvio-library/src/watched_repository.rs:187:27
+    |
+187 |             persist_lock: tokio::sync::Mutex::new(()),
+    |                           ^^^^^ use of unresolved module or unlinked crate `tokio`
+    |
+    = help: if you wanted to use a crate named `tokio`, use `cargo add tokio` to add it to your `Cargo.toml`
+help: consider importing this struct
+    |
+--
+error[E0603]: struct import `WatchedItem` is private
+  --> crates/ruvio-library/src/watched_repository.rs:38:5
+   |
+38 |     WatchedItem, WatchedTrackerHistorySync,
+   |     ^^^^^^^^^^^ private struct import
+   |
+note: the struct import `WatchedItem` is defined here...
+  --> crates/ruvio-library/src/watched.rs:5:5
+   |
+--
+error[E0599]: no method named `calculate_fully_watched_series_state` found for struct `watched_repository::WatchedRepository` in the current scope
+   --> crates/ruvio-library/src/watched_repository.rs:891:14
+    |
+174 | pub struct WatchedRepository {
+    | ---------------------------- method `calculate_fully_watched_series_state` not found for this struct
+...
+890 |         assert!(!repo
+891 |             .calculate_fully_watched_series_state(&meta3, &ctx(), &watched_pred, &|_| false));
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is an associated function, not a method
+--
+error[E0277]: the trait bound `ruvio_models::WatchProgressEntry: std::default::Default` is not satisfied
+   --> crates/ruvio-library/src/watching_actions.rs:504:15
+    |
+504 |             ..Default::default()
+    |               ^^^^^^^^^^^^^^^^^^ the trait `std::default::Default` is not implemented for `ruvio_models::WatchProgressEntry`
+
+Some errors have detailed explanations: E0433, E0603, E0726.
+For more information about an error, try `rustc --explain E0433`.
+warning: `ruvio-library` (lib) generated 1 warning
+error: could not compile `ruvio-library` (lib) due to 5 previous errors; 1 warning emitted
+warning: build failed, waiting for other jobs to finish...
+Some errors have detailed explanations: E0277, E0599, E0603, E0726.
+For more information about an error, try `rustc --explain E0277`.
+warning: `ruvio-library` (lib test) generated 2 warnings (1 duplicate)
+error: could not compile `ruvio-library` (lib test) due to 5 previous errors; 2 warnings emitted
+warning: unused dependency `chrono`
+  --> crates/ruvio-models/Cargo.toml:11:1
+   |
+11 | chrono.workspace = true
+   | ^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `chrono`
+===== TEST ruvio-library =====
+test exit: 101
+error[E0726]: implicit elided lifetime not allowed here
+error[E0726]: implicit elided lifetime not allowed here
+error[E0433]: cannot find module or crate `tokio` in this scope
+error[E0433]: cannot find module or crate `tokio` in this scope
+error[E0603]: struct import `WatchedItem` is private
+error: could not compile `ruvio-library` (lib) due to 5 previous errors; 1 warning emitted
+error[E0599]: no method named `calculate_fully_watched_series_state` found for struct `watched_repository::WatchedRepository` in the current scope
+error[E0277]: the trait bound `ruvio_models::WatchProgressEntry: std::default::Default` is not satisfied
+error: could not compile `ruvio-library` (lib test) due to 5 previous errors; 2 warnings emitted
+--- failures ---
+--- panics ---
