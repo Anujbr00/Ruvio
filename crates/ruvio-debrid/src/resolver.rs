@@ -220,9 +220,9 @@ impl InFlightCell {
 /// profile's clients (keys + gate captured at construction);
 /// build a new one on profile switch.
 pub struct DebridPlaybackResolver<H> {
-    torbox: Option<TorboxApiClient<H>>,
-    premiumize: Option<PremiumizeApiClient<H>>,
-    realdebrid: Option<RealDebridApiClient<H>>,
+    torbox: Option<Arc<TorboxApiClient<H>>>,
+    premiumize: Option<Arc<PremiumizeApiClient<H>>>,
+    realdebrid: Option<Arc<RealDebridApiClient<H>>>,
     clock: Arc<dyn Fn() -> u64 + Send + Sync>,
     cache: Mutex<HashMap<String, (u64, DebridResolveOutcome)>>,
     in_flight: Mutex<HashMap<String, Arc<InFlightCell>>>,
@@ -236,9 +236,9 @@ impl<H> DebridPlaybackResolver<H> {
         clock: Arc<dyn Fn() -> u64 + Send + Sync>,
     ) -> Self {
         Self {
-            torbox,
-            premiumize,
-            realdebrid,
+            torbox: torbox.map(Arc::new),
+            premiumize: premiumize.map(Arc::new),
+            realdebrid: realdebrid.map(Arc::new),
             clock,
             cache: Mutex::new(HashMap::new()),
             in_flight: Mutex::new(HashMap::new()),
@@ -268,7 +268,7 @@ pub fn system_clock() -> Arc<dyn Fn() -> u64 + Send + Sync> {
     })
 }
 
-impl<H: ruvio_net::HttpClient> DebridPlaybackResolver<H> {
+impl<H: ruvio_net::HttpClient + Send + Sync + 'static> DebridPlaybackResolver<H> {
     /// Resolve a stream to a playable URL (Kotlin
     /// `DirectDebridPlaybackResolver.resolve`). `force_refresh`
     /// evicts any cached success first. Cancellation is
@@ -681,7 +681,10 @@ async fn resolve_torbox<H: ruvio_net::HttpClient>(
             // Never blind-retry an add: check the account first.
             let hash = magnet_info_hash(magnet).unwrap_or_default();
             match client.find_torrent_by_hash(&hash).await {
-                Ok(Some(id)) => CreatedTorrent::new("torbox", id, true),
+                // Found by re-list: ownership unproven (no delete
+                // path exists for Torbox; marked not flow-created
+                // to keep the invariant uniform).
+                Ok(Some(id)) => CreatedTorrent::new("torbox", id, false),
                 _ => return Outcome::Error,
             }
         }
@@ -815,6 +818,55 @@ async fn resolve_premiumize<H: ruvio_net::HttpClient>(
     )
 }
 
+/// Dropped-future cleanup watchdog for a flow-created torrent.
+///
+/// Armed the moment the add response lands. Normal completion
+/// disarms it (success: no delete; failure: the inline cleanup
+/// deletes exactly once and this guard is disarmed first). If
+/// the resolve future is dropped (task abort / caller timeout)
+/// while armed, dropping the guard closes the channel and the
+/// watchdog task — which owns a clone of the *same profile's*
+/// client, never another profile's — runs the gate-checked
+/// delete. Known limit: if the process dies before the watchdog
+/// runs, the torrent remains provider-side (orphan garbage);
+/// cooperative cancellation and normal failure paths do not
+/// have this limit.
+struct CleanupGuard<H> {
+    disarm: Option<tokio::sync::oneshot::Sender<()>>,
+    _marker: std::marker::PhantomData<H>,
+}
+
+impl<H: ruvio_net::HttpClient + Send + Sync + 'static> CleanupGuard<H> {
+    fn arm(client: Arc<RealDebridApiClient<H>>, created: CreatedTorrent) -> Self {
+        let (tx, rx) = tokio::sync::oneshot::channel::<()>();
+        tokio::spawn(async move {
+            if rx.await.is_err() {
+                // Guard dropped without disarming: the flow
+                // future went away — clean up our torrent.
+                let _ = client.delete_torrent(&created).await;
+            }
+        });
+        Self {
+            disarm: Some(tx),
+            _marker: std::marker::PhantomData,
+        }
+    }
+
+    fn disarm(&mut self) {
+        if let Some(tx) = self.disarm.take() {
+            let _ = tx.send(());
+        }
+    }
+}
+
+impl<H> Drop for CleanupGuard<H> {
+    fn drop(&mut self) {
+        // Closing the channel (without disarm) triggers the
+        // watchdog cleanup; after disarm() this is a no-op.
+        self.disarm.take();
+    }
+}
+
 /// Ownership of the RealDebrid torrent under resolution.
 enum TorrentRef {
     /// Created by this flow's add call — cleanup may delete it.
@@ -832,8 +884,8 @@ impl TorrentRef {
     }
 }
 
-async fn resolve_realdebrid<H: ruvio_net::HttpClient>(
-    client: &RealDebridApiClient<H>,
+async fn resolve_realdebrid<H: ruvio_net::HttpClient + Send + Sync + 'static>(
+    client: &Arc<RealDebridApiClient<H>>,
     plan: &ResolvePlan,
     cancel: &CancelToken,
 ) -> DebridResolveOutcome {
@@ -869,7 +921,24 @@ async fn resolve_realdebrid<H: ruvio_net::HttpClient>(
         }
     };
 
+    // Arm dropped-future cleanup for a flow-created torrent the
+    // moment ownership is established (synchronously after the
+    // add response — no await between, so no drop window).
+    let mut guard = match &torrent_ref {
+        TorrentRef::Owned(created) if created.is_flow_created() => {
+            Some(CleanupGuard::arm(client.clone(), created.clone()))
+        }
+        _ => None,
+    };
+
     let outcome = realdebrid_inner(client, torrent_ref.torrent_id(), plan, cancel).await;
+
+    // Normal completion reached: disarm the watchdog first so
+    // the inline cleanup below is exactly one DELETE, and the
+    // success path deletes nothing.
+    if let Some(guard) = &mut guard {
+        guard.disarm();
+    }
     if !outcome.is_success() {
         if let TorrentRef::Owned(created) = &torrent_ref {
             // Exactly one cleanup attempt, gate-checked inside
@@ -883,8 +952,13 @@ async fn resolve_realdebrid<H: ruvio_net::HttpClient>(
 
 /// Add a magnet, with the timeout rule: check for duplicates
 /// before concluding — never blind-retry the add.
-/// `mark_flow_created` records whether a successful add is ours
-/// to delete on failure (false when the pre-add check failed).
+/// `mark_flow_created` records whether a successful add response
+/// is ours to delete on failure (false when the pre-add check
+/// failed, so ownership is unproven). A torrent merely *found*
+/// after a timeout is never flow-owned: the provider response
+/// does not prove we created it (an external add of the same
+/// hash between the pre-check and the re-list is
+/// indistinguishable), so it is treated as pre-existing.
 async fn add_realdebrid<H: ruvio_net::HttpClient>(
     client: &RealDebridApiClient<H>,
     magnet: &str,
@@ -908,10 +982,11 @@ async fn add_realdebrid<H: ruvio_net::HttpClient>(
             };
             match found {
                 Ok(Some(item)) if !item.id.trim().is_empty() => {
-                    Ok(TorrentRef::Owned(CreatedTorrent::new(
+                    // Found, but ownership unproven (could be an
+                    // external add of the same hash): never delete.
+                    Ok(TorrentRef::Existing(ExistingTorrent::new(
                         "realdebrid",
                         item.id,
-                        mark_flow_created,
                     )))
                 }
                 _ => Err(Outcome::Error),
@@ -1041,7 +1116,7 @@ impl<H> InstantPlaybackPreparer<H> {
     }
 }
 
-impl<H: ruvio_net::HttpClient> InstantPlaybackPreparer<H> {
+impl<H: ruvio_net::HttpClient + Send + Sync + 'static> InstantPlaybackPreparer<H> {
     /// Prepare up to `limit` streams. `auto_play_key` is the
     /// `preparation_key` of the autoplay-selected stream (that
     /// candidate goes first); `regex_pattern` (case-insensitive)
@@ -1634,7 +1709,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn rd_add_timeout_duplicate_check_recovers_own_torrent() {
+    async fn rd_add_timeout_found_torrent_is_not_treated_as_owned() {
         let mock = Arc::new(MockHttpClient::new());
         rd_routes_success(&mock);
         // addMagnet times out (but landed server-side as X1);
@@ -1658,7 +1733,11 @@ mod tests {
                 ),
             ],
         );
-        // Fail selectFiles so cleanup must delete our (timed-out) add.
+        // Fail selectFiles. The torrent found after the timeout
+        // might be an external add of the same hash that landed
+        // between the pre-check and the re-list — the provider
+        // response does not prove we created it, so it must NOT
+        // be deleted (step-4 correction).
         mock.route(
             "POST",
             &format!("{RD_BASE}/torrents/selectFiles/X1"),
@@ -1681,9 +1760,39 @@ mod tests {
         );
         assert_eq!(
             count_reqs(&mock, "DELETE", "torrents/delete/X1"),
-            1,
-            "the timed-out add we caused is ours to clean up"
+            0,
+            "a torrent found after a timeout is not proven flow-owned: never delete"
         );
+    }
+
+    #[tokio::test]
+    async fn rd_add_timeout_recovers_and_succeeds_without_delete() {
+        let mock = Arc::new(MockHttpClient::new());
+        rd_routes_success(&mock);
+        mock.route(
+            "POST",
+            &format!("{RD_BASE}/torrents/addMagnet"),
+            CannedResponse::json(200, &serde_json::json!({"id": "X1"}))
+                .delay(Duration::from_secs(90)),
+        );
+        mock.route_sequence(
+            "GET",
+            &format!("{RD_BASE}/torrents?offset=0&limit=100"),
+            vec![
+                CannedResponse::json(200, &serde_json::json!([])),
+                CannedResponse::json(
+                    200,
+                    &serde_json::json!([{"id": "X1", "hash": HASH, "status": "downloaded"}]),
+                ),
+            ],
+        );
+        let resolver = rd_resolver(mock.clone(), allow());
+        let outcome = resolver
+            .resolve(&client_resolve_stream("realdebrid"), None, None, false, &CancelToken::new())
+            .await;
+        assert!(outcome.is_success(), "{outcome:?}");
+        assert_eq!(count_reqs(&mock, "POST", "addMagnet"), 1);
+        assert_eq!(count_reqs(&mock, "DELETE", "torrents/delete"), 0);
     }
 
     #[tokio::test]
@@ -1788,6 +1897,152 @@ mod tests {
             "cancellation after add must clean up our torrent"
         );
         assert_eq!(count_reqs(&mock, "POST", "selectFiles"), 0);
+    }
+
+    /// Dropping the resolve future after a successful add must
+    /// still clean up the flow-created torrent (watchdog guard),
+    /// exactly once, with the flow's own key.
+    #[tokio::test]
+    async fn rd_dropped_future_after_add_still_cleans_up() {
+        let mock = Arc::new(MockHttpClient::new());
+        rd_routes_success(&mock);
+        mock.route(
+            "POST",
+            &format!("{RD_BASE}/torrents/addMagnet"),
+            CannedResponse::json(200, &serde_json::json!({"id": "X1"}))
+                .delay(Duration::from_millis(120)),
+        );
+        // torrent_info hangs long enough for the abort to land
+        // while the flow is inside the inner stage.
+        mock.get(
+            &format!("{RD_BASE}/torrents/info/X1"),
+            CannedResponse::json(
+                200,
+                &serde_json::json!({
+                    "id": "X1",
+                    "status": "downloaded",
+                    "links": ["https://dl.example/f.mkv"],
+                    "files": [{"id": 1, "path": "/f.mkv", "bytes": 10, "selected": 1}]
+                }),
+            )
+            .delay(Duration::from_secs(5)),
+        );
+        mock.route(
+            "DELETE",
+            &format!("{RD_BASE}/torrents/delete/X1"),
+            CannedResponse::text(204, ""),
+        );
+        let resolver = Arc::new(rd_resolver(mock.clone(), allow()));
+        let stream = client_resolve_stream("realdebrid");
+        let r = resolver.clone();
+        let handle = tokio::spawn(async move {
+            r.resolve(&stream, None, None, false, &CancelToken::new()).await
+        });
+        // Add lands (~120ms), flow enters the hanging info call.
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        handle.abort();
+        // Watchdog should issue exactly one DELETE promptly.
+        let mut deletes = 0usize;
+        for _ in 0..40 {
+            deletes = count_reqs(&mock, "DELETE", "torrents/delete/X1");
+            if deletes == 1 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert_eq!(deletes, 1, "dropped future must still clean up our torrent");
+        assert_eq!(count_reqs(&mock, "POST", "selectFiles"), 0);
+        assert_eq!(count_reqs(&mock, "POST", "addMagnet"), 1);
+    }
+
+    /// Profile switch while a flow is running: the flow keeps
+    /// its captured (profile 1) key and gate — the switch to
+    /// profile 2 mid-flow neither changes the key on later
+    /// requests nor hijacks cleanup. Cleanup uses profile 1's
+    /// key, never profile 2's.
+    #[tokio::test]
+    async fn rd_profile_switch_mid_flow_keeps_captured_key_and_cleanup() {
+        use crate::settings::DebridSettingsRepository;
+        use ruvio_storage::{InMemorySecureStore, MemoryStore};
+
+        let mock = Arc::new(MockHttpClient::new());
+        rd_routes_success(&mock);
+        mock.route(
+            "POST",
+            &format!("{RD_BASE}/torrents/addMagnet"),
+            CannedResponse::json(200, &serde_json::json!({"id": "X1"}))
+                .delay(Duration::from_millis(150)),
+        );
+        mock.route(
+            "POST",
+            &format!("{RD_BASE}/torrents/selectFiles/X1"),
+            CannedResponse::text(500, "boom"),
+        );
+        mock.route(
+            "DELETE",
+            &format!("{RD_BASE}/torrents/delete/X1"),
+            CannedResponse::text(204, ""),
+        );
+
+        let repo1 = DebridSettingsRepository::new(
+            Arc::new(MemoryStore::new()),
+            Arc::new(InMemorySecureStore::default()),
+            1,
+        );
+        repo1.set_provider_api_key("realdebrid", "PROFILE1KEY").await.unwrap();
+        repo1.set_allow_account_mutations(true).await.unwrap();
+        let repo2 = DebridSettingsRepository::new(
+            Arc::new(MemoryStore::new()),
+            Arc::new(InMemorySecureStore::default()),
+            2,
+        );
+        repo2.set_provider_api_key("realdebrid", "PROFILE2KEY").await.unwrap();
+        repo2.set_allow_account_mutations(false).await.unwrap();
+
+        let resolver1 = Arc::new(DebridPlaybackResolver::new(
+            None,
+            None,
+            Some(RealDebridApiClient::new(
+                mock.clone(),
+                repo1.api_key_for("realdebrid").await.unwrap(),
+                Arc::new(crate::clients::SettingsMutationGate::new(repo1.clone())),
+            )),
+            fake_clock(3_000_000).0,
+        ));
+        let stream = client_resolve_stream("realdebrid");
+        let r = resolver1.clone();
+        let handle = tokio::spawn(async move {
+            r.resolve(&stream, None, None, false, &CancelToken::new()).await
+        });
+        // Switch happens while the profile-1 flow is in flight.
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        repo2.set_provider_api_key("realdebrid", "PROFILE2KEY-CHANGED").await.unwrap();
+        repo2.set_allow_account_mutations(true).await.unwrap();
+        let outcome = handle.await.unwrap();
+        assert_eq!(outcome, DebridResolveOutcome::Stale);
+        assert_eq!(count_reqs(&mock, "DELETE", "torrents/delete/X1"), 1);
+        for req in mock.requests() {
+            for (_, v) in &req.headers {
+                assert!(
+                    !v.contains("PROFILE2"),
+                    "profile 2 key must never appear in a profile 1 flow: {v:?} {}",
+                    req.url
+                );
+            }
+        }
+        let delete_req = mock
+            .requests()
+            .iter()
+            .find(|r| r.method == "DELETE")
+            .expect("cleanup delete recorded");
+        assert!(
+            delete_req
+                .headers
+                .iter()
+                .any(|(n, v)| n == "Authorization" && v == "Bearer PROFILE1KEY"),
+            "cleanup must use the flow profile's key: {:?}",
+            delete_req.headers
+        );
     }
 
     #[tokio::test]
