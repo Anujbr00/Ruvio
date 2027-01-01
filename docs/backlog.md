@@ -96,3 +96,28 @@ future work.
   until then; search query preparation must follow the Q3
   condition (trim-only caller prep + raw-join URL building,
   no key in logs/errors).
+
+## BL-4 — TMDB API key orphaned on profile deletion / account wipe
+
+- **What:** the SecureStore entry `tmdb_api_key_<pid>` is
+  cleared **nowhere** on profile deletion or account wipe.
+  Kotlin `ProfileRepository.deleteProfile`
+  (`ProfileRepository.kt:342`) removes only the pin-cache
+  payload and server/usenet profile data (plus the remote
+  `sync_delete_profile_data` RPC); Kotlin's
+  `LocalAccountDataCleaner` has no TMDB entry at all. Rust
+  mirrors this: `ruvio-profiles::delete_profile_data` is
+  remote-RPC only, and `LocalAccountDataCleaner::wipe`
+  (`ruvio-storage`, wired in `ruvio-app`) wipes kv prefixes
+  including `settings_` — clearing the sibling
+  `settings_tmdb_*_<pid>` keys for every profile — but takes
+  only a `KeyValueStore`, so the SecureStore key survives.
+  (Found in the Phase 4 step 3 pre-check, 2027-01-01.)
+- **Proposed phase:** **profiles phase** (when profile
+  deletion is wired in the shell): decide Kotlin-parity
+  orphaning vs deliberate clearing (a deviation needs
+  approval), then `SecureStore::clear_all(["tmdb_api_key_<pid>"])`
+  at both deletion points.
+- **Risks:** a deleted profile's personal TMDB key persists
+  on the device indefinitely; a future profile reusing the
+  same index would inherit it (wrong account's key).

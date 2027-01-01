@@ -5,6 +5,9 @@
 //! Replacement note: Kotlin uses Ktor; Rust uses reqwest. Wire format
 //! (api_key query param, find/external_ids endpoints) is unchanged.
 
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
 use anyhow::Result;
 use serde::Deserialize;
 use serde_json::Value;
@@ -65,10 +68,35 @@ struct TmdbExternalIdsResponse {
     imdb_id: Option<String>,
 }
 
+/// `ensureTmdbId` input normalization (TmdbService.kt:21-27):
+/// strip one each of `tmdb:`/`movie:`/`series:` (in order), cut
+/// at the first `:` then `/`, trim.
+fn normalize_ensure_input(video_id: &str) -> String {
+    let s = video_id.strip_prefix("tmdb:").unwrap_or(video_id);
+    let s = s.strip_prefix("movie:").unwrap_or(s);
+    let s = s.strip_prefix("series:").unwrap_or(s);
+    let s = s.split(':').next().unwrap_or("");
+    let s = s.split('/').next().unwrap_or("");
+    s.trim().to_string()
+}
+
+/// Kotlin `startsWith("tt", ignoreCase = true)` without slicing
+/// on a non-char-boundary.
+fn has_tt_prefix(value: &str) -> bool {
+    value.get(..2).is_some_and(|p| p.eq_ignore_ascii_case("tt"))
+}
+
 #[derive(Clone)]
 pub struct TmdbClient<H = ReqwestHttpClient> {
     api_key: String,
     http: H,
+    /// Kotlin `imdbToTmdbCache` (shared across clones, like the
+    /// Kotlin singleton object): `"<imdbId>:<normalizedType>"` →
+    /// tmdb id digits.
+    imdb_to_tmdb_cache: Arc<Mutex<HashMap<String, String>>>,
+    /// Kotlin `tmdbToImdbCache`: `"<tmdbId>:<normalizedType>"` →
+    /// imdb id. Populated alongside the reverse cache.
+    tmdb_to_imdb_cache: Arc<Mutex<HashMap<String, String>>>,
 }
 
 impl TmdbClient<ReqwestHttpClient> {
@@ -76,6 +104,8 @@ impl TmdbClient<ReqwestHttpClient> {
         Self {
             api_key,
             http: ReqwestHttpClient::new(),
+            imdb_to_tmdb_cache: Arc::new(Mutex::new(HashMap::new())),
+            tmdb_to_imdb_cache: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
@@ -85,7 +115,22 @@ impl<H: HttpClient> TmdbClient<H> {
     /// Wrap an already-configured trait client. (`with_client` for a
     /// raw reqwest::Client was removed in Phase 4 step 1.)
     pub fn with_http(api_key: String, http: H) -> Self {
-        Self { api_key, http }
+        Self {
+            api_key,
+            http,
+            imdb_to_tmdb_cache: Arc::new(Mutex::new(HashMap::new())),
+            tmdb_to_imdb_cache: Arc::new(Mutex::new(HashMap::new())),
+        }
+    }
+
+    fn cache_get(cache: &Arc<Mutex<HashMap<String, String>>>, key: &str) -> Option<String> {
+        cache.lock().ok()?.get(key).cloned()
+    }
+
+    fn cache_put(cache: &Arc<Mutex<HashMap<String, String>>>, key: String, value: &str) {
+        if let Ok(mut guard) = cache.lock() {
+            guard.insert(key, value.to_string());
+        }
     }
 
     pub fn is_configured(&self) -> bool {
@@ -110,41 +155,101 @@ impl<H: HttpClient> TmdbClient<H> {
         }
     }
 
-    /// `ensureTmdbId(videoId, mediaType, fallbackImdb)`: resolve `tmdb:{id}`
-    /// from a `tmdb:` id, an IMDb id (via find), or a fallback IMDb id.
+    /// `ensureTmdbId(videoId, mediaType, fallbackImdbId)`
+    /// (TmdbService.kt:18-42): strip one `tmdb:`/`movie:`/`series:`
+    /// prefix (in that order), cut at the first `:` then `/`, trim.
+    /// Blank → None; all-digits → itself (**bare digits**, Q11 —
+    /// previously this returned `"tmdb:{id}"`); `tt…`
+    /// (case-insensitive) → `imdb_to_tmdb`; else a `tt…` fallback
+    /// after trim + cut at `:` → `imdb_to_tmdb`; else None.
     pub async fn ensure_tmdb_id(&self, video_id: &str, media_type: &str, fallback_imdb_id: Option<&str>) -> Option<String> {
-        let trimmed = video_id.trim();
-        if let Some(rest) = trimmed.strip_prefix("tmdb:") {
-            return Some(format!("tmdb:{}", rest.trim()));
+        let normalized = normalize_ensure_input(video_id);
+        if normalized.is_empty() {
+            return None;
         }
-        let imdb = if trimmed.starts_with("tt") {
-            Some(trimmed.to_string())
-        } else {
-            fallback_imdb_id.map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
-        };
-        let imdb = imdb?;
-        self.imdb_to_tmdb(&imdb, media_type).await.map(|id| format!("tmdb:{id}"))
+        if normalized.chars().all(|c| c.is_ascii_digit()) {
+            return Some(normalized);
+        }
+        if has_tt_prefix(&normalized) {
+            return self
+                .imdb_to_tmdb(&normalized, media_type)
+                .await
+                .map(|id| id.to_string());
+        }
+        let fallback = fallback_imdb_id
+            .map(|f| f.trim().split(':').next().unwrap_or(""))
+            .filter(|f| has_tt_prefix(f));
+        let fallback = fallback?;
+        self.imdb_to_tmdb(fallback, media_type)
+            .await
+            .map(|id| id.to_string())
     }
 
+    /// `imdbToTmdb` (TmdbService.kt:70-97): both-direction
+    /// caches keyed `"<imdbId>:<normalizedType>"`; find picks
+    /// movie results for movie, tv for tv, movie-else-tv for
+    /// other types; ids must be `> 0`.
     pub async fn imdb_to_tmdb(&self, imdb_id: &str, media_type: &str) -> Option<i64> {
-        let kind = normalize_media_type(media_type);
+        let normalized_type = normalize_media_type(media_type);
+        let cache_key = format!("{imdb_id}:{normalized_type}");
+        if let Some(hit) = Self::cache_get(&self.imdb_to_tmdb_cache, &cache_key) {
+            return hit.parse::<i64>().ok();
+        }
         let find: TmdbFindResponse = self
             .fetch_json(
                 &format!("find/{imdb_id}"),
                 &[("external_source".to_string(), "imdb_id".to_string())],
             )
             .await?;
-        match kind.as_str() {
+        let result_id = match normalized_type.as_str() {
+            "movie" => find.movie_results.first().map(|r| r.id),
             "tv" => find.tv_results.first().map(|r| r.id),
-            _ => find.movie_results.first().map(|r| r.id),
+            _ => find
+                .movie_results
+                .first()
+                .map(|r| r.id)
+                .or_else(|| find.tv_results.first().map(|r| r.id)),
         }
+        .filter(|id| *id > 0);
+        if let Some(id) = result_id {
+            Self::cache_put(
+                &self.imdb_to_tmdb_cache,
+                cache_key,
+                &id.to_string(),
+            );
+            Self::cache_put(
+                &self.tmdb_to_imdb_cache,
+                format!("{id}:{normalized_type}"),
+                imdb_id,
+            );
+        }
+        result_id
     }
 
+    /// `tmdbToImdb` (TmdbService.kt:46-68): cache first; endpoint
+    /// is `tv/…` only for tv, every other type uses `movie/…`;
+    /// the imdb id is trimmed and must be non-blank; both caches
+    /// are populated on success.
     pub async fn tmdb_to_imdb(&self, tmdb_id: i64, media_type: &str) -> Option<String> {
-        let kind = normalize_media_type(media_type);
+        let normalized_type = normalize_media_type(media_type);
+        let cache_key = format!("{tmdb_id}:{normalized_type}");
+        if let Some(hit) = Self::cache_get(&self.tmdb_to_imdb_cache, &cache_key) {
+            return Some(hit);
+        }
+        let kind = if normalized_type == "tv" { "tv" } else { "movie" };
         let ext: TmdbExternalIdsResponse =
             self.fetch_json(&format!("{kind}/{tmdb_id}/external_ids"), &[]).await?;
-        ext.imdb_id
+        let imdb_id = ext
+            .imdb_id
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())?;
+        Self::cache_put(&self.tmdb_to_imdb_cache, cache_key, &imdb_id);
+        Self::cache_put(
+            &self.imdb_to_tmdb_cache,
+            format!("{imdb_id}:{normalized_type}"),
+            &tmdb_id.to_string(),
+        );
+        Some(imdb_id)
     }
 
     /// Raw TMDB details document (used by enrichment + collections).
@@ -198,7 +303,8 @@ impl<H: HttpClient> TmdbClient<H> {
         else {
             return Ok(());
         };
-        let Some(tmdb_id) = tmdb_id_str.strip_prefix("tmdb:").and_then(|v| v.parse::<i64>().ok()) else {
+        // Q11: ensure_tmdb_id returns bare digits.
+        let Some(tmdb_id) = tmdb_id_str.parse::<i64>().ok() else {
             return Ok(());
         };
         let kind = normalize_media_type(&details.media_type);
@@ -357,5 +463,245 @@ mod phase4_step1_tests {
         assert!(!format!("{result:?}").contains("SENTINEL"));
         let reqs = shared.requests();
         assert_eq!(reqs.len(), 1, "request was attempted exactly once");
+    }
+}
+
+#[cfg(test)]
+mod phase4_step3_tests {
+    use super::*;
+    use ruvio_net::{CannedResponse, MockHttpClient};
+    use std::sync::Arc;
+
+    const KEY: &str = "SENTINEL";
+
+    fn client_with(routes: Vec<(&str, Value)>) -> (TmdbClient<Arc<MockHttpClient>>, Arc<MockHttpClient>) {
+        let mock = MockHttpClient::new();
+        for (url, body) in routes {
+            mock.get(url, CannedResponse::json(200, &body));
+        }
+        let shared = Arc::new(mock);
+        (
+            TmdbClient::with_http(KEY.to_string(), shared.clone()),
+            shared,
+        )
+    }
+
+    fn find_url(imdb: &str) -> String {
+        build_tmdb_url(
+            &format!("find/{imdb}"),
+            KEY,
+            &[("external_source".to_string(), "imdb_id".to_string())],
+        )
+    }
+
+    /// Q11: prefixed and bare inputs resolve to bare digits with
+    /// no network call (Kotlin TmdbService.kt:21-35).
+    #[tokio::test]
+    async fn prefixed_and_bare_inputs_return_bare_digits_without_network() {
+        let (client, mock) = client_with(vec![]);
+        for (input, expected) in [
+            ("tmdb:27205", "27205"),
+            ("movie:27205", "27205"),
+            ("series:1399", "1399"),
+            ("27205", "27205"),
+            ("007", "007"),
+            ("tmdb:27205:extra", "27205"),
+            ("27205/extra", "27205"),
+            ("tmdb:movie:5", "5"),
+            ("movie:series:42", "42"),
+        ] {
+            assert_eq!(
+                client.ensure_tmdb_id(input, "movie", None).await.as_deref(),
+                Some(expected),
+                "input {input:?}"
+            );
+        }
+        assert!(mock.requests().is_empty(), "digit paths must not hit the network");
+    }
+
+    /// Prefix stripping happens before trimming (Kotlin order):
+    /// a leading space defeats `removePrefix("tmdb:")`, leaving
+    /// `"tmdb"` after the `:` cut — not digits, not `tt…` → None.
+    #[tokio::test]
+    async fn leading_space_defeats_prefix_strip_like_kotlin() {
+        let (client, mock) = client_with(vec![]);
+        assert_eq!(client.ensure_tmdb_id(" tmdb:27205", "movie", None).await, None);
+        assert!(mock.requests().is_empty());
+    }
+
+    #[tokio::test]
+    async fn empty_inputs_return_none_without_network() {
+        let (client, mock) = client_with(vec![]);
+        for input in ["", "   ", "tmdb:", ":", "/", "movie:"] {
+            assert_eq!(
+                client.ensure_tmdb_id(input, "movie", None).await,
+                None,
+                "input {input:?}"
+            );
+        }
+        assert!(mock.requests().is_empty());
+    }
+
+    #[tokio::test]
+    async fn non_numeric_without_tt_or_fallback_returns_none() {
+        let (client, mock) = client_with(vec![]);
+        assert_eq!(client.ensure_tmdb_id("abc", "movie", None).await, None);
+        assert_eq!(client.ensure_tmdb_id("nm12345", "movie", None).await, None);
+        assert_eq!(
+            client.ensure_tmdb_id("some-slug", "movie", Some("nm9")).await,
+            None
+        );
+        assert_eq!(
+            client.ensure_tmdb_id("some-slug", "movie", Some("  ")).await,
+            None
+        );
+        assert!(mock.requests().is_empty());
+    }
+
+    #[tokio::test]
+    async fn tt_ids_resolve_via_find_to_bare_digits() {
+        let (client, mock) = client_with(vec![(
+            &find_url("tt1375666"),
+            serde_json::json!({"movie_results": [{"id": 27205}]}),
+        )]);
+        assert_eq!(
+            client.ensure_tmdb_id("tt1375666", "movie", None).await.as_deref(),
+            Some("27205")
+        );
+        assert_eq!(mock.requests().len(), 1);
+
+        // Case-insensitive tt check; endpoint keeps caller case.
+        let (client2, _) = client_with(vec![(
+            &find_url("TT1375666"),
+            serde_json::json!({"movie_results": [{"id": 27205}]}),
+        )]);
+        assert_eq!(
+            client2.ensure_tmdb_id("TT1375666", "movie", None).await.as_deref(),
+            Some("27205")
+        );
+
+        // Cut at `/` before the tt check.
+        let (client3, _) = client_with(vec![(
+            &find_url("tt1375666"),
+            serde_json::json!({"movie_results": [{"id": 27205}]}),
+        )]);
+        assert_eq!(
+            client3.ensure_tmdb_id("tt1375666/extra", "movie", None).await.as_deref(),
+            Some("27205")
+        );
+    }
+
+    #[tokio::test]
+    async fn fallback_tt_id_is_used_when_video_id_is_not_resolvable() {
+        let (client, mock) = client_with(vec![(
+            &find_url("tt1375666"),
+            serde_json::json!({"movie_results": [{"id": 27205}]}),
+        )]);
+        assert_eq!(
+            client
+                .ensure_tmdb_id("some-slug", "movie", Some("tt1375666"))
+                .await
+                .as_deref(),
+            Some("27205")
+        );
+
+        let (client2, _) = client_with(vec![(
+            &find_url("tt1375666"),
+            serde_json::json!({"movie_results": [{"id": 27205}]}),
+        )]);
+        assert_eq!(
+            client2
+                .ensure_tmdb_id("some-slug", "movie", Some("tt1375666:note"))
+                .await
+                .as_deref(),
+            Some("27205")
+        );
+        assert_eq!(mock.requests().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn caches_prevent_repeat_requests_and_cross_populate() {
+        let (client, mock) = client_with(vec![
+            (
+                &find_url("tt1375666"),
+                serde_json::json!({"movie_results": [{"id": 27205}]}),
+            ),
+            (
+                &build_tmdb_url("movie/27205/external_ids", KEY, &[]),
+                serde_json::json!({"imdb_id": " tt1375666 "}),
+            ),
+        ]);
+        assert_eq!(client.imdb_to_tmdb("tt1375666", "movie").await, Some(27205));
+        assert_eq!(client.imdb_to_tmdb("tt1375666", "movie").await, Some(27205));
+        assert_eq!(mock.requests().len(), 1, "second resolve must hit the cache");
+
+        // tmdb_to_imdb trims, then cross-populates the reverse cache.
+        let (client2, mock2) = client_with(vec![(
+            &build_tmdb_url("movie/27205/external_ids", KEY, &[]),
+            serde_json::json!({"imdb_id": " tt1375666 "}),
+        )]);
+        assert_eq!(
+            client2.tmdb_to_imdb(27205, "movie").await.as_deref(),
+            Some("tt1375666")
+        );
+        assert_eq!(client2.imdb_to_tmdb("tt1375666", "movie").await, Some(27205));
+        assert_eq!(mock2.requests().len(), 1, "reverse cache must serve imdb_to_tmdb");
+
+        // Cache keys include the normalized media type.
+        let (client3, mock3) = client_with(vec![
+            (
+                &find_url("tt1375666"),
+                serde_json::json!({"movie_results": [{"id": 27205}], "tv_results": [{"id": 1399}]}),
+            ),
+        ]);
+        assert_eq!(client3.imdb_to_tmdb("tt1375666", "movie").await, Some(27205));
+        assert_eq!(client3.imdb_to_tmdb("tt1375666", "tv").await, Some(1399));
+        assert_eq!(client3.imdb_to_tmdb("tt1375666", "movie").await, Some(27205));
+        assert_eq!(mock3.requests().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn find_pick_rules_and_non_positive_ids() {
+        // Other types: movie results preferred, tv as fallback.
+        let (client, _) = client_with(vec![(
+            &find_url("tt9"),
+            serde_json::json!({"tv_results": [{"id": 42}]}),
+        )]);
+        assert_eq!(client.imdb_to_tmdb("tt9", "person").await, Some(42));
+
+        let (client2, _) = client_with(vec![(
+            &find_url("tt9"),
+            serde_json::json!({"movie_results": [{"id": 7}], "tv_results": [{"id": 42}]}),
+        )]);
+        assert_eq!(client2.imdb_to_tmdb("tt9", "person").await, Some(7));
+
+        // Ids must be > 0, and misses are not cached (Kotlin).
+        let (client3, mock3) = client_with(vec![(
+            &find_url("tt9"),
+            serde_json::json!({"movie_results": [{"id": 0}]}),
+        )]);
+        assert_eq!(client3.imdb_to_tmdb("tt9", "movie").await, None);
+        assert_eq!(client3.imdb_to_tmdb("tt9", "movie").await, None);
+        assert_eq!(mock3.requests().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn tmdb_to_imdb_endpoint_rules_and_blank_ids() {
+        // Unknown types use the movie endpoint (Kotlin else-branch).
+        let (client, mock) = client_with(vec![(
+            &build_tmdb_url("movie/5/external_ids", KEY, &[]),
+            serde_json::json!({"imdb_id": "tt5"}),
+        )]);
+        assert_eq!(
+            client.tmdb_to_imdb(5, "documentary").await.as_deref(),
+            Some("tt5")
+        );
+        assert_eq!(mock.requests().len(), 1);
+
+        let (client2, _) = client_with(vec![(
+            &build_tmdb_url("tv/6/external_ids", KEY, &[]),
+            serde_json::json!({"imdb_id": "  "}),
+        )]);
+        assert_eq!(client2.tmdb_to_imdb(6, "tv").await, None);
     }
 }

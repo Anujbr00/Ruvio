@@ -425,6 +425,17 @@ the phase branch only.
 3. **TMDB ID service** (`TmdbService`): correct
    `ensureTmdbId` contract (Q11), caches, `buildTmdbUrl`
    parity with key redaction (§5).
+   **Done 2027-01-01**: `ensure_tmdb_id` now mirrors Kotlin
+   exactly (ordered prefix strips, `:`/`/` cuts, blank→None,
+   all-digits→bare digits — Q11, was `"tmdb:{id}"`, case-
+   insensitive `tt…` via find, `tt…` fallback) with tests for
+   prefixed/empty/non-numeric inputs; both-direction id caches
+   (Kotlin semantics incl. miss-not-cached, `id > 0` pick
+   rules, other-type movie→tv fallback, cross-population);
+   `enrich_details` parses bare digits. Pre-checks: sync
+   replace made rollback-atomic (fail-once kv test);
+   `tmdb_api_key_<pid>` clearing on profile deletion found
+   nowhere in Kotlin or Rust → BL-4 in `docs/backlog.md`.
 4. **TMDB pure mapping core**: response DTOs + decode,
    `buildImageUrl`, `normalizeTmdbLanguage`/`normalizeMetaType`,
    CJK helpers, `buildStandaloneMeta`, `applyEnrichment`,
