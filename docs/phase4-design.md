@@ -472,6 +472,29 @@ the phase branch only.
    settings gates over the trait; offline mock-transport
    tests mirroring Kotlin mapping tests. Network/concurrency
    itself is mirrored, not executed (§5).
+   **Done 2027-01-01**: fetch composition mirrors Kotlin
+   concurrency (`tokio::join!` for the six enrichment
+   sub-fetches and the person pair; `join_all` for entity
+   rails, episode seasons and trailer seasons; the backdrop
+   semaphore(4) is held across ensureTmdbId + cache check +
+   fetch) and the object caches live in `TmdbCaches`, shared
+   across client clones like the Kotlin singleton (Q7-A
+   bounds: unbounded except the backdrop cache, 256
+   eldest-evict). Keys follow Kotlin and separate language
+   (normalized, incl. region) everywhere; three deliberate
+   divergences where Kotlin under-separates — the enrichment
+   key adds the useCollections/useMoreLikeThis/useTrailers
+   gates, the entity header/browse keys add fallbackName.
+   Failed or cancelled fetches never cache (the trailer
+   primary-videos failure is the one place Kotlin caches a
+   failure-degraded result; Rust declines); successful-but-
+   empty results cache exactly where Kotlin caches them
+   (backdrop null negative-caching, MLT/collection empty
+   lists, non-empty-only checks for rails/episodes/person).
+   11 new mock-transport tests pin cache hits, retry after
+   failure, blank/bad-key recovery, cancelled-backdrop
+   non-caching, language/gate key separation, preferCrew
+   keying, and the 256 bound. Totals 388/0/0 (CI-read).
 6. **Addons manager local core**: storage codec, URL
    normalization/suffix, `AddonCatalogRequirements`,
    list helpers (`enabledAddons` etc.), manager load/add
