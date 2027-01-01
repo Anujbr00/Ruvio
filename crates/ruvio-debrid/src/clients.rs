@@ -966,10 +966,13 @@ mod tests {
                 .map(|i| &after_scheme[i..])
                 .unwrap_or("/");
             let path = path.split('?').next().unwrap_or(path);
+            // Spec paths are relative to each provider base; the RD
+            // base carries a `/rest/1.0` prefix, so match on
+            // containment of the (placeholder-truncated) spec path.
             let matched = DEBRID_ENDPOINTS.iter().any(|e| {
                 !e.mutating
                     && e.method == req.method
-                    && path.starts_with(e.path.split('{').next().unwrap_or(e.path))
+                    && path.contains(e.path.split('{').next().unwrap_or(e.path))
             });
             assert!(
                 matched,
