@@ -347,7 +347,10 @@ impl RuvioHandle {
         // Spawn onto the handle-owned runtime; never block the
         // polling thread. The abort-on-drop guard lives across
         // the await: dropping this future aborts the task.
-        let task = self.runtime.spawn(dispatch(self.app.clone(), &request));
+        let app = self.app.clone();
+        let task = self
+            .runtime
+            .spawn(async move { dispatch(app, &request).await });
         let _guard = AbortOnDrop(task.abort_handle());
         let joined = task.await;
         drop(_guard);

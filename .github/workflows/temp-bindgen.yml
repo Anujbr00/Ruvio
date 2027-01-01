@@ -23,7 +23,24 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
 
       - name: Build host library (for bindgen --library)
-        run: cargo build -p ruvio-ffi --lib
+        run: |
+          cargo build -p ruvio-ffi --lib 2>&1 | tee /tmp/build.log || true
+          test ${PIPESTATUS[0]} -eq 0
+
+      - name: Dump failure diagnostics as annotations
+        if: failure()
+        run: |
+          python3 - <<'PYEOF'
+          import pathlib
+          path = pathlib.Path("/tmp/build.log")
+          if not path.exists():
+              print("::error::build.log missing")
+          else:
+              lines = path.read_text(errors="replace").splitlines()
+              interesting = [ln for ln in lines if "error" in ln.lower() or "warning:" in ln]
+              for ln in (interesting or lines)[-30:]:
+                  print(f"::error::build | {ln.replace('%', '%25')[:300]}")
+          PYEOF
 
       - name: Generate Kotlin bindings
         run: |
