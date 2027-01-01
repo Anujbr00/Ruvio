@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use serde_json::{json, Value};
 
-use ruvio_ffi::{ruvio_create, ruvio_destroy, ruvio_free_string, ruvio_invoke, ruvio_last_error, ruvio_version, RuvioHandle};
+use ruvio_ffi::{ruvio_cancel, ruvio_create, ruvio_destroy, ruvio_free_string, ruvio_invoke, ruvio_invoke_async, ruvio_last_error, ruvio_version, RuvioHandle};
 
 /// Owning handle wrapper; destroys on drop.
 struct Handle(*mut RuvioHandle);
@@ -230,4 +230,108 @@ fn concurrent_invokes_on_one_handle_are_serialized_safely() {
         thread.join().unwrap();
     }
     ruvio_destroy(handle.0);
+}
+
+// --- Phase-5 step-3 smoke surface: manifest_parse / kv / async ---
+
+#[test]
+fn manifest_parse_and_kv_round_trip() {
+    let handle = create_ok();
+    let manifest = r#"{"name":"Smoke","version":"1.0","scrapers":[{"id":"s1","name":"S One","version":"1","filename":"s.js"}]}"#;
+    let parsed = invoke(
+        handle.0,
+        json!({"method": "manifest_parse", "params": {"text": manifest}}),
+    );
+    assert_eq!(parsed["name"], json!("Smoke"));
+    assert_eq!(parsed["scrapers"][0]["id"], json!("s1"));
+
+    let bad = invoke(
+        handle.0,
+        json!({"method": "manifest_parse", "params": {"text": "{oops"}}),
+    );
+    assert!(bad["error"].as_str().is_some(), "{bad}");
+
+    let stored = invoke(
+        handle.0,
+        json!({"method": "kv_put", "params": {"key": "smoke_k", "value": "smoke_v"}}),
+    );
+    assert_eq!(stored["stored"], json!(true));
+    let got = invoke(
+        handle.0,
+        json!({"method": "kv_get", "params": {"key": "smoke_k"}}),
+    );
+    assert_eq!(got["value"], json!("smoke_v"));
+    let missing = invoke(
+        handle.0,
+        json!({"method": "kv_get", "params": {"key": "smoke_missing"}}),
+    );
+    assert_eq!(missing["value"], Value::Null);
+}
+
+struct AsyncSlot {
+    text: std::sync::Mutex<Option<String>>,
+}
+
+extern "C" fn async_cb(userdata: *mut std::ffi::c_void, response: *const c_char) {
+    let slot = unsafe { &*(userdata as *const AsyncSlot) };
+    let text = if response.is_null() {
+        String::new()
+    } else {
+        unsafe { CStr::from_ptr(response) }.to_str().unwrap_or("").to_string()
+    };
+    *slot.text.lock().unwrap() = Some(text);
+}
+
+fn leak_slot() -> (*mut std::ffi::c_void, Arc<AsyncSlot>) {
+    let arc = Arc::new(AsyncSlot {
+        text: std::sync::Mutex::new(None),
+    });
+    let ptr = Arc::into_raw(arc.clone()) as *mut std::ffi::c_void;
+    (ptr, arc)
+}
+
+fn wait_for_slot(slot: &Arc<AsyncSlot>, timeout: std::time::Duration) -> Option<String> {
+    let deadline = std::time::Instant::now() + timeout;
+    loop {
+        if let Some(text) = slot.text.lock().unwrap().clone() {
+            return Some(text);
+        }
+        if std::time::Instant::now() >= deadline {
+            return None;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
+
+#[test]
+fn async_invoke_completes_and_cancel_suppresses_callback() {
+    let handle = create_ok();
+
+    // Completion path.
+    let (ptr, slot) = leak_slot();
+    let req = CString::new(r#"{"method":"smoke_delay","params":{"ms":30}}"#).unwrap();
+    let id = ruvio_invoke_async(handle.0, req.as_ptr(), Some(async_cb), ptr);
+    assert!(id > 0, "async invoke must return a request id");
+    let text = wait_for_slot(&slot, std::time::Duration::from_secs(5))
+        .expect("async callback must fire");
+    let value: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(value["delayed_ms"], json!(30));
+    assert_eq!(ruvio_cancel(handle.0, id), 0, "completed id is no longer pending");
+    unsafe { drop(Arc::from_raw(ptr as *const AsyncSlot)); }
+
+    // Cancellation path: callback never fires.
+    let (ptr, slot) = leak_slot();
+    let req = CString::new(r#"{"method":"smoke_delay","params":{"ms":5000}}"#).unwrap();
+    let id = ruvio_invoke_async(handle.0, req.as_ptr(), Some(async_cb), ptr);
+    assert!(id > 0);
+    assert_eq!(ruvio_cancel(handle.0, id), 1, "pending id must cancel");
+    assert_eq!(ruvio_cancel(handle.0, id), 0, "second cancel finds nothing");
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    assert!(slot.text.lock().unwrap().is_none(), "cancelled callback must not fire");
+    unsafe { drop(Arc::from_raw(ptr as *const AsyncSlot)); }
+
+    // Bad starts return 0 with last_error set.
+    let req = CString::new(r#"{"method":"ping"}"#).unwrap();
+    assert_eq!(ruvio_invoke_async(handle.0, req.as_ptr(), None, ptr::null_mut()), 0);
+    assert!(!last_error().is_empty());
 }

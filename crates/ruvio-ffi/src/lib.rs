@@ -13,9 +13,11 @@
 //! response is the method payload as JSON, or `{"error": "..."}` on failure.
 
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::ffi::{CStr, CString};
 use std::os::raw::{c_char, c_void};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 
 use serde_json::{json, Value};
 
@@ -41,6 +43,12 @@ pub struct RuvioHandle {
     /// several foreign threads, and per-handle serialization keeps the
     /// request/response lifecycle simple for embedders).
     invoke_lock: std::sync::Mutex<()>,
+    /// Async request ids (`ruvio_invoke_async`); starts at 1 so
+    /// 0 stays reserved for "failed to start".
+    next_request_id: AtomicU64,
+    /// In-flight async requests (id -> abort handle) for
+    /// `ruvio_cancel`. Entries are removed on completion.
+    in_flight: Arc<Mutex<HashMap<u64, tokio::task::AbortHandle>>>,
 }
 
 fn read_cstr(ptr: *const c_char) -> Option<String> {
@@ -86,6 +94,8 @@ pub extern "C" fn ruvio_create(config_json: *const c_char) -> *mut RuvioHandle {
         runtime,
         app,
         invoke_lock: std::sync::Mutex::new(()),
+        next_request_id: AtomicU64::new(1),
+        in_flight: Arc::new(Mutex::new(HashMap::new())),
     }))
 }
 
@@ -159,6 +169,95 @@ pub extern "C" fn ruvio_invoke(handle: *mut RuvioHandle, request_json: *const c_
     into_raw_string(payload.to_string())
 }
 
+/// Completion callback for `ruvio_invoke_async`: invoked on a
+/// runtime thread once dispatch finishes, with the same JSON
+/// payload `ruvio_invoke` would return. `response` is borrowed
+/// only for the call — copy it before returning.
+pub type RuvioAsyncCallback = extern "C" fn(*mut c_void, *const c_char);
+
+/// Start an async dispatch on the handle's runtime and return
+/// its request id (> 0); 0 means the call could not start (see
+/// `ruvio_last_error`). The callback fires exactly once on
+/// completion unless the request is cancelled first.
+/// `userdata` must stay valid until the callback fires or a
+/// successful `ruvio_cancel`. Async dispatches do not take the
+/// synchronous invoke lock and may run concurrently with it
+/// and with each other.
+#[no_mangle]
+pub extern "C" fn ruvio_invoke_async(
+    handle: *mut RuvioHandle,
+    request_json: *const c_char,
+    callback: Option<RuvioAsyncCallback>,
+    userdata: *mut c_void,
+) -> u64 {
+    if handle.is_null() {
+        set_error("null handle");
+        return 0;
+    }
+    let Some(cb) = callback else {
+        set_error("null callback");
+        return 0;
+    };
+    let Some(text) = read_cstr(request_json) else {
+        set_error("null request");
+        return 0;
+    };
+    let request: Value = match serde_json::from_str(&text) {
+        Ok(v) => v,
+        Err(e) => {
+            set_error(&format!("invalid request JSON: {e}"));
+            return 0;
+        }
+    };
+    let handle_ref = unsafe { &*handle };
+    let id = handle_ref.next_request_id.fetch_add(1, Ordering::SeqCst);
+    let app = handle_ref.app.clone();
+    let in_flight = handle_ref.in_flight.clone();
+    let join = handle_ref.runtime.spawn(async move {
+        let result = dispatch(app, &request).await;
+        let payload = match result {
+            Ok(value) => value,
+            Err(message) => json!({ "error": message }),
+        };
+        in_flight
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .remove(&id);
+        let c_text = CString::new(payload.to_string()).unwrap_or_default();
+        cb(userdata, c_text.as_ptr());
+    });
+    handle_ref
+        .in_flight
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .insert(id, join.abort_handle());
+    id
+}
+
+/// Cancel a pending async request. Returns 1 if the request was
+/// in flight and has been aborted (its callback will not fire,
+/// unless it was already entered), 0 if the id is unknown or
+/// already completed.
+#[no_mangle]
+pub extern "C" fn ruvio_cancel(handle: *mut RuvioHandle, request_id: u64) -> i32 {
+    if handle.is_null() {
+        return 0;
+    }
+    let handle_ref = unsafe { &*handle };
+    let abort = handle_ref
+        .in_flight
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .remove(&request_id);
+    match abort {
+        Some(abort_handle) => {
+            abort_handle.abort();
+            1
+        }
+        None => 0,
+    }
+}
+
 async fn dispatch(app: Arc<RuvioApp>, request: &Value) -> Result<Value, String> {
     let method = request.get("method").and_then(|m| m.as_str()).unwrap_or("");
     let params = request.get("params").cloned().unwrap_or(Value::Null);
@@ -199,6 +298,53 @@ async fn dispatch(app: Arc<RuvioApp>, request: &Value) -> Result<Value, String> 
                 "hasEverSelectedProfile": state.has_ever_selected_profile,
                 "rememberLastProfileEnabled": state.remember_last_profile_enabled,
             }))
+        }
+        "manifest_parse" => {
+            let text = params
+                .get("text")
+                .and_then(Value::as_str)
+                .ok_or("manifest_parse requires params.text (string)")?;
+            let manifest = ruvio_plugins::manifest::parse_manifest(text)
+                .map_err(|e| format!("{e:#}"))?;
+            Ok(serde_json::to_value(manifest).unwrap_or(Value::Null))
+        }
+        "kv_put" => {
+            let key = params
+                .get("key")
+                .and_then(Value::as_str)
+                .ok_or("kv_put requires params.key (string)")?;
+            let value = params
+                .get("value")
+                .and_then(Value::as_str)
+                .ok_or("kv_put requires params.value (string)")?;
+            app.store
+                .put(key, value)
+                .await
+                .map_err(|e| format!("{e:#}"))?;
+            Ok(json!({ "stored": true }))
+        }
+        "kv_get" => {
+            let key = params
+                .get("key")
+                .and_then(Value::as_str)
+                .ok_or("kv_get requires params.key (string)")?;
+            let value = app
+                .store
+                .get(key)
+                .await
+                .map_err(|e| format!("{e:#}"))?;
+            Ok(json!({ "value": value }))
+        }
+        "smoke_delay" => {
+            // Diagnostics/smoke: genuinely awaits, so embedders
+            // can exercise async completion and cancellation.
+            let ms = params
+                .get("ms")
+                .and_then(Value::as_u64)
+                .unwrap_or(0)
+                .min(120_000);
+            tokio::time::sleep(std::time::Duration::from_millis(ms)).await;
+            Ok(json!({ "delayed_ms": ms }))
         }
         other => Err(format!("unknown method: {other}")),
     }

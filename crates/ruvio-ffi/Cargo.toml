@@ -16,3 +16,4 @@ tokio.workspace = true
 ruvio-app = { path = "../ruvio-app" }
 ruvio-auth = { path = "../ruvio-auth" }
 ruvio-models = { path = "../ruvio-models" }
+ruvio-plugins = { path = "../ruvio-plugins" }
