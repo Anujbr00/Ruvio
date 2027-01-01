@@ -1770,11 +1770,11 @@ pub fn person_credits_contain_cjk_titles(
     credits
         .cast
         .iter()
-        .any(|c| c.title.or(c.name).map(contains_cjk_or_hangul).unwrap_or(false))
+        .any(|c| c.title.as_deref().or(c.name.as_deref()).map(contains_cjk_or_hangul).unwrap_or(false))
         || credits
             .crew
             .iter()
-            .any(|c| c.title.or(c.name).map(contains_cjk_or_hangul).unwrap_or(false))
+            .any(|c| c.title.as_deref().or(c.name.as_deref()).map(contains_cjk_or_hangul).unwrap_or(false))
 }
 
 pub fn english_credit_titles_by_id(
@@ -2140,7 +2140,7 @@ impl<H: HttpClient> TmdbClient<H> {
         if language.starts_with("en")
             || language.starts_with("ja")
             || language.starts_with("ko")
-            || language.startsWith("zh")
+            || language.starts_with("zh")
         {
             return HashMap::new();
         }
