@@ -446,6 +446,28 @@ the phase branch only.
    episode/recommendation/collection/trailer/person/entity
    mappings. Executed-Kotlin parity over recorded-response
    fixtures (§5).
+   **Done 2027-01-01**: `ruvio-metadata::metadata` ports the
+   `TmdbMetadataService` mapping surface field-for-field
+   (DTOs incl. required-`id` decode-failure mirroring; people
+   builders with `resolvePersonName` + English fallback; age
+   ratings with preferred-region then first-nonblank fallback;
+   episodes/recommendations/collection/trailers sort+group,
+   person credits, entity rails/header, localized backdrop).
+   Fetch composition is sequential over the same endpoints
+   (concurrency + caches are step 5). Pinned by 15
+   recorded-response parity fixtures (`parity/fixtures/tmdb/`,
+   standalone×8 incl. sparse→null and bare-id→no-request,
+   enrich-apply-gates, person×2, backdrop×2, entity-browse,
+   entity-rail) executed against the verbatim Kotlin object
+   over `ParityHttp`; fixture URLs carry only the
+   `parity-test-key` sentinel and CI fails on any other
+   `api_key=` value. Kotlin quirks kept for parity are listed
+   in the `metadata.rs` header (details-sourced
+   `collectionName`, TV-cast-only talk-show exclusion,
+   standard-endpoint English fallback, dedupe-before-resolve,
+   untrimmed fields). Harness fix en route: `requestedUrls`
+   recording is thread-safe (concurrent fetchers raced a
+   plain ArrayList). Totals 377/0/0 (CI-read).
 5. **TMDB fetch layer**: concurrent fetchers + caches +
    settings gates over the trait; offline mock-transport
    tests mirroring Kotlin mapping tests. Network/concurrency

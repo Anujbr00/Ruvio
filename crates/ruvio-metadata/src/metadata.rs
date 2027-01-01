@@ -18,6 +18,23 @@
 //!   and episodes with no episode number.
 //! - Trailer genre/category ordering compares against the
 //!   localized "Trailer" string (English here; see below).
+//! - Talk-show guest exclusion applies to TV *cast* credits
+//!   only (crew / movie credits are never excluded).
+//! - English-name fallback refetches the standard credits
+//!   endpoint (`{mediaType}/{id}/credits`) even for TV, where
+//!   the primary fetch used `aggregate_credits`;
+//!   `toStandard()`-converted aggregate credits also lose
+//!   `original_name`, so fallback resolution sees blanks.
+//! - Person-credit dedupe by id happens *before* title/poster
+//!   resolution, so a dropped duplicate's usable poster/title
+//!   is lost with it.
+//! - `hasContent()` ignores `originalTitle` and
+//!   `collectionName`: a details payload carrying only those
+//!   counts as empty (standalone meta becomes null).
+//! - Several fields are kept untrimmed where neighbouring
+//!   fields are trimmed: `originCountry` fallback entries,
+//!   person birthday/deathday/birthplace, person-credit
+//!   overview.
 //!
 //! Concurrency/caches from the Kotlin object are step 5 (design
 //! §4.5); the fetch composition here is sequential over the same
