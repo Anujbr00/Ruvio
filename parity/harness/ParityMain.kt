@@ -1,7 +1,12 @@
 package parityharness
 
+import com.nuvio.app.core.sync.ParitySyncOrigin
+import com.nuvio.app.core.sync.putSyncOriginClientId
+import com.nuvio.app.features.addons.AddonEdit
 import com.nuvio.app.features.addons.AddonManifest
 import com.nuvio.app.features.addons.AddonRepository
+import com.nuvio.app.features.addons.AddonRow
+import com.nuvio.app.features.addons.applyEdits
 import com.nuvio.app.features.addons.AddonResource
 import com.nuvio.app.features.addons.AddonsUiState
 import com.nuvio.app.features.addons.ManagedAddon
@@ -26,6 +31,7 @@ import com.nuvio.app.features.player.normalizeLanguageCode
 import com.nuvio.app.features.streams.StreamBehaviorHints
 import com.nuvio.app.features.streams.StreamItem
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -33,9 +39,13 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.put
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
 import com.nuvio.app.core.time.ParityFakeClock
 import com.nuvio.app.features.details.MetaCompany
@@ -178,6 +188,8 @@ private fun computeExpected(module: String, case: String, input: JsonObject): Js
     module == "subtitles" && case.startsWith("video-hash-") -> videoHash(input)
     module == "addons" && case == "runtime-minutes" -> runtimeMinutes(input)
     module == "addons" && case.startsWith("catalog-url-") -> catalogUrl(input)
+    module == "addons" && case == "sync-push-params" -> syncPushParams(input)
+    module == "addons" && case == "sync-apply-edits" -> syncApplyEdits(input)
     module == "watching" && case == "completion" -> watchingCompletion(input)
     module == "watching" && case == "store-threshold" -> watchingStoreThreshold(input)
     module == "watching" && case == "released-filter" -> watchingReleasedFilter(input)
@@ -562,6 +574,33 @@ private fun catalogUrl(input: JsonObject): JsonElement {
         skip = input["skip"].longOrNull()?.toInt(),
     )
     return JsonObject(mapOf("url" to JsonPrimitive(url)))
+}
+
+// Phase 4 step 8 pre-work: AddonRow/AddonEdit wire shapes executed
+// against the verbatim AddonSync.kt classes (+ applyEdits). The
+// Json config mirrors AddonSync.kt's private `json` instance
+// (ignoreUnknownKeys + encodeDefaults; the instance itself is
+// file-private); push params replicate AddonSync.push's
+// buildJsonObject lines with the origin id shimmed from input.
+private val addonSyncJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+private fun syncPushParams(input: JsonObject): JsonElement {
+    val rows = addonSyncJson.decodeFromString<List<AddonRow>>(input.getValue("rows").toString())
+    val ordered = rows.mapIndexed { index, row -> row.copy(sortOrder = index) }
+    ParitySyncOrigin.clientId =
+        input["originClientId"]?.jsonPrimitive?.content ?: "parity-origin"
+    val params = buildJsonObject {
+        put("p_profile_id", input.getValue("profileId").jsonPrimitive.int)
+        put("p_addons", addonSyncJson.encodeToJsonElement(ordered))
+        putSyncOriginClientId()
+    }
+    return params
+}
+
+private fun syncApplyEdits(input: JsonObject): JsonElement {
+    val rows = addonSyncJson.decodeFromString<List<AddonRow>>(input.getValue("remoteRows").toString())
+    val edits = addonSyncJson.decodeFromString<List<AddonEdit>>(input.getValue("edits").toString())
+    return addonSyncJson.encodeToJsonElement(rows.applyEdits(edits))
 }
 
 

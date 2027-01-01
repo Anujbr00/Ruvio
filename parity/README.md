@@ -34,6 +34,8 @@ files are read by `cargo test`
 | `subtitles/addon-subtitles-*` | `addonSubtitleRequests` + `loadAddonSubtitles` (fake HTTP) | `addon_subtitle_requests` + `parse_addon_subtitles` |
 | `subtitles/video-hash-*` | `OpenSubtitlesHasher.compute` (fake connection) | `video_hash_sample` |
 | `addons/catalog-url-*` | `buildCatalogUrl` | `build_catalog_url` + `catalog_extra_params` |
+| `addons/sync-push-params` | `AddonRow` decode + `AddonSync.push` param building (reindexed `sort_order`, origin param) | `push_params` (+ origin) |
+| `addons/sync-apply-edits` | `AddonRow`/`AddonEdit` decode + `applyEdits` | `apply_edits` |
 | `watching/completion`, `store-threshold` | `isProgressComplete` (+`completionFractionFor`), `shouldStoreProgress` | `is_watch_progress_complete`, `should_store_progress` |
 | `watching/released-filter`, `surface-next`, `days-until`, `parse-local-date`, `aired` | `releasedEpisodes`/`releasedMainSeasonEpisodes`, `shouldSurfaceNextEpisode`, `daysUntilEpisodeRelease`, `parseEpisodeReleaseLocalDate`, `isEpisodeReleaseAired` | `policies::*`, `release_dates::*` |
 | `watching/latest-completed`, `resume-for-series`, `continue-watching-selection`, `next-released-after`, `decide-action`, `should-prefer-resume` | SeriesContinuity/WatchingPolicies pure domain fns | `continuity::*`, `policies::latest_completed_series_episode` |
