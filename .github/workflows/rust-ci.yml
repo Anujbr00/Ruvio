@@ -153,3 +153,23 @@ jobs:
           name: ruvio-ffi-android
           path: jniLibs
           if-no-files-found: error
+
+  bindgen-check:
+    name: UniFFI Kotlin bindings fresh check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Regenerate bindings from the built library
+        run: |
+          cargo build -p ruvio-ffi --lib
+          cargo run --quiet -p ruvio-ffi --bin uniffi-bindgen -- generate --language kotlin --library target/debug/libruvio_ffi.so --out-dir /tmp/bindings-check
+
+      - name: Diff against checked-in bindings
+        run: |
+          diff -r androidApp/src/full/kotlin/uniffi /tmp/bindings-check/uniffi
+          echo "checked-in UniFFI Kotlin bindings are fresh"

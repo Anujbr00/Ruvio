@@ -33,7 +33,7 @@ jobs:
           test ${PIPESTATUS[0]} -eq 0
 
       - name: Dump failure diagnostics as annotations
-        if: failure()
+        if: always()
         run: |
           python3 - <<'PYEOF'
           import pathlib
