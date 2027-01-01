@@ -27,9 +27,9 @@ impl WatchingContentRef {
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct WatchingEpisodeRef {
     pub content: WatchingContentRef,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, rename = "seasonNumber", skip_serializing_if = "Option::is_none")]
     pub season_number: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, rename = "episodeNumber", skip_serializing_if = "Option::is_none")]
     pub episode_number: Option<i64>,
 }
 
@@ -37,9 +37,9 @@ pub struct WatchingEpisodeRef {
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct WatchingWatchedRecord {
     pub content: WatchingContentRef,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, rename = "seasonNumber", skip_serializing_if = "Option::is_none")]
     pub season_number: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, rename = "episodeNumber", skip_serializing_if = "Option::is_none")]
     pub episode_number: Option<i64>,
     #[serde(rename = "markedAtEpochMs")]
     pub marked_at_epoch_ms: i64,

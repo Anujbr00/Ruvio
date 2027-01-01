@@ -90,8 +90,37 @@ fn f64v(v: &Value, key: &str) -> Option<f64> {
 fn arr<'a>(v: &'a Value, key: &str) -> &'a [Value] {
     v.get(key).and_then(|x| x.as_array()).map(|a| a.as_slice()).unwrap_or(&[])
 }
+/// Fixtures carry `TrackingListStatus` as Kotlin enum *names*
+/// ("WATCHING", "COMPLETED", ...); Rust serde uses wire values.
+/// Rewrite status names to wire values before struct decoding
+/// (expected-side JSON comparisons keep the name form).
+fn normalized_statuses(v: &Value) -> Value {
+    match v {
+        Value::Object(map) => {
+            let mut out = Map::new();
+            for (k, val) in map {
+                if k == "status" {
+                    if let Some(name) = val.as_str() {
+                        if let Some(status) = TrackingListStatus::from_name(name) {
+                            out.insert(
+                                k.clone(),
+                                serde_json::to_value(status).unwrap_or(Value::Null),
+                            );
+                            continue;
+                        }
+                    }
+                }
+                out.insert(k.clone(), normalized_statuses(val));
+            }
+            Value::Object(out)
+        }
+        Value::Array(items) => Value::Array(items.iter().map(normalized_statuses).collect()),
+        other => other.clone(),
+    }
+}
+
 fn de<T: serde::de::DeserializeOwned>(v: &Value) -> T {
-    serde_json::from_value(v.clone()).expect("fixture decode")
+    serde_json::from_value(normalized_statuses(v)).expect("fixture decode")
 }
 fn ctx(input: &Value) -> ReleaseContext<'static> {
     ReleaseContext::utc(s(input, "todayIsoDate"), i64v(input, "nowEpochMs"))
