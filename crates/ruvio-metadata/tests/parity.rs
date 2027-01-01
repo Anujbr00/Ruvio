@@ -9,9 +9,11 @@
 //! workflow secret-scans this directory). Cases whose expected is
 //! still null (pre-bootstrap) are skipped.
 //!
-//! The Rust port issues the same requests sequentially through
-//! `MockHttpClient`; requestedUrls are compared as sorted lists
-//! because the Kotlin fetchers run concurrently.
+//! The Rust port issues the same requests (concurrently since
+//! step 5) through `MockHttpClient`; requestedUrls are compared
+//! as sorted lists because neither side's order is stable.
+//! Fixture cases use distinct TMDB ids, so the step-5 caches
+//! never serve one case's data to another.
 
 use std::path::PathBuf;
 use std::sync::Arc;

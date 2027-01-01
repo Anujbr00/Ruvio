@@ -36,11 +36,21 @@
 //!   person birthday/deathday/birthplace, person-credit
 //!   overview.
 //!
-//! Concurrency/caches from the Kotlin object are step 5 (design
-//! §4.5); the fetch composition here is sequential over the same
-//! endpoints, which produces identical results.
+//! Step 5 adds the Kotlin fetch concurrency (`tokio::join!` /
+//! `join_all`, design §3.6) and the object caches (Q7-A:
+//! unbounded except the 256-capped backdrop cache; backdrop
+//! semaphore 4). Cache-key divergences from Kotlin, deliberate
+//! per the step-5 key rule (keys separate everything that
+//! changes results): the enrichment key adds the
+//! useCollections/useMoreLikeThis/useTrailers gates, and the
+//! entity header/browse keys add `fallbackName` — Kotlin omits
+//! all four. Failed fetches are never cached (incl. the trailer
+//! primary-videos fetch, whose failure-degraded result Kotlin
+//! does cache); successful-but-empty results cache exactly
+//! where Kotlin caches them.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::Mutex;
 
 use ruvio_models::{
     MetaCompany, MetaDetails, MetaPerson, MetaPreview, MetaTrailer, MoreLikeThisSource,
@@ -2099,6 +2109,98 @@ fn q1(key: &str, value: &str) -> Vec<(String, String)> {
     vec![(key.to_string(), value.to_string())]
 }
 
+/// Kotlin `backdropRequests` (`Semaphore(4)`) permit count.
+pub(crate) const BACKDROP_PERMITS: usize = 4;
+
+/// Kotlin backdrop cache bound: `if (size > 256) remove eldest`
+/// (TmdbMetadataService.kt:79). Q7-A mirrors it exactly — this
+/// is the ONLY bounded metadata cache; every other cache below
+/// mirrors Kotlin's unbounded maps.
+const BACKDROP_CACHE_CAP: usize = 256;
+
+/// Step-5 fetch caches mirroring the Kotlin object caches in
+/// `TmdbMetadataService` (design §3.6; Q7-A bounds). Shared
+/// across `TmdbClient` clones, like the Kotlin singleton.
+/// Insert points mirror Kotlin's, with one deliberate
+/// tightening (step-5 rule): a *failed* fetch (transport/
+/// decode error, blank key, cancellation) never inserts, so a
+/// retry — or a corrected/changed API key — always re-requests
+/// instead of serving a stale failure.
+pub(crate) struct TmdbCaches {
+    enrichment: Mutex<HashMap<String, TmdbEnrichment>>,
+    episodes: Mutex<HashMap<String, HashMap<(i64, i64), TmdbEpisodeEnrichment>>>,
+    more_like_this: Mutex<HashMap<String, Vec<MetaPreview>>>,
+    collections: Mutex<HashMap<String, (Option<String>, Vec<MetaPreview>)>>,
+    trailers: Mutex<HashMap<String, Vec<MetaTrailer>>>,
+    persons: Mutex<HashMap<String, PersonDetail>>,
+    entity_browse: Mutex<HashMap<String, TmdbEntityBrowseData>>,
+    entity_headers: Mutex<HashMap<String, TmdbEntityHeader>>,
+    entity_rails: Mutex<HashMap<String, Vec<MetaPreview>>>,
+    backdrops: Mutex<BackdropCache>,
+}
+
+struct BackdropCache {
+    map: HashMap<String, Option<String>>,
+    /// Insertion order, eldest first (Kotlin linked-map order;
+    /// re-inserting an existing key does not refresh it).
+    order: VecDeque<String>,
+}
+
+impl TmdbCaches {
+    pub(crate) fn new() -> Self {
+        Self {
+            enrichment: Mutex::new(HashMap::new()),
+            episodes: Mutex::new(HashMap::new()),
+            more_like_this: Mutex::new(HashMap::new()),
+            collections: Mutex::new(HashMap::new()),
+            trailers: Mutex::new(HashMap::new()),
+            persons: Mutex::new(HashMap::new()),
+            entity_browse: Mutex::new(HashMap::new()),
+            entity_headers: Mutex::new(HashMap::new()),
+            entity_rails: Mutex::new(HashMap::new()),
+            backdrops: Mutex::new(BackdropCache {
+                map: HashMap::new(),
+                order: VecDeque::new(),
+            }),
+        }
+    }
+
+    /// Cached backdrop lookup: outer `None` = miss; the inner
+    /// value is the cached result (`None` = the images fetch
+    /// succeeded but no backdrop matched — Kotlin negative
+    /// caching, L67/L78).
+    fn backdrop_get(&self, key: &str) -> Option<Option<String>> {
+        self.backdrops.lock().ok()?.map.get(key).cloned()
+    }
+
+    fn backdrop_put(&self, key: String, value: Option<String>) {
+        if let Ok(mut guard) = self.backdrops.lock() {
+            if !guard.map.contains_key(&key) {
+                guard.order.push_back(key.clone());
+            }
+            guard.map.insert(key, value);
+            while guard.map.len() > BACKDROP_CACHE_CAP {
+                match guard.order.pop_front() {
+                    Some(eldest) => {
+                        guard.map.remove(&eldest);
+                    }
+                    None => break,
+                }
+            }
+        }
+    }
+}
+
+fn map_get<T: Clone>(map: &Mutex<HashMap<String, T>>, key: &str) -> Option<T> {
+    map.lock().ok()?.get(key).cloned()
+}
+
+fn map_put<T>(map: &Mutex<HashMap<String, T>>, key: String, value: T) {
+    if let Ok(mut guard) = map.lock() {
+        guard.insert(key, value);
+    }
+}
+
 impl<H: HttpClient> TmdbClient<H> {
     async fn fetch_episode_enrichment(
         &self,
@@ -2117,33 +2219,67 @@ impl<H: HttpClient> TmdbClient<H> {
             return HashMap::new();
         }
 
-        let mut merged: HashMap<(i64, i64), TmdbEpisodeEnrichment> = HashMap::new();
-        for season in seasons {
-            let Some(details) = self
-                .fetch_json::<TmdbSeasonDetailsResponse>(
-                    &format!("tv/{numeric_id}/season/{season}"),
-                    &q1("language", &normalized_language),
-                )
-                .await
-            else {
-                continue;
-            };
-            for episode in &details.episodes {
-                let Some(episode_number) = episode.episode_number else {
-                    continue;
+        // Kotlin episodeCache key (L1162): the exact normalized
+        // season list is part of the key, so overlapping subsets
+        // refetch (mirrored).
+        let cache_key = format!(
+            "{}:{}:{}",
+            numeric_id,
+            seasons
+                .iter()
+                .map(|season| season.to_string())
+                .collect::<Vec<_>>()
+                .join(","),
+            normalized_language
+        );
+        if let Some(cached) = map_get(&self.caches.episodes, &cache_key) {
+            return cached;
+        }
+
+        // Kotlin fetches seasons concurrently (async + awaitAll).
+        let season_futures = seasons.iter().map(|&season| {
+            let normalized_language = &normalized_language;
+            async move {
+                let mut season_map: HashMap<(i64, i64), TmdbEpisodeEnrichment> =
+                    HashMap::new();
+                let Some(details) = self
+                    .fetch_json::<TmdbSeasonDetailsResponse>(
+                        &format!("tv/{numeric_id}/season/{season}"),
+                        &q1("language", normalized_language),
+                    )
+                    .await
+                else {
+                    return season_map;
                 };
-                merged.insert(
-                    (season, episode_number),
-                    TmdbEpisodeEnrichment {
-                        title: trim_non_blank(episode.name.as_deref()),
-                        overview: trim_non_blank(episode.overview.as_deref()),
-                        thumbnail: build_image_url(episode.still_path.as_deref(), "w500"),
-                        season_poster: build_image_url(details.poster_path.as_deref(), "w500"),
-                        air_date: trim_non_blank(episode.air_date.as_deref()),
-                        runtime_minutes: episode.runtime,
-                    },
-                );
+                for episode in &details.episodes {
+                    let Some(episode_number) = episode.episode_number else {
+                        continue;
+                    };
+                    season_map.insert(
+                        (season, episode_number),
+                        TmdbEpisodeEnrichment {
+                            title: trim_non_blank(episode.name.as_deref()),
+                            overview: trim_non_blank(episode.overview.as_deref()),
+                            thumbnail: build_image_url(episode.still_path.as_deref(), "w500"),
+                            season_poster: build_image_url(details.poster_path.as_deref(), "w500"),
+                            air_date: trim_non_blank(episode.air_date.as_deref()),
+                            runtime_minutes: episode.runtime,
+                        },
+                    );
+                }
+                season_map
             }
+        });
+        let per_season = futures_util::future::join_all(season_futures).await;
+
+        let mut merged: HashMap<(i64, i64), TmdbEpisodeEnrichment> = HashMap::new();
+        for season_map in per_season {
+            merged.extend(season_map);
+        }
+        // Kotlin inserts only a non-empty merge (L1191-1193): an
+        // all-seasons-failed result is not cached.
+        if !merged.is_empty() {
+            map_put(&self.caches.episodes, cache_key, merged.clone());
         }
         merged
     }
@@ -2233,6 +2369,13 @@ impl<H: HttpClient> TmdbClient<H> {
         media_type: &str,
         language: &str,
     ) -> Vec<MetaPreview> {
+        // Kotlin moreLikeThisCache key (L1215). A successful
+        // response caches even if every item maps out (empty
+        // list); a failed fetch returns empty uncached (L1222).
+        let cache_key = format!("{tmdb_id}:{media_type}:{language}:recommendations");
+        if let Some(cached) = map_get(&self.caches.more_like_this, &cache_key) {
+            return cached;
+        }
         let response = self
             .fetch_json::<TmdbRecommendationResponse>(
                 &format!("{media_type}/{tmdb_id}/recommendations"),
@@ -2240,7 +2383,11 @@ impl<H: HttpClient> TmdbClient<H> {
             )
             .await;
         match response {
-            Some(response) => map_recommendations(&response.results, media_type),
+            Some(response) => {
+                let items = map_recommendations(&response.results, media_type);
+                map_put(&self.caches.more_like_this, cache_key, items.clone());
+                items
+            }
             None => Vec::new(),
         }
     }
@@ -2250,6 +2397,12 @@ impl<H: HttpClient> TmdbClient<H> {
         collection_id: i64,
         language: &str,
     ) -> (Option<String>, Vec<MetaPreview>) {
+        // Kotlin collectionCache key (L1263); a failed fetch
+        // returns (null, empty) uncached (L1270).
+        let cache_key = format!("{collection_id}:{language}:collection");
+        if let Some(cached) = map_get(&self.caches.collections, &cache_key) {
+            return cached;
+        }
         let Some(response) = self
             .fetch_json::<TmdbCollectionResponse>(
                 &format!("collection/{collection_id}"),
@@ -2260,14 +2413,26 @@ impl<H: HttpClient> TmdbClient<H> {
             return (None, Vec::new());
         };
         let items = map_collection_parts(&response.parts);
-        (trim_non_blank(response.name.as_deref()), items)
+        let pair = (trim_non_blank(response.name.as_deref()), items);
+        map_put(&self.caches.collections, cache_key, pair.clone());
+        pair
     }
 
-    async fn fetch_tmdb_videos(&self, endpoint: &str, language: &str) -> Vec<TmdbVideoResult> {
+    /// Videos fetch with failure distinguished: `None` = the
+    /// fetch failed (transport/decode error or blank API key),
+    /// `Some(vec)` = the endpoint answered (possibly empty).
+    /// Kotlin's `fetchTmdbVideos` collapses both to a list and
+    /// `fetchTrailers` then caches failure-degraded results;
+    /// step 5 declines to cache a primary-videos failure
+    /// (deliberate divergence — failed fetches never cache).
+    async fn fetch_tmdb_videos(
+        &self,
+        endpoint: &str,
+        language: &str,
+    ) -> Option<Vec<TmdbVideoResult>> {
         self.fetch_json::<TmdbVideosResponse>(endpoint, &q1("language", language))
             .await
             .map(|r| r.results)
-            .unwrap_or_default()
     }
 
     async fn fetch_trailers(
@@ -2276,13 +2441,20 @@ impl<H: HttpClient> TmdbClient<H> {
         media_type: &str,
         language: &str,
     ) -> Vec<MetaTrailer> {
-        let mut all_videos: Vec<MetaTrailer> = self
+        // Kotlin trailerCache key (L1300).
+        let cache_key = format!("{tmdb_id}:{media_type}:{language}:trailers");
+        if let Some(cached) = map_get(&self.caches.trailers, &cache_key) {
+            return cached;
+        }
+        let Some(primary_videos) = self
             .fetch_tmdb_videos(&format!("{media_type}/{tmdb_id}/videos"), language)
             .await
+        else {
+            return Vec::new();
+        };
+        let mut all_videos: Vec<MetaTrailer> = primary_videos
             .iter()
-            .map(|video| {
-                video_to_meta_trailer(video, None, video.name.clone())
-            })
+            .map(|video| video_to_meta_trailer(video, None, video.name.clone()))
             .collect();
 
         if media_type == "tv" {
@@ -2296,31 +2468,49 @@ impl<H: HttpClient> TmdbClient<H> {
                 .and_then(|d| d.number_of_seasons)
                 .unwrap_or(0)
                 .max(0);
-            for season_number in 1..=season_count {
-                let videos = self
-                    .fetch_tmdb_videos(
-                        &format!("tv/{tmdb_id}/season/{season_number}/videos"),
-                        language,
+            if season_count > 0 {
+                // Kotlin fetches season videos concurrently
+                // (async + awaitAll, L1323-1333); order preserved.
+                let season_futures = (1..=season_count).map(|season_number| async move {
+                    (
+                        season_number,
+                        self.fetch_tmdb_videos(
+                            &format!("tv/{tmdb_id}/season/{season_number}/videos"),
+                            language,
+                        )
+                        .await,
                     )
-                    .await;
-                for video in &videos {
-                    let display_name = format!(
-                        "Season {season_number} - {}",
-                        video.name.as_deref().unwrap_or("")
-                    );
-                    all_videos.push(video_to_meta_trailer(
-                        video,
-                        Some(season_number),
-                        Some(display_name),
-                    ));
+                });
+                for (season_number, videos) in
+                    futures_util::future::join_all(season_futures).await
+                {
+                    let Some(videos) = videos else {
+                        continue;
+                    };
+                    for video in &videos {
+                        let display_name = format!(
+                            "Season {season_number} - {}",
+                            video.name.as_deref().unwrap_or("")
+                        );
+                        all_videos.push(video_to_meta_trailer(
+                            video,
+                            Some(season_number),
+                            Some(display_name),
+                        ));
+                    }
                 }
             }
         }
 
-        sort_trailers(all_videos, language)
+        let result = sort_trailers(all_videos, language);
+        map_put(&self.caches.trailers, cache_key, result.clone());
+        result
     }
 
-    /// `fetchEnrichment` (sequential). Caches land in step 5.
+    /// `fetchEnrichment` port. Step 5: the six sub-fetches run
+    /// concurrently (`tokio::join!`, mirroring the Kotlin
+    /// `coroutineScope` asyncs) behind the enrichment cache.
+
     pub async fn fetch_enrichment(
         &self,
         tmdb_id: &str,
@@ -2331,69 +2521,94 @@ impl<H: HttpClient> TmdbClient<H> {
         let normalized_language = normalize_tmdb_language(Some(language));
         let numeric_id = parse_tmdb_int(tmdb_id)?;
 
-        let details = self
-            .fetch_json::<TmdbDetailsResponse>(
-                &format!("{media_type}/{numeric_id}"),
-                &q1("language", &normalized_language),
-            )
-            .await;
+        // Kotlin's enrichmentCache key is "$id:$mediaType:$language",
+        // but the cached enrichment's *contents* also depend on
+        // the useCollections/useMoreLikeThis/useTrailers gates
+        // (collectionItems, MLT and trailers are fetched
+        // conditionally inside). Kotlin does not separate those
+        // gates in the key, so toggling one serves stale contents
+        // until process restart — Rust separates them here
+        // (deliberate divergence; step-5 key rule).
+        let cache_key = format!(
+            "{numeric_id}:{media_type}:{normalized_language}:collections={}:mlt={}:trailers={}",
+            settings.use_collections, settings.use_more_like_this, settings.use_trailers
+        );
+        if let Some(cached) = map_get(&self.caches.enrichment, &cache_key) {
+            return Some(cached);
+        }
 
-        let credits: Option<TmdbCreditsResponse> = if media_type == "tv" {
-            self.fetch_json::<TmdbAggregateCreditsResponse>(
-                &format!("tv/{numeric_id}/aggregate_credits"),
-                &q1("language", &normalized_language),
-            )
-            .await
-            .map(|r| r.to_standard())
-        } else {
-            self.fetch_json::<TmdbCreditsResponse>(
-                &format!("movie/{numeric_id}/credits"),
-                &q1("language", &normalized_language),
-            )
-            .await
-        };
-
+        // Kotlin runs the six sub-fetches concurrently (the
+        // coroutineScope asyncs, L944-996); tokio::join! mirrors
+        // that (design §3.6). Every branch fires even when the
+        // details fetch fails — the `details?` below is after.
         let include_image_language = tmdb_image_languages(&normalized_language);
-        let images = self
-            .fetch_json::<TmdbImagesResponse>(
-                &format!("{media_type}/{numeric_id}/images"),
-                &q1("include_image_language", &include_image_language),
-            )
-            .await;
-
-        let age_rating = if media_type == "tv" {
-            self.fetch_json::<TmdbTvContentRatingsResponse>(
-                &format!("tv/{numeric_id}/content_ratings"),
-                &[],
-            )
-            .await
-            .map(|r| select_tv_age_rating(&r.results, &normalized_language))
-            .flatten()
-        } else {
-            self.fetch_json::<TmdbMovieReleaseDatesResponse>(
-                &format!("movie/{numeric_id}/release_dates"),
-                &[],
-            )
-            .await
-            .map(|r| select_movie_age_rating(&r.results, &normalized_language))
-            .flatten()
-        };
-
-        let more_like_this = if settings.use_more_like_this
-            && (media_type == "movie" || media_type == "tv")
-        {
-            self.fetch_more_like_this(numeric_id, media_type, &normalized_language)
+        let details_fut = self.fetch_json::<TmdbDetailsResponse>(
+            &format!("{media_type}/{numeric_id}"),
+            &q1("language", &normalized_language),
+        );
+        let credits_fut = async {
+            if media_type == "tv" {
+                self.fetch_json::<TmdbAggregateCreditsResponse>(
+                    &format!("tv/{numeric_id}/aggregate_credits"),
+                    &q1("language", &normalized_language),
+                )
                 .await
-        } else {
-            Vec::new()
-        };
-
-        let trailers = if settings.use_trailers && (media_type == "movie" || media_type == "tv") {
-            self.fetch_trailers(numeric_id, media_type, &normalized_language)
+                .map(|r| r.to_standard())
+            } else {
+                self.fetch_json::<TmdbCreditsResponse>(
+                    &format!("movie/{numeric_id}/credits"),
+                    &q1("language", &normalized_language),
+                )
                 .await
-        } else {
-            Vec::new()
+            }
         };
+        let images_fut = self.fetch_json::<TmdbImagesResponse>(
+            &format!("{media_type}/{numeric_id}/images"),
+            &q1("include_image_language", &include_image_language),
+        );
+        let age_fut = async {
+            if media_type == "tv" {
+                self.fetch_json::<TmdbTvContentRatingsResponse>(
+                    &format!("tv/{numeric_id}/content_ratings"),
+                    &[],
+                )
+                .await
+                .map(|r| select_tv_age_rating(&r.results, &normalized_language))
+                .flatten()
+            } else {
+                self.fetch_json::<TmdbMovieReleaseDatesResponse>(
+                    &format!("movie/{numeric_id}/release_dates"),
+                    &[],
+                )
+                .await
+                .map(|r| select_movie_age_rating(&r.results, &normalized_language))
+                .flatten()
+            }
+        };
+        let more_like_this_fut = async {
+            if settings.use_more_like_this && (media_type == "movie" || media_type == "tv") {
+                self.fetch_more_like_this(numeric_id, media_type, &normalized_language)
+                    .await
+            } else {
+                Vec::new()
+            }
+        };
+        let trailers_fut = async {
+            if settings.use_trailers && (media_type == "movie" || media_type == "tv") {
+                self.fetch_trailers(numeric_id, media_type, &normalized_language)
+                    .await
+            } else {
+                Vec::new()
+            }
+        };
+        let (details, credits, images, age_rating, more_like_this, trailers) = tokio::join!(
+            details_fut,
+            credits_fut,
+            images_fut,
+            age_fut,
+            more_like_this_fut,
+            trailers_fut
+        );
 
         let details = details?;
         let english_fallback_names = self
@@ -2522,6 +2737,10 @@ impl<H: HttpClient> TmdbClient<H> {
         if !enrichment.has_content() {
             return None;
         }
+        // Kotlin inserts exactly here (L1088): details succeeded
+        // and content is non-empty. Partial sub-fetch failures
+        // still cache, as in Kotlin.
+        map_put(&self.caches.enrichment, cache_key, enrichment.clone());
         Some(enrichment)
     }
 
@@ -2621,18 +2840,32 @@ impl<H: HttpClient> TmdbClient<H> {
         }
         let language = normalize_tmdb_language(Some(&settings.language));
 
-        let person = self
-            .fetch_json::<TmdbPersonResponse>(
+        // Kotlin personCache key (L92) includes
+        // preferCrewCredits ("true"/"false"/"auto") because the
+        // selected credit arrays differ by it. The enabled gate
+        // above precedes the cache, as in Kotlin (L89-93).
+        let prefer_crew_key = match prefer_crew_credits {
+            Some(true) => "true",
+            Some(false) => "false",
+            None => "auto",
+        };
+        let cache_key = format!("{person_id}:{prefer_crew_key}:{language}");
+        if let Some(cached) = map_get(&self.caches.persons, &cache_key) {
+            return Some(cached);
+        }
+
+        // Kotlin fetches person + combined credits concurrently
+        // (coroutineScope asyncs, L96-113).
+        let (person, credits) = tokio::join!(
+            self.fetch_json::<TmdbPersonResponse>(
                 &format!("person/{person_id}"),
                 &q1("language", &language),
-            )
-            .await;
-        let credits = self
-            .fetch_json::<TmdbPersonCombinedCreditsResponse>(
+            ),
+            self.fetch_json::<TmdbPersonCombinedCreditsResponse>(
                 &format!("person/{person_id}/combined_credits"),
                 &q1("language", &language),
             )
-            .await;
+        );
 
         let person = person?;
         let is_cjk_language = is_cjk_language(&language);
@@ -2706,7 +2939,7 @@ impl<H: HttpClient> TmdbClient<H> {
         let crew_tv =
             map_person_tv_credits_from_crew(crew_ref, &language, &english_titles_by_id);
 
-        Some(PersonDetail {
+        let detail = PersonDetail {
             tmdb_id: person.id.unwrap_or(person_id),
             name: resolve_person_name(
                 person.name.as_deref(),
@@ -2723,11 +2956,21 @@ impl<H: HttpClient> TmdbClient<H> {
             known_for: non_blank(person.known_for_department.as_deref()),
             movie_credits: select_preferred_credits(prefer_crew, cast_movie, crew_movie),
             tv_credits: select_preferred_credits(prefer_crew, cast_tv, crew_tv),
-        })
+        };
+        // Kotlin inserts at the end of the try block (L234);
+        // every early return above (person null, disabled)
+        // leaves the cache untouched.
+        map_put(&self.caches.persons, cache_key, detail.clone());
+        Some(detail)
     }
 
-    /// `fetchLocalizedBackdrop(id, type, language)` port (no
-    /// semaphore/cache — step 5).
+    /// `fetchLocalizedBackdrop(id, type, language)` port.
+    /// Step 5: Kotlin `backdropRequests` semaphore (4 permits,
+    /// held across ensureTmdbId + cache check + fetch) and the
+    /// 256-capped backdrop cache. A successful images fetch
+    /// caches its result even when no backdrop matched (Kotlin
+    /// negative caching); a failed or cancelled fetch caches
+    /// nothing.
     pub async fn fetch_localized_backdrop(
         &self,
         id: &str,
@@ -2739,7 +2982,15 @@ impl<H: HttpClient> TmdbClient<H> {
             return None;
         }
         let normalized_language = normalize_tmdb_language(Some(language));
+        let _permit = match self.backdrop_semaphore.acquire().await {
+            Ok(permit) => permit,
+            Err(_) => return None,
+        };
         let tmdb_id = self.ensure_tmdb_id(id, &normalized_type, None).await?;
+        let cache_key = format!("{tmdb_id}:{normalized_type}:{normalized_language}");
+        if let Some(cached) = self.caches.backdrop_get(&cache_key) {
+            return cached;
+        }
         let include_image_language = tmdb_image_languages(&normalized_language);
         let images = self
             .fetch_json::<TmdbImagesResponse>(
@@ -2747,10 +2998,12 @@ impl<H: HttpClient> TmdbClient<H> {
                 &q1("include_image_language", &include_image_language),
             )
             .await?;
-        build_image_url(
+        let backdrop = build_image_url(
             select_best_localized_image_path(&images.backdrops, &normalized_language).as_deref(),
             "w1280",
-        )
+        );
+        self.caches.backdrop_put(cache_key, backdrop.clone());
+        backdrop
     }
 
     async fn fetch_entity_header(
@@ -2758,7 +3011,21 @@ impl<H: HttpClient> TmdbClient<H> {
         entity_kind: TmdbEntityKind,
         entity_id: i64,
         fallback_name: Option<&str>,
+        language: &str,
     ) -> Option<TmdbEntityHeader> {
+        // Kotlin entityHeaderCache key is
+        // "{kind}:{id}:{language}:header" (L584) — it omits
+        // fallbackName although the built header's name depends
+        // on it when the body name is blank. Rust includes it
+        // (deliberate divergence; step-5 key rule).
+        let cache_key = format!(
+            "{}:{entity_id}:{language}:header:{fallback_name:?}",
+            entity_kind.route_value()
+        );
+        if let Some(cached) = map_get(&self.caches.entity_headers, &cache_key) {
+            return Some(cached);
+        }
+
         let header = match entity_kind {
             TmdbEntityKind::Company => {
                 let body = self
@@ -2800,7 +3067,7 @@ impl<H: HttpClient> TmdbClient<H> {
             }
         };
 
-        header.or_else(|| {
+        let header = header.or_else(|| {
             non_blank(fallback_name).map(|name| TmdbEntityHeader {
                 id: entity_id,
                 kind: entity_kind,
@@ -2810,10 +3077,17 @@ impl<H: HttpClient> TmdbClient<H> {
                 secondary_label: None,
                 description: None,
             })
-        })
+        });
+        // Kotlin inserts any non-null header (incl. the
+        // fallback-substituted one, L637-639).
+        if let Some(header) = &header {
+            map_put(&self.caches.entity_headers, cache_key, header.clone());
+        }
+        header
     }
 
-    /// `fetchEntityRailPage(...)` port (no cache — step 5).
+    /// `fetchEntityRailPage(...)` port. Step 5: entityRailCache
+    /// behind the Kotlin-identical key.
     pub async fn fetch_entity_rail_page(
         &self,
         entity_kind: TmdbEntityKind,
@@ -2827,6 +3101,24 @@ impl<H: HttpClient> TmdbClient<H> {
             return TmdbEntityRailPageResult {
                 items: Vec::new(),
                 has_more: false,
+            };
+        }
+
+        // Kotlin entityRailCache key (L489). On a hit Kotlin
+        // recomputes hasMore from the cached items alone
+        // (`cached.isNotEmpty()`, L490-492) — no total_pages is
+        // cached. Mirrored.
+        let cache_key = format!(
+            "{}:{entity_id}:{}:{}:{language}:page:{page}",
+            entity_kind.route_value(),
+            media_type.value(),
+            rail_type.value()
+        );
+        if let Some(cached_items) = map_get(&self.caches.entity_rails, &cache_key) {
+            let has_more = !cached_items.is_empty();
+            return TmdbEntityRailPageResult {
+                items: cached_items,
+                has_more,
             };
         }
 
@@ -2908,13 +3200,19 @@ impl<H: HttpClient> TmdbClient<H> {
             .take(20)
             .collect();
 
-        TmdbEntityRailPageResult {
+        let result = TmdbEntityRailPageResult {
             has_more: page < total_pages && !items.is_empty(),
             items,
+        };
+        // Kotlin inserts only non-empty items (L572-574).
+        if !result.items.is_empty() {
+            map_put(&self.caches.entity_rails, cache_key, result.items.clone());
         }
+        result
     }
 
-    /// `fetchEntityBrowse(...)` port (no caches — step 5).
+    /// `fetchEntityBrowse(...)` port. Step 5: entityBrowseCache
+    /// + header/rails fetched concurrently like Kotlin.
     pub async fn fetch_entity_browse(
         &self,
         entity_kind: TmdbEntityKind,
@@ -2929,36 +3227,59 @@ impl<H: HttpClient> TmdbClient<H> {
         let language = normalize_tmdb_language(Some(&settings.language));
         let normalized_source_type = normalize_entity_source_type(source_type);
 
-        let header = self
-            .fetch_entity_header(entity_kind, entity_id, fallback_name)
-            .await;
+        // Kotlin entityBrowseCache key (L418) omits
+        // fallbackName although the substituted header's name
+        // depends on it — Rust includes it (same divergence
+        // class as the header key). The enabled gate above
+        // precedes the cache, as in Kotlin (L412-419).
+        let cache_key = format!(
+            "{}:{entity_id}:{normalized_source_type}:{language}:{fallback_name:?}",
+            entity_kind.route_value()
+        );
+        if let Some(cached) = map_get(&self.caches.entity_browse, &cache_key) {
+            return Some(cached);
+        }
 
-        let mut rails: Vec<TmdbEntityRail> = Vec::new();
+        // Kotlin fetches the header and every rail concurrently
+        // (coroutineScope asyncs + awaitAll, L423-450); the
+        // mediaOrder x railType iteration order is preserved.
+        let header_fut =
+            self.fetch_entity_header(entity_kind, entity_id, fallback_name, &language);
+        let mut rail_futures = Vec::new();
         for media_type in build_entity_media_order(entity_kind, &normalized_source_type) {
             for rail_type in TmdbEntityRailType::entries() {
-                let page_result = self
-                    .fetch_entity_rail_page(
-                        entity_kind,
-                        entity_id,
-                        media_type,
-                        rail_type,
-                        &language,
-                        1,
-                    )
-                    .await;
-                if page_result.items.is_empty() {
-                    continue;
-                }
-                rails.push(TmdbEntityRail {
-                    media_type,
-                    rail_type,
-                    items: page_result.items,
-                    current_page: 1,
-                    has_more: page_result.has_more,
-                    is_loading: false,
+                let language_ref = &language;
+                rail_futures.push(async move {
+                    let page_result = self
+                        .fetch_entity_rail_page(
+                            entity_kind,
+                            entity_id,
+                            media_type,
+                            rail_type,
+                            language_ref,
+                            1,
+                        )
+                        .await;
+                    if page_result.items.is_empty() {
+                        None
+                    } else {
+                        Some(TmdbEntityRail {
+                            media_type,
+                            rail_type,
+                            items: page_result.items,
+                            current_page: 1,
+                            has_more: page_result.has_more,
+                            is_loading: false,
+                        })
+                    }
                 });
             }
         }
+        let (header, rail_results) = tokio::join!(
+            header_fut,
+            futures_util::future::join_all(rail_futures)
+        );
+        let rails: Vec<TmdbEntityRail> = rail_results.into_iter().flatten().collect();
 
         if header.is_none() && rails.is_empty() {
             return None;
@@ -2972,7 +3293,12 @@ impl<H: HttpClient> TmdbClient<H> {
             secondary_label: None,
             description: None,
         });
-        Some(TmdbEntityBrowseData { header, rails })
+        let data = TmdbEntityBrowseData { header, rails };
+        // Kotlin inserts the (possibly fallback-substituted)
+        // browse data here (L473); the header-null-and-no-rails
+        // case returned above uncached.
+        map_put(&self.caches.entity_browse, cache_key, data.clone());
+        Some(data)
     }
 }
 

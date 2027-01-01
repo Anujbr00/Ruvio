@@ -98,6 +98,11 @@ pub struct TmdbClient<H = ReqwestHttpClient> {
     /// Kotlin `tmdbToImdbCache`: `"<tmdbId>:<normalizedType>"` →
     /// imdb id. Populated alongside the reverse cache.
     tmdb_to_imdb_cache: Arc<Mutex<HashMap<String, String>>>,
+    /// Step-5 metadata caches (Kotlin object caches in
+    /// `TmdbMetadataService`; bounds per Q7-A).
+    caches: Arc<crate::metadata::TmdbCaches>,
+    /// Kotlin `backdropRequests` semaphore (4 permits).
+    backdrop_semaphore: Arc<tokio::sync::Semaphore>,
 }
 
 impl TmdbClient<ReqwestHttpClient> {
@@ -107,6 +112,10 @@ impl TmdbClient<ReqwestHttpClient> {
             http: ReqwestHttpClient::new(),
             imdb_to_tmdb_cache: Arc::new(Mutex::new(HashMap::new())),
             tmdb_to_imdb_cache: Arc::new(Mutex::new(HashMap::new())),
+            caches: Arc::new(crate::metadata::TmdbCaches::new()),
+            backdrop_semaphore: Arc::new(tokio::sync::Semaphore::new(
+                crate::metadata::BACKDROP_PERMITS,
+            )),
         }
     }
 
@@ -121,6 +130,10 @@ impl<H: HttpClient> TmdbClient<H> {
             http,
             imdb_to_tmdb_cache: Arc::new(Mutex::new(HashMap::new())),
             tmdb_to_imdb_cache: Arc::new(Mutex::new(HashMap::new())),
+            caches: Arc::new(crate::metadata::TmdbCaches::new()),
+            backdrop_semaphore: Arc::new(tokio::sync::Semaphore::new(
+                crate::metadata::BACKDROP_PERMITS,
+            )),
         }
     }
 
