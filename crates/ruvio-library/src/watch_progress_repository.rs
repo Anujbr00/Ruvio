@@ -1370,7 +1370,11 @@ mod tests {
             .await
             .expect("seed");
         repo.ensure_loaded().await.expect("load");
+        // Upsert a different episode so the seeded entry (and its
+        // unknown field) round-trips untouched through persist.
         let mut up = input();
+        up.video_id = "tt-show:1:2".to_string();
+        up.episode_number = Some(2);
         up.position_ms = 500_000;
         up.duration_ms = 3_600_000;
         repo.upsert_playback_progress(&up, true, false).await.expect("upsert");
