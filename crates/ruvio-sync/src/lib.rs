@@ -457,7 +457,10 @@ impl SupabaseSyncClient {
     /// exact total when the server reports one (`Count.EXACT`;
     /// `None` mirrors Kotlin `countOrNull()` == null, where no
     /// completeness check applies). Pull is ungated (§3.4).
-    pub async fn pull_addons(&self, profile_id: i64) -> Result<(Vec<AddonRow>, Option<usize>)> {
+    pub(crate) async fn pull_addons(
+        &self,
+        profile_id: i64,
+    ) -> Result<(Vec<AddonRow>, Option<usize>)> {
         let (value, total) = self
             .supabase
             .select_with_count(
@@ -474,7 +477,10 @@ impl SupabaseSyncClient {
     /// `assert_sync_allowed`), then the Kotlin `AddonRow`
     /// payload `{url, name, enabled, sort_order}` with
     /// `sort_order` reindexed and the sync-origin client id.
-    pub async fn push_addons(&self, profile_id: i64, rows: &[AddonRow]) -> Result<()> {
+    /// `pub(crate)`: reachable only via
+    /// [`SupabaseAddonSyncTransport`] inside the manager's
+    /// pull → merge → push cycle, never directly.
+    pub(crate) async fn push_addons(&self, profile_id: i64, rows: &[AddonRow]) -> Result<()> {
         self.gate().await?;
         self.rpc_checked(
             "sync_push_addons",
@@ -497,7 +503,12 @@ pub fn decode_addon_rows(value: &Value) -> Result<Vec<AddonRow>> {
 
 /// [`AddonSyncTransport`] over [`SupabaseSyncClient`] — the
 /// manager's pull/push seam with the correct Kotlin shapes
-/// (phase 4 step 7). NOT wired in `RuvioApp`: the app keeps
+/// (phase 4 step 7). This is the ONLY caller of the
+/// `pub(crate)` addon pull/push: a full-replace push is
+/// reachable solely through the manager's
+/// pull → merge → persist → push cycle (direct
+/// `push_addons` outside the cycle is unreachable by
+/// construction). NOT wired in `RuvioApp`: the app keeps
 /// `DisabledAddonSyncTransport` (push and pull+merge disabled
 /// per scope guard) until sync is explicitly enabled there.
 pub struct SupabaseAddonSyncTransport {

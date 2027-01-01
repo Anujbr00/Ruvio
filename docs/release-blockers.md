@@ -92,11 +92,23 @@ Two Phase-3 findings recorded there (no mappings changed):
 
 ## RB-3 — Sync pushes/pulls disabled pending payload parity (sync phase)
 
+- **Status update (phase 4 step 7 + encapsulation):** the
+  addon domain's shapes are fixed at the `ruvio-sync` layer
+  (`AddonRow` pull with exact count; gated full-replace
+  push) and `push_addons`/`pull_addons` are now `pub(crate)`,
+  reachable only through `SupabaseAddonSyncTransport` inside
+  the manager's pull → merge → push cycle. The app still
+  wires `DisabledAddonSyncTransport`, so addon sync remains
+  **disabled in the app** and this blocker **stays** until
+  sync enablement is explicitly decided and wired. The other
+  domains below remain fully disabled as before.
 - **What:** all 12 push/delete RPCs and all 15 pull/cursor RPCs
   in `crates/ruvio-sync/src/lib.rs`, plus the
   `SyncOrchestrator::sync_all` pull+merge+write path, return
   typed errors (`SyncError::PushDisabled` /
-  `SyncError::SyncDisabled`) before any network call.
+  `SyncError::SyncDisabled`) before any network call. (Addons:
+  enabled inside `ruvio-sync` per step 7, still disabled at
+  the app wiring point — see status update above.)
 - **Assigned to:** the **sync phase** (Phase 6, Nuvio login and
   sync). Recorded at Phase 4 pre-step 2 (2027-01-01).
 - **Why it blocks release:** without sync, accounts cannot roam
@@ -124,10 +136,10 @@ Two Phase-3 findings recorded there (no mappings changed):
   `sync_pull_provider_credentials`,
   `sync_pull_home_catalog_settings`. Plus
   `SyncOrchestrator::sync_all` (engine entry).
-- **Callability today:** none — no app/FFI/desktop/UI path
-  references `ruvio-sync` (no crate depends on it); the engine
-  is reachable only from `ruvio-sync`'s own tests. The typed
-  disables are defense in depth so that changes the moment a
+- **Callability today:** none for the disabled domains — no
+  app/FFI/desktop/UI path references `ruvio-sync` for them;
+  the engine is reachable only from `ruvio-sync`'s own tests.
+  The typed disables are defense in depth so that changes the moment a
   caller is wired.
 - **Done when:** per domain, the Kotlin-shaped payload (push)
   / row decode (pull) and merge rules are implemented behind

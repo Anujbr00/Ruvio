@@ -7,6 +7,7 @@
 use std::sync::Arc;
 
 use ruvio_addons::sync::AddonRow;
+use ruvio_addons::AddonSyncTransport;
 use ruvio_config::{RuntimeConfigs, ServerCapabilities, ServerConfiguration};
 use ruvio_net::HttpCore;
 use ruvio_library::{
@@ -17,7 +18,7 @@ use ruvio_storage::{
     write_migration_state, KeyValueStore, MemoryStore, MigrationState,
 };
 use ruvio_supabase::SupabaseClient;
-use ruvio_sync::{decode_addon_rows, SupabaseSyncClient, SyncError};
+use ruvio_sync::{decode_addon_rows, SupabaseAddonSyncTransport, SupabaseSyncClient, SyncError};
 
 fn client_with_gate(store: Arc<MemoryStore>) -> SupabaseSyncClient {
     let configs = RuntimeConfigs::from_env();
@@ -459,18 +460,21 @@ async fn push_addons_gate_precedes_rpc_and_enabled_push_attempts_it() {
     .await
     .unwrap();
     let client = client_with_gate(store.clone());
-    let err = client.push_addons(1, &[]).await.unwrap_err();
+    let err = SupabaseAddonSyncTransport::new(client)
+        .push_rows(1, &[])
+        .await
+        .unwrap_err();
     assert!(
         matches!(err.downcast_ref::<SyncError>(), Some(SyncError::MigrationBlocked(_))),
-        "gate must precede the disabled check: {err:?}"
+        "gate must precede any push attempt: {err:?}"
     );
 
     // Gate open (step 7 enabled the AddonRow-shaped push at
-    // this layer): the RPC is attempted — against a closed
-    // port it fails as an untyped transport error naming the
-    // RPC, proving the gate passed and no PushDisabled fires.
-    // (The app still wires the disabled transport; see
-    // SupabaseAddonSyncTransport docs.)
+    // this layer, reachable only through the transport):
+    // the RPC is attempted — against a closed port it fails
+    // as an untyped transport error naming the RPC, proving
+    // the gate passed and no PushDisabled fires. (The app
+    // still wires the disabled transport; see its docs.)
     write_migration_state(store.as_ref(), &MigrationState::Complete)
         .await
         .unwrap();
@@ -481,7 +485,10 @@ async fn push_addons_gate_precedes_rpc_and_enabled_push_attempts_it() {
         enabled: true,
         sort_order: 7,
     };
-    let err = client.push_addons(1, &[row]).await.unwrap_err();
+    let err = SupabaseAddonSyncTransport::new(client)
+        .push_rows(1, &[row])
+        .await
+        .unwrap_err();
     assert!(
         err.downcast_ref::<SyncError>().is_none(),
         "enabled push must not fail with a typed SyncError: {err:?}"
@@ -501,7 +508,10 @@ async fn pull_addons_attempts_select_when_enabled() {
         .await
         .unwrap();
     let client = client_at_closed_port(store);
-    let err = client.pull_addons(1).await.unwrap_err();
+    let err = SupabaseAddonSyncTransport::new(client)
+        .pull_rows(1)
+        .await
+        .unwrap_err();
     assert!(
         err.downcast_ref::<SyncError>().is_none(),
         "enabled pull must not fail with a typed SyncError: {err:?}"
