@@ -40,6 +40,7 @@ files are read by `cargo test`
 | `watching/watched-key`, `playback-video-id` | `watchedKey`, `buildPlaybackVideoId` | `watched_key`, `build_playback_video_id` |
 | `progress/*` | WatchProgressRules/Identity (identity keys, freshness, newest-per-key, CW selection, snapshot replace, decode migration) | `progress::*` |
 | `watched/*` | `watchedItemKeys`, `normalizeWatchedMarkedAtEpochMs`, `compact/expandProviderWatchedItems`, `compact/expandExtraWatchedKeys` (`StoredWatchedPayload.kt`) | `watched::*` |
+| `watched/merge-snapshot`, `watched/merge-acknowledge` | `mergeWatchedSnapshot`, `acknowledgeSuccessfulWatchedPush` (`WatchedRepository.kt` — verbatim bodies in `shims/Phase3WatchedMerge.kt`, real file hash-recorded) | `merge_watched_snapshot`, `acknowledge_successful_watched_push` |
 | `library/*` | `LibraryStatusRules`, `reconcileLibrary{Snapshot,Delta}`, display-settings sort/projection/codec pure fns | `library_rules::*`, `display::*` |
 
 Phase 3 notes:

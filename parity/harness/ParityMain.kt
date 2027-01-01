@@ -63,11 +63,14 @@ import com.nuvio.app.features.tracking.TrackingListStatus
 import com.nuvio.app.features.watched.StoredWatchedAliasGroup
 import com.nuvio.app.features.watched.StoredWatchedItemGroup
 import com.nuvio.app.features.watched.WatchedItem
+import com.nuvio.app.features.watched.acknowledgeSuccessfulWatchedPush
 import com.nuvio.app.features.watched.compactExtraWatchedKeys
 import com.nuvio.app.features.watched.compactProviderWatchedItems
 import com.nuvio.app.features.watched.expandExtraWatchedKeys
 import com.nuvio.app.features.watched.expandProviderWatchedItems
+import com.nuvio.app.features.watched.mergeWatchedSnapshot
 import com.nuvio.app.features.watched.normalizeWatchedMarkedAtEpochMs
+import com.nuvio.app.features.watched.watchedItemKey
 import com.nuvio.app.features.watched.watchedItemKeys
 import com.nuvio.app.features.watching.domain.WatchingCompletedEpisode
 import com.nuvio.app.features.watching.domain.WatchingContentRef
@@ -189,6 +192,8 @@ private fun computeExpected(module: String, case: String, input: JsonObject): Js
     module == "watched" && case == "compact-timestamp" -> watchedCompactTimestamp(input)
     module == "watched" && case == "provider-compaction" -> watchedProviderCompaction(input)
     module == "watched" && case == "extra-key-compaction" -> watchedExtraKeyCompaction(input)
+    module == "watched" && case == "merge-snapshot" -> watchedMergeSnapshot(input)
+    module == "watched" && case == "merge-acknowledge" -> watchedMergeAcknowledge(input)
     module == "library" && case == "item-key" -> libraryItemKeyCases(input)
     module == "library" && case == "status-changes" -> libraryStatusChanges(input)
     module == "library" && case.startsWith("initial-status") -> libraryInitialStatus(input)
@@ -1168,6 +1173,53 @@ private fun watchedExtraKeyCompaction(input: JsonObject): JsonElement {
             "expanded" to JsonArray(expanded.map { JsonPrimitive(it) }),
         )
     )
+}
+
+private fun watchedMergeSnapshot(input: JsonObject): JsonElement {
+    val results = input["cases"]!!.jsonArray.map { el ->
+        val o = el.jsonObject
+        val merged = mergeWatchedSnapshot(
+            serverItems = o["serverItems"]!!.jsonArray.map { it.jsonObject.decodeWatchedItem() },
+            localItems = o["localItems"]!!.jsonArray.map { it.jsonObject.decodeWatchedItem() },
+            dirtyKeys = o["dirtyKeys"]?.jsonArray.orEmpty().map { it.jsonPrimitive.content }.toSet(),
+            acknowledgeDirtyByPresence = o["acknowledgeDirtyByPresence"]?.jsonPrimitive?.booleanOrNull ?: false,
+        )
+        JsonObject(
+            mapOf(
+                "name" to JsonPrimitive(o["name"]!!.jsonPrimitive.content),
+                "items" to JsonObject(
+                    merged.items.toSortedMap().mapValues { (_, item) ->
+                        phase3Json.encodeToJsonElement<WatchedItem>(item)
+                    }
+                ),
+                // Set semantics; sort for a deterministic fixture encoding.
+                "dirtyKeys" to JsonArray(merged.dirtyKeys.sorted().map { JsonPrimitive(it) }),
+            )
+        )
+    }
+    return JsonObject(mapOf("results" to JsonArray(results)))
+}
+
+private fun watchedMergeAcknowledge(input: JsonObject): JsonElement {
+    val results = input["cases"]!!.jsonArray.map { el ->
+        val o = el.jsonObject
+        val currentItems = o["currentItems"]!!.jsonArray
+            .map { it.jsonObject.decodeWatchedItem() }
+            .associateBy { watchedItemKey(it.type, it.id, it.season, it.episode) }
+        val remaining = acknowledgeSuccessfulWatchedPush(
+            currentItems = currentItems,
+            dirtyKeys = o["dirtyKeys"]!!.jsonArray.map { it.jsonPrimitive.content }.toSet(),
+            pushedItems = o["pushedItems"]!!.jsonArray.map { it.jsonObject.decodeWatchedItem() },
+        )
+        JsonObject(
+            mapOf(
+                "name" to JsonPrimitive(o["name"]!!.jsonPrimitive.content),
+                // Set semantics; sort for a deterministic fixture encoding.
+                "dirtyKeys" to JsonArray(remaining.sorted().map { JsonPrimitive(it) }),
+            )
+        )
+    }
+    return JsonObject(mapOf("results" to JsonArray(results)))
 }
 
 // ---------- phase 3: library ----------
