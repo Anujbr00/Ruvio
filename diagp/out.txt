@@ -1,12 +1,55 @@
-head: 0e1a8b17e46c59cb1a1d675d28922b21fe13cc58
+head: 201fbb18f31afd91b5a37909019d2fad9c80465d
 ===== COMPILE =====
-compile exit: 1
-build/srcA/ParityMain.kt:110:30: error: unresolved reference 'encodeToJsonElement'.
-build/srcA/ParityMain.kt:1154:103: error: argument type mismatch: actual type is 'StoredWatchedItemGroup', but 'SerializationStrategy<StoredWatchedItemGroup>' was expected.
-build/srcA/ParityMain.kt:1154:103: error: no value passed for parameter 'value'.
-build/srcA/ParityMain.kt:1155:96: error: argument type mismatch: actual type is 'WatchedItem', but 'SerializationStrategy<WatchedItem>' was expected.
-build/srcA/ParityMain.kt:1155:96: error: no value passed for parameter 'value'.
-build/srcA/ParityMain.kt:1167:104: error: argument type mismatch: actual type is 'StoredWatchedAliasGroup', but 'SerializationStrategy<StoredWatchedAliasGroup>' was expected.
-build/srcA/ParityMain.kt:1167:104: error: no value passed for parameter 'value'.
+compile exit: 0
 ===== RUN =====
-no jar produced
+run exit: 0
+generated watching/decide-action-resume.json
+generated watching/decide-action-rewatch-advance.json
+generated watching/decide-action-rewatch-keep.json
+generated watching/decide-action-rewatch-reject.json
+generated watching/decide-action-rewatch-resume.json
+generated watching/decide-action-stale.json
+generated watching/decide-action-upnext.json
+generated watching/decide-action-watchagain.json
+generated watching/latest-completed-recency.json
+generated watching/latest-completed.json
+generated watching/next-released-after-anime.json
+generated watching/next-released-after-b.json
+generated watching/next-released-after-c.json
+generated watching/next-released-after-missing.json
+generated watching/next-released-after-unaired.json
+generated watching/next-released-after.json
+generated watching/parse-local-date.json
+generated watching/playback-video-id.json
+generated watching/released-filter.json
+generated watching/resume-for-series-open.json
+generated watching/resume-for-series.json
+generated watching/should-prefer-resume-behind.json
+generated watching/should-prefer-resume-newer.json
+generated watching/should-prefer-resume-nocompleted.json
+generated watching/should-prefer-resume-none.json
+generated watching/should-prefer-resume-recency.json
+generated watching/should-prefer-resume-stale.json
+generated watching/store-threshold.json
+generated watching/surface-next.json
+generated watching/watched-key.json
+===== GEN watched =====
+--- build/gen/watched/aliases-keys.json
+{"expected":{"results":[["movie:tt1:-1:-1","film:tt1:-1:-1"],["movie:tt1:-1:-1","film:tt1:-1:-1"],["series:tt9:0:1","show:tt9:0:1","tv:tt9:0:1","tvshow:tt9:0:1","anime:tt9:0:1"],["documentary:d1:-1:-1"],["movie:tt2:-1:-1","film:tt2:-1:-1"],["series:tt3:-1:-1","show:tt3:-1:-1","tv:tt3:-1:-1","tvshow:tt3:-1:-1","anime:tt3:-1:-1"]]},"input":{"cases":[{"id":"tt1","type":"movie"},{"id":"tt1","type":"Film"},{"episode":1,"id":"tt9","season":0,"type":"anime"},{"id":"d1","type":"documentary"},{"id":" tt2 ","type":" Movie "},{"id":"tt3","type":"TVShow"}]}}
+--- build/gen/watched/compact-timestamp.json
+{"expected":{"results":[1704110400000,946684799000,1704067200000,20241301120000,20240230000000,0,32503679999000,18991231235959]},"input":{"cases":[20240101120000,19991231235959,1704067200000,20241301120000,20240230000000,0,29991231235959,18991231235959]}}
+--- build/gen/watched/extra-key-compaction.json
+{"expected":{"expanded":["movie:tt2:-1:-1","series:tmdb:123:1:2","series:tt1:-1:-1","series:tt1:1:1","series:tt1:1:2","series:tt1:2:1","tv:tt1:1:1"],"groups":[{"ids":["tt2"],"seasons":{"-1":[-1]},"type":"movie"},{"ids":["tmdb:123"],"seasons":{"1":[2]},"type":"series"},{"ids":["tt1"],"seasons":{"-1":[-1],"1":[1,2],"2":[1]},"type":"series"},{"ids":["tt1"],"seasons":{"1":[1]},"type":"tv"}]},"input":{"keys":["series:tt1:1:1","series:tt1:1:2","series:tt1:2:1","series:tt1:-1:-1","movie:tt2:-1:-1","tv:tt1:1:1","series:tmdb:123:1:2","series:tt1:1:1","notakey","a:b","movie::1:2","movie:tt9:x:2",":tt1:1:2"]}}
+--- build/gen/watched/provider-compaction.json
+{"expected":{"expanded":[{"id":"tt2","markedAtEpochMs":400,"name":"Movie Two","poster":"p.jpg","type":"movie"},{"id":"tt3","markedAtEpochMs":500,"name":"Tracked","releaseInfo":"2024","trackingProviderId":"trakt","trackingProviderItemId":"42","trackingSourceUrl":"https://example.invalid/x","type":"movie"},{"id":"tt1","markedAtEpochMs":50,"name":"Show One","type":"series"},{"episode":1,"id":"tt1","markedAtEpochMs":100,"name":"Show One","season":1,"type":"series"},{"episode":1,"id":"tt1","markedAtEpochMs":120,"name":"Show One","season":1,"type":"series","videoId":"tt1:1:1b"},{"episode":2,"id":"tt1","markedAtEpochMs":200,"name":"Show One","season":1,"type":"series"},{"episode":1,"id":"tt1","markedAtEpochMs":300,"name":"Show One","season":2,"type":"series","videoId":"tt1:2:1"},{"episode":1,"id":"tt1","markedAtEpochMs":150,"name":"Show One (alt)","season":1,"type":"series"}],"groups":[{"entries":[{"markedAtEpochMs":400}],"id":"tt2","name":"Movie Two","poster":"p.jpg","type":"movie"},{"entries":[{"markedAtEpochMs":500}],"id":"tt3","name":"Tracked","releaseInfo":"2024","trackingProviderId":"trakt","trackingProviderItemId":"42","trackingSourceUrl":"https://example.invalid/x","type":"movie"},{"entries":[{"markedAtEpochMs":50},{"episode":1,"markedAtEpochMs":100,"season":1},{"episode":1,"markedAtEpochMs":120,"season":1,"videoId":"tt1:1:1b"},{"episode":2,"markedAtEpochMs":200,"season":1},{"episode":1,"markedAtEpochMs":300,"season":2,"videoId":"tt1:2:1"}],"id":"tt1","name":"Show One","type":"series"},{"entries":[{"episode":1,"markedAtEpochMs":150,"season":1}],"id":"tt1","name":"Show One (alt)","type":"series"}]},"input":{"items":[{"episode":2,"id":"tt1","markedAtEpochMs":200,"name":"Show One","season":1,"type":"series"},{"episode":1,"id":"tt1","markedAtEpochMs":100,"name":"Show One","season":1,"type":"series"},{"id":"tt1","markedAtEpochMs":50,"name":"Show One","type":"series"},{"episode":1,"id":"tt1","markedAtEpochMs":300,"name":"Show One","season":2,"type":"series","videoId":"tt1:2:1"},{"episode":1,"id":"tt1","markedAtEpochMs":120,"name":"Show One","season":1,"type":"series","videoId":"tt1:1:1b"},{"episode":1,"id":"tt1","markedAtEpochMs":150,"name":"Show One (alt)","season":1,"type":"series"},{"id":"tt2","markedAtEpochMs":400,"name":"Movie Two","poster":"p.jpg","type":"movie"},{"id":"tt3","markedAtEpochMs":500,"name":"Tracked","releaseInfo":"2024","trackingProviderId":"trakt","trackingProviderItemId":"42","trackingSourceUrl":"https://example.invalid/x","type":"movie"}]}}
+===== DIFF vs committed =====
+diff -r parity/fixtures/watched/extra-key-compaction.json build/gen/watched/extra-key-compaction.json
+1c1
+< {"expected":null,"input":{"keys":["series:tt1:1:1","series:tt1:1:2","series:tt1:2:1","series:tt1:-1:-1","movie:tt2:-1:-1","tv:tt1:1:1","series:tmdb:123:1:2","series:tt1:1:1","notakey","a:b","movie::1:2","movie:tt9:x:2",":tt1:1:2"]}}
+---
+> {"expected":{"expanded":["movie:tt2:-1:-1","series:tmdb:123:1:2","series:tt1:-1:-1","series:tt1:1:1","series:tt1:1:2","series:tt1:2:1","tv:tt1:1:1"],"groups":[{"ids":["tt2"],"seasons":{"-1":[-1]},"type":"movie"},{"ids":["tmdb:123"],"seasons":{"1":[2]},"type":"series"},{"ids":["tt1"],"seasons":{"-1":[-1],"1":[1,2],"2":[1]},"type":"series"},{"ids":["tt1"],"seasons":{"1":[1]},"type":"tv"}]},"input":{"keys":["series:tt1:1:1","series:tt1:1:2","series:tt1:2:1","series:tt1:-1:-1","movie:tt2:-1:-1","tv:tt1:1:1","series:tmdb:123:1:2","series:tt1:1:1","notakey","a:b","movie::1:2","movie:tt9:x:2",":tt1:1:2"]}}
+diff -r parity/fixtures/watched/provider-compaction.json build/gen/watched/provider-compaction.json
+1c1
+< {"expected":null,"input":{"items":[{"episode":2,"id":"tt1","markedAtEpochMs":200,"name":"Show One","season":1,"type":"series"},{"episode":1,"id":"tt1","markedAtEpochMs":100,"name":"Show One","season":1,"type":"series"},{"id":"tt1","markedAtEpochMs":50,"name":"Show One","type":"series"},{"episode":1,"id":"tt1","markedAtEpochMs":300,"name":"Show One","season":2,"type":"series","videoId":"tt1:2:1"},{"episode":1,"id":"tt1","markedAtEpochMs":120,"name":"Show One","season":1,"type":"series","videoId":"tt1:1:1b"},{"episode":1,"id":"tt1","markedAtEpochMs":150,"name":"Show One (alt)","season":1,"type":"series"},{"id":"tt2","markedAtEpochMs":400,"name":"Movie Two","poster":"p.jpg","type":"movie"},{"id":"tt3","markedAtEpochMs":500,"name":"Tracked","releaseInfo":"2024","trackingProviderId":"trakt","trackingProviderItemId":"42","trackingSourceUrl":"https://example.invalid/x","type":"movie"}]}}
+---
+> {"expected":{"expanded":[{"id":"tt2","markedAtEpochMs":400,"name":"Movie Two","poster":"p.jpg","type":"movie"},{"id":"tt3","markedAtEpochMs":500,"name":"Tracked","releaseInfo":"2024","trackingProviderId":"trakt","trackingProviderItemId":"42","trackingSourceUrl":"https://example.invalid/x","type":"movie"},{"id":"tt1","markedAtEpochMs":50,"name":"Show One","type":"series"},{"episode":1,"id":"tt1","markedAtEpochMs":100,"name":"Show One","season":1,"type":"series"},{"episode":1,"id":"tt1","markedAtEpochMs":120,"name":"Show One","season":1,"type":"series","videoId":"tt1:1:1b"},{"episode":2,"id":"tt1","markedAtEpochMs":200,"name":"Show One","season":1,"type":"series"},{"episode":1,"id":"tt1","markedAtEpochMs":300,"name":"Show One","season":2,"type":"series","videoId":"tt1:2:1"},{"episode":1,"id":"tt1","markedAtEpochMs":150,"name":"Show One (alt)","season":1,"type":"series"}],"groups":[{"entries":[{"markedAtEpochMs":400}],"id":"tt2","name":"Movie Two","poster":"p.jpg","type":"movie"},{"entries":[{"markedAtEpochMs":500}],"id":"tt3","name":"Tracked","releaseInfo":"2024","trackingProviderId":"trakt","trackingProviderItemId":"42","trackingSourceUrl":"https://example.invalid/x","type":"movie"},{"entries":[{"markedAtEpochMs":50},{"episode":1,"markedAtEpochMs":100,"season":1},{"episode":1,"markedAtEpochMs":120,"season":1,"videoId":"tt1:1:1b"},{"episode":2,"markedAtEpochMs":200,"season":1},{"episode":1,"markedAtEpochMs":300,"season":2,"videoId":"tt1:2:1"}],"id":"tt1","name":"Show One","type":"series"},{"entries":[{"episode":1,"markedAtEpochMs":150,"season":1}],"id":"tt1","name":"Show One (alt)","type":"series"}]},"input":{"items":[{"episode":2,"id":"tt1","markedAtEpochMs":200,"name":"Show One","season":1,"type":"series"},{"episode":1,"id":"tt1","markedAtEpochMs":100,"name":"Show One","season":1,"type":"series"},{"id":"tt1","markedAtEpochMs":50,"name":"Show One","type":"series"},{"episode":1,"id":"tt1","markedAtEpochMs":300,"name":"Show One","season":2,"type":"series","videoId":"tt1:2:1"},{"episode":1,"id":"tt1","markedAtEpochMs":120,"name":"Show One","season":1,"type":"series","videoId":"tt1:1:1b"},{"episode":1,"id":"tt1","markedAtEpochMs":150,"name":"Show One (alt)","season":1,"type":"series"},{"id":"tt2","markedAtEpochMs":400,"name":"Movie Two","poster":"p.jpg","type":"movie"},{"id":"tt3","markedAtEpochMs":500,"name":"Tracked","releaseInfo":"2024","trackingProviderId":"trakt","trackingProviderItemId":"42","trackingSourceUrl":"https://example.invalid/x","type":"movie"}]}}
