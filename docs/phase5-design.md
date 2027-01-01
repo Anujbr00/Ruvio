@@ -37,8 +37,10 @@ Two approval conditions shape this design:
   (`requestdl?token=…`); those URLs get the same redaction
   discipline as TMDB `api_key` URLs (§3.5).
 - **Offline tests only.** Provider HTTP is exercised through
-  `MockHttpClient` with canned responses; executed-Kotlin
-  parity covers the pure parts (§5). No test touches Torbox,
+  `MockHttpClient` with canned responses. The debrid pure
+  parts are covered by Rust unit tests mirroring the Kotlin
+  commonTest suites; the executed-Kotlin parity harness
+  carries no debrid scenarios (§5 correction). No test touches Torbox,
   Premiumize, or Real-Debrid networks.
 - **Exclusions:** torrent downloading/streaming playback
   wiring (`features/downloads`, player phase), P2P
@@ -472,9 +474,9 @@ retry on truncation marker — Kotlin `fetchTorboxCloudPages`).
   debrid-used surface.
 - Formatter/defaults/template engine/presentation: mirror
   `DebridStreamFormatterDefaultsTest` +
-  `DebridStreamPresentationTest`; executed-Kotlin parity
-  fixtures (§5) for selector/formatter edge cases not covered
-  by the Kotlin tests. Settings-driven filtering order
+  `DebridStreamPresentationTest`; Rust unit tests mirror the
+  Kotlin commonTest suites directly (the executed-Kotlin
+  parity harness carries no debrid scenarios — §5 correction). Settings-driven filtering order
   (maxResults → sort → quality/DV/HDR/codec filters →
   per-resolution/quality caps → size bounds → templates)
   ported as in Kotlin.
@@ -591,7 +593,10 @@ applicable), totals read from CI, push to the phase branch.
    Kotlin-exact default templates. TorBox file DTO gained
    `short_name`/`absolute_path`/`mimetype` + Kotlin `displayName()`;
    form encoding aligned to Kotlin `encodeFormValue`. Tests mirror
-   the executed Kotlin suites (`DebridFileSelectorTest`,
+   the Kotlin commonTest suites — all five files exist under
+   `composeApp/src/commonTest/kotlin/com/nuvio/app/features/debrid/`
+   (no debrid scenarios run in the executed-Kotlin parity
+   harness; §5 correction) — (`DebridFileSelectorTest`,
    `DebridFileSelectorReleaseTest`, `DebridMagnetBuilderTest`,
    `DebridStreamFormatterDefaultsTest`,
    `DebridStreamPresentationTest`).
@@ -601,15 +606,24 @@ applicable), totals read from CI, push to the phase branch.
 
 ## 5. Executed-Kotlin comparison and secret handling
 
-Following Phases 1–4: verbatim Kotlin executed in the parity
-harness for pure parts (file selectors, magnet building, URL
+Correction (step-6 verification gate): unlike Phases 1–4,
+the executed-Kotlin parity harness (`parity/harness/
+ParityMain.kt`) contains **no debrid scenarios** — it runs no
+verbatim Kotlin for file selectors, magnet building, URL
 encoding, formatter/template engine, presentation
-filter/sort, DTO decoding of recorded-shape payloads, device
--token result mapping). No network in the harness; no real
-tokens anywhere — sentinel API keys only, and fixtures avoid
-requestdl URLs (or carry the sentinel redacted form, TMDB
-`REDACTED` precedent). Rust behavior tests use
-`MockHttpClient` canned responses recorded in Kotlin shapes.
+filter/sort, DTO decoding, or device-token result mapping.
+The five Kotlin debrid unit-test suites exist under
+`composeApp/src/commonTest/kotlin/com/nuvio/app/features/
+debrid/` (`DebridFileSelectorTest`,
+`DebridFileSelectorReleaseTest`, `DebridMagnetBuilderTest`,
+`DebridStreamFormatterDefaultsTest`,
+`DebridStreamPresentationTest`), plus `TorboxDeviceAuthTest`
+and `PremiumizeDeviceAuthTest` for step 6; the Rust unit
+tests mirror those Kotlin tests directly. No network in the
+harness; no real tokens anywhere — sentinel API keys only,
+and fixtures avoid requestdl URLs (or carry the sentinel
+redacted form, TMDB `REDACTED` precedent). Rust behavior
+tests use `MockHttpClient` canned responses in Kotlin shapes.
 
 ## 6. Open questions
 

@@ -95,6 +95,11 @@ pub enum DebridError {
     /// Transport failure (sanitized, token-free message).
     #[error("debrid transport error: {0}")]
     Transport(String),
+    /// Premiumize sign-in has no client id configured
+    /// (`RUVIO_PREMIUMIZE_CLIENT_ID` blank/unset). Kotlin throws
+    /// `IllegalStateException` before any HTTP (design §3.8).
+    #[error("premiumize sign-in is missing PREMIUMIZE_CLIENT_ID")]
+    MissingPremiumizeClientId,
 }
 
 /// One row of the §3.3 endpoint classification inventory: every
@@ -382,6 +387,33 @@ impl<H: HttpClient> ProviderCore<H> {
             .map_err(|err| self.transport_error(err))
     }
 
+    /// Unauthenticated send for device-authorization endpoints
+    /// (§3.3 rows #1/#2/#13/#14): no `Authorization` header and no
+    /// gate consultation — device sign-in is exempt from the
+    /// mutations flag (Q2) and runs only user-initiated.
+    async fn send_raw_unauthenticated(
+        &self,
+        method: &str,
+        url: &str,
+        body: Option<&[u8]>,
+        content_type: Option<&str>,
+        opts: &RequestOptions,
+    ) -> Result<RawHttpResponse, DebridError> {
+        let mut merged = opts.clone();
+        merged
+            .headers
+            .push(("Accept".to_string(), "application/json".to_string()));
+        if let Some(content_type) = content_type {
+            merged
+                .headers
+                .push(("Content-Type".to_string(), content_type.to_string()));
+        }
+        self.http
+            .request_raw(method, url, &merged, body, false)
+            .await
+            .map_err(|err| self.transport_error(err))
+    }
+
     fn transport_error(&self, err: HttpError) -> DebridError {
         match err {
             HttpError::Timeout => DebridError::Timeout,
@@ -492,6 +524,16 @@ fn value_i64(value: &Value, key: &str) -> Option<i64> {
 
 /// `application/x-www-form-urlencoded` encoding (Premiumize form
 /// posts): unreserved kept, space → `+`, everything else `%XX`.
+/// `application/x-www-form-urlencoded` body from ordered fields
+/// (Kotlin `formRequestWithoutAuth` field-list encoding).
+fn form_fields_body(fields: &[(&str, &str)]) -> String {
+    fields
+        .iter()
+        .map(|(k, v)| format!("{}={}", form_encode(k), form_encode(v)))
+        .collect::<Vec<_>>()
+        .join("&")
+}
+
 fn form_encode(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     for b in value.bytes() {
@@ -864,6 +906,109 @@ impl<H: std::fmt::Debug> std::fmt::Debug for TorboxApiClient<H> {
 }
 
 // ---------------------------------------------------------------------
+
+/// TorBox device-start payload (`TorboxDeviceAuthorizationDto`).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize, Default)]
+pub struct TorBoxDeviceStart {
+    #[serde(default, rename = "device_code")]
+    pub device_code: Option<String>,
+    #[serde(default)]
+    pub code: Option<String>,
+    #[serde(default, rename = "verification_url")]
+    pub verification_url: Option<String>,
+    #[serde(default, rename = "friendly_verification_url")]
+    pub friendly_verification_url: Option<String>,
+    #[serde(default)]
+    pub interval: Option<i64>,
+    #[serde(default, rename = "expires_at")]
+    pub expires_at: Option<String>,
+}
+
+/// Soft-parsed TorBox token response for the pure mapping in
+/// `device_auth` (Kotlin `DebridApiResponse` shape). `raw_body`
+/// is the provider response text; it is never surfaced in errors
+/// unsanitized.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TorBoxDeviceTokenResponse {
+    pub status: u16,
+    pub success: Option<bool>,
+    pub error: Option<String>,
+    pub detail: Option<String>,
+    pub access_token: Option<String>,
+    pub raw_body: String,
+}
+
+impl<H: HttpClient> TorboxApiClient<H> {
+    /// `GET /v1/api/user/auth/device/start?app=…` (§3.3 row #1,
+    /// auth-exempt). Returns `Ok(None)` wherever Kotlin's provider
+    /// layer returns null (non-2xx, `success == false`, missing
+    /// data, undecodable body); transport failures are `Err`.
+    pub async fn start_device_authorization(
+        &self,
+        app_name: &str,
+    ) -> Result<Option<TorBoxDeviceStart>, DebridError> {
+        let url = format!(
+            "{TORBOX_BASE}/v1/api/user/auth/device/start?app={}",
+            percent_encode(app_name)
+        );
+        let opts = RequestOptions::new(QUERY_TIMEOUT);
+        let raw = self
+            .core
+            .send_raw_unauthenticated("GET", &url, None, None, &opts)
+            .await?;
+        if !(200..300).contains(&raw.status) {
+            return Ok(None);
+        }
+        let Ok(env) = serde_json::from_str::<TorBoxEnvelope<TorBoxDeviceStart>>(&raw.body) else {
+            return Ok(None);
+        };
+        if env.success == Some(false) {
+            return Ok(None);
+        }
+        Ok(env.data)
+    }
+
+    /// `POST /v1/api/user/auth/device/token` (§3.3 row #2,
+    /// auth-exempt). Soft-parses the envelope (Kotlin keeps the
+    /// raw response for message mapping); only transport failures
+    /// are `Err`.
+    pub async fn redeem_device_authorization_raw(
+        &self,
+        device_code: &str,
+    ) -> Result<TorBoxDeviceTokenResponse, DebridError> {
+        let url = format!("{TORBOX_BASE}/v1/api/user/auth/device/token");
+        let body = serde_json::json!({ "device_code": device_code }).to_string();
+        let opts = RequestOptions::new(QUERY_TIMEOUT);
+        let raw = self
+            .core
+            .send_raw_unauthenticated(
+                "POST",
+                &url,
+                Some(body.as_bytes()),
+                Some("application/json"),
+                &opts,
+            )
+            .await?;
+        Ok(parse_torbox_device_token_response(&raw))
+    }
+}
+
+fn parse_torbox_device_token_response(raw: &RawHttpResponse) -> TorBoxDeviceTokenResponse {
+    let value: Option<Value> = serde_json::from_str(&raw.body).ok();
+    let access_token = value
+        .as_ref()
+        .and_then(|v| v.get("data"))
+        .and_then(|data| value_str(data, "access_token"));
+    TorBoxDeviceTokenResponse {
+        status: raw.status,
+        success: value.as_ref().and_then(|v| v.get("success")).and_then(Value::as_bool),
+        error: value.as_ref().and_then(|v| value_str(v, "error")),
+        detail: value.as_ref().and_then(|v| value_str(v, "detail")),
+        access_token,
+        raw_body: raw.body.clone(),
+    }
+}
+
 // Premiumize
 // ---------------------------------------------------------------------
 
@@ -1082,6 +1227,117 @@ impl<H: std::fmt::Debug> std::fmt::Debug for PremiumizeApiClient<H> {
 }
 
 // ---------------------------------------------------------------------
+
+/// Premiumize device-start payload (`PremiumizeDeviceAuthorizationDto`).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PremiumizeDeviceStart {
+    pub device_code: Option<String>,
+    pub user_code: Option<String>,
+    pub verification_uri: Option<String>,
+    pub verification_uri_complete: Option<String>,
+    pub expires_in: Option<i64>,
+    pub interval: Option<i64>,
+    pub error: Option<String>,
+    pub error_description: Option<String>,
+}
+
+/// Soft-parsed Premiumize token response for the pure mapping in
+/// `device_auth` (Kotlin `DebridApiResponse<PremiumizeDeviceTokenDto>`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PremiumizeDeviceTokenResponse {
+    pub status: u16,
+    pub access_token: Option<String>,
+    pub error: Option<String>,
+    pub error_description: Option<String>,
+    pub raw_body: String,
+}
+
+impl<H: HttpClient> PremiumizeApiClient<H> {
+    /// `POST /token` with `response_type=device_code` (§3.3 row
+    /// #13, auth-exempt). `Ok(None)` on non-2xx/undecodable body
+    /// (Kotlin's `fromResponse` returns null there); field-level
+    /// validation lives in `device_auth`.
+    pub async fn start_device_authorization(
+        &self,
+        client_id: &str,
+    ) -> Result<Option<PremiumizeDeviceStart>, DebridError> {
+        let url = format!("{PREMIUMIZE_BASE}/token");
+        let body = form_fields_body(&[
+            ("response_type", "device_code"),
+            ("client_id", client_id),
+        ]);
+        let opts = RequestOptions::new(QUERY_TIMEOUT);
+        let raw = self
+            .core
+            .send_raw_unauthenticated(
+                "POST",
+                &url,
+                Some(body.as_bytes()),
+                Some("application/x-www-form-urlencoded"),
+                &opts,
+            )
+            .await?;
+        if !(200..300).contains(&raw.status) {
+            return Ok(None);
+        }
+        let Ok(value) = serde_json::from_str::<Value>(&raw.body) else {
+            return Ok(None);
+        };
+        if !value.is_object() {
+            return Ok(None);
+        }
+        Ok(Some(PremiumizeDeviceStart {
+            device_code: value_str(&value, "device_code"),
+            user_code: value_str(&value, "user_code"),
+            verification_uri: value_str(&value, "verification_uri"),
+            verification_uri_complete: value_str(&value, "verification_uri_complete"),
+            expires_in: value_i64(&value, "expires_in"),
+            interval: value_i64(&value, "interval"),
+            error: value_str(&value, "error"),
+            error_description: value_str(&value, "error_description"),
+        }))
+    }
+
+    /// `POST /token` with `grant_type=device_code` (§3.3 row #14,
+    /// auth-exempt). Soft-parses the token payload; only transport
+    /// failures are `Err`.
+    pub async fn redeem_device_authorization_raw(
+        &self,
+        client_id: &str,
+        device_code: &str,
+    ) -> Result<PremiumizeDeviceTokenResponse, DebridError> {
+        let url = format!("{PREMIUMIZE_BASE}/token");
+        let body = form_fields_body(&[
+            ("grant_type", "device_code"),
+            ("code", device_code),
+            ("client_id", client_id),
+        ]);
+        let opts = RequestOptions::new(QUERY_TIMEOUT);
+        let raw = self
+            .core
+            .send_raw_unauthenticated(
+                "POST",
+                &url,
+                Some(body.as_bytes()),
+                Some("application/x-www-form-urlencoded"),
+                &opts,
+            )
+            .await?;
+        Ok(parse_premiumize_device_token_response(&raw))
+    }
+}
+
+fn parse_premiumize_device_token_response(raw: &RawHttpResponse) -> PremiumizeDeviceTokenResponse {
+    let value: Option<Value> = serde_json::from_str(&raw.body).ok();
+    PremiumizeDeviceTokenResponse {
+        status: raw.status,
+        access_token: value.as_ref().and_then(|v| value_str(v, "access_token")),
+        error: value.as_ref().and_then(|v| value_str(v, "error")),
+        error_description: value.as_ref().and_then(|v| value_str(v, "error_description")),
+        raw_body: raw.body.clone(),
+    }
+}
+
 // RealDebrid
 // ---------------------------------------------------------------------
 

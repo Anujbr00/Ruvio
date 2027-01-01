@@ -12,6 +12,7 @@
 //! - Real-Debrid: `https://api.real-debrid.com/rest/1.0` (Bearer) — `torrents/instantAvailability`, `addMagnet`, `unrestrict/link`
 
 pub mod clients;
+pub mod device_auth;
 pub mod file_selectors;
 pub mod formatter;
 pub mod presentation;
@@ -40,6 +41,14 @@ pub use resolver::{
 };
 pub use providers::{PremiumizeClient, RealDebridClient, TorBoxClient};
 pub use settings::DebridSettingsRepository;
+pub use device_auth::{
+    clear_pending_device_session, load_pending_device_session, poll_premiumize_device_auth,
+    poll_torbox_device_auth, premiumize_client_id_from_env,
+    premiumize_device_authorization_from_response, premiumize_device_authorization_token_result,
+    save_pending_device_session, start_premiumize_device_auth, start_torbox_device_auth,
+    torbox_device_authorization_token_result, DebridDeviceAuthorization,
+    DebridDeviceAuthorizationTokenResult,
+};
 pub use file_selectors::{
     select_premiumize_file, select_real_debrid_file, select_torbox_file,
 };
