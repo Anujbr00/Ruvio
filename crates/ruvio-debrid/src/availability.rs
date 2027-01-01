@@ -518,8 +518,10 @@ mod tests {
         let kv = Arc::new(MemoryStore::new());
         let secure = Arc::new(InMemorySecureStore::default());
         let repo = DebridSettingsRepository::new(kv.clone(), secure.clone(), 1);
-        repo.set_enabled(true).await.unwrap();
+        // Key first: set_enabled refuses to enable with no
+        // connected resolver yet.
         repo.set_provider_api_key(provider, key).await.unwrap();
+        repo.set_enabled(true).await.unwrap();
         repo.set_preferred_resolver_provider_id(provider)
             .await
             .unwrap();
