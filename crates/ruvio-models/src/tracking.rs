@@ -113,7 +113,7 @@ pub struct TrackingExternalIds {
 /// (`WatchProgressSource`); Kotlin defaults to TRAKT
 /// (`DEFAULT_WATCH_PROGRESS_SOURCE`, :27), the stored preference is
 /// parsed by enum *name*, unknown values fall back to TRAKT.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum WatchProgressSource {
     #[serde(rename = "TRAKT")]
     Trakt,
