@@ -727,7 +727,7 @@ mod tests {
         store
             .put(
                 &key,
-                r#"{"showPremieresInCw":false,"sort_mode":"STREAMING_STYLE","showResumePromptOnLaunch":false,"click_action":"DETAILS","isVisible":true}"#,
+                r#"{"show_premieres_in_cw":false,"sort_mode":"STREAMING_STYLE","showResumePromptOnLaunch":false,"click_action":"DETAILS","isVisible":true}"#,
             )
             .await
             .expect("seed");
