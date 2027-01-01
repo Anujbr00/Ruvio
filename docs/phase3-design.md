@@ -903,13 +903,12 @@ continuity/rewatch/decide-action/watched-key/playback-id;
 progress identity/fresher/newest/resume/CW-selection/
 snapshot-replace/normalize/resume-position/resolve-for-video/
 store-complete/decode-migration; watched aliases/compaction/
-compact-timestamp; library item-key/status-changes/
+compact-timestamp/merge-snapshot/merge-acknowledge; library item-key/status-changes/
 initial-status/snapshot+delta-reconcile/sort/display-codec/
 vertical-projection. **Not** execution-compared (mirrored by
 reading Kotlin with `ManualClock`/`MemoryStore`): all repository
 behavior (§6.2), the §6.1 import flow, the sync gate, CW
-preferences/resume-prompt repositories, `mergeWatchedSnapshot`
-(ported + unit-tested; its fixtures were not captured), the
+preferences/resume-prompt repositories, the
 library payload codec beyond round-trip + §6.1 coverage, and
 the Q3 forced-source rule (approved divergence).
 

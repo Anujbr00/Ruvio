@@ -62,3 +62,25 @@ continued offline development.
   must ship with sync explicitly disabled until it does.
 - **Related:** Phase 2 §3 (importer), `crates/ruvio-storage/src/migration.rs`
   (`StoreMapping` prefs-file names), `docs/phase2-closeout.md` §3.
+
+## Phase 3 close-out addendum (2027-01-01)
+
+RB-1 and RB-2 above remain the canonical records for those two
+blockers. Phase 3 added no new entries to this file; its
+close-out inventory lives in `docs/phase3-design.md` §7.1.
+Two Phase-3 findings recorded there (no mappings changed):
+
+- 15 legacy stores remain unmapped in
+  `crates/ruvio-storage/src/migration.rs` (`UNMAPPED_STORES`),
+  blocking migration completeness: user-data stores
+  (`nuvio_custom_poster_url`, `nuvio_episode_release_notifications`,
+  `episode_shuffle`, `nuvio_search_history`, `nuvio_cw_enrichment`
+  per Q4) need their own import steps; `SubtitleFontStorage`
+  holds user-imported font bytes and is **not** droppable
+  (needs a binary-aware import mapping or explicit
+  user-consented discard); `nuvio_member_access` was assessed
+  as server-derived cache only (recreatable) but is **not**
+  declared droppable pending explicit approval.
+- Full sync wiring (pull/push/delta application) is a later
+  phase; until then the Phase-2 migration gate remains the
+  protection against pushing over unimported legacy data.

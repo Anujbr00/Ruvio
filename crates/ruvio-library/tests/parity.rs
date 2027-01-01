@@ -936,6 +936,94 @@ fn watched_compact_timestamp_parity() {
     }
 }
 
+#[test]
+fn watched_merge_snapshot_parity() {
+    for (name, doc) in fixtures("watched") {
+        if name != "merge-snapshot" {
+            continue;
+        }
+        let Some(exp) = expected(&name, &doc) else { continue };
+        let input = &doc["input"];
+        let want_results = arr(exp, "results");
+        let cases = arr(input, "cases");
+        assert_eq!(cases.len(), want_results.len(), "{name} case count");
+        for (case, want) in cases.iter().zip(want_results.iter()) {
+            let case_name = s(case, "name");
+            assert_eq!(case_name, s(want, "name"), "{name}");
+            let server_items: Vec<WatchedItem> = arr(case, "serverItems").iter().map(de).collect();
+            let local_items: Vec<WatchedItem> = arr(case, "localItems").iter().map(de).collect();
+            let dirty_keys: BTreeSet<String> = arr(case, "dirtyKeys")
+                .iter()
+                .map(|k| k.as_str().expect("dirty key string").to_string())
+                .collect();
+            let acknowledge_by_presence = case
+                .get("acknowledgeDirtyByPresence")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            let merged = merge_watched_snapshot(
+                &server_items,
+                &local_items,
+                &dirty_keys,
+                acknowledge_by_presence,
+            );
+            let want_items = want["items"].as_object().expect("expected items object");
+            assert_eq!(
+                merged.items.len(),
+                want_items.len(),
+                "{name}/{case_name} item count"
+            );
+            for (key, want_item) in want_items {
+                let got = merged
+                    .items
+                    .get(key)
+                    .unwrap_or_else(|| panic!("{name}/{case_name} missing merged key {key}"));
+                let want_decoded: WatchedItem = de(want_item);
+                assert_eq!(got, &want_decoded, "{name}/{case_name} item {key}");
+            }
+            let want_dirty: Vec<String> = de(&want["dirtyKeys"]);
+            let got_dirty: Vec<String> = merged.dirty_keys.iter().cloned().collect();
+            assert_eq!(got_dirty, want_dirty, "{name}/{case_name} dirtyKeys");
+        }
+    }
+}
+
+#[test]
+fn watched_merge_acknowledge_parity() {
+    for (name, doc) in fixtures("watched") {
+        if name != "merge-acknowledge" {
+            continue;
+        }
+        let Some(exp) = expected(&name, &doc) else { continue };
+        let input = &doc["input"];
+        let want_results = arr(exp, "results");
+        let cases = arr(input, "cases");
+        assert_eq!(cases.len(), want_results.len(), "{name} case count");
+        for (case, want) in cases.iter().zip(want_results.iter()) {
+            let case_name = s(case, "name");
+            assert_eq!(case_name, s(want, "name"), "{name}");
+            let current: Vec<WatchedItem> = arr(case, "currentItems").iter().map(de).collect();
+            let current_by_key: BTreeMap<String, WatchedItem> = current
+                .into_iter()
+                .map(|item| {
+                    (
+                        watched_item_key(&item.media_type, &item.id, item.season, item.episode),
+                        item,
+                    )
+                })
+                .collect();
+            let dirty_keys: BTreeSet<String> = arr(case, "dirtyKeys")
+                .iter()
+                .map(|k| k.as_str().expect("dirty key string").to_string())
+                .collect();
+            let pushed: Vec<WatchedItem> = arr(case, "pushedItems").iter().map(de).collect();
+            let remaining = acknowledge_successful_watched_push(&current_by_key, &dirty_keys, &pushed);
+            let want_dirty: Vec<String> = de(&want["dirtyKeys"]);
+            let got_dirty: Vec<String> = remaining.iter().cloned().collect();
+            assert_eq!(got_dirty, want_dirty, "{name}/{case_name} dirtyKeys");
+        }
+    }
+}
+
 // ---------- library ----------
 
 #[test]
