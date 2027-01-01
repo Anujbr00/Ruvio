@@ -4,6 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::fmt;
 
 pub const TORBOX_ID: &str = "torbox";
 pub const PREMIUMIZE_ID: &str = "premiumize";
@@ -137,10 +138,22 @@ fn fallback_display_name(id: Option<&str>) -> String {
     if titled.is_empty() { "Debrid".into() } else { titled.join(" ") }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct DebridServiceCredential {
     pub provider: DebridProvider,
     pub api_key: String,
+}
+
+/// Redacting Debug (Phase 5 step 2): credentials are routinely
+/// formatted into logs/errors while debugging; the API key value
+/// must never appear there.
+impl fmt::Debug for DebridServiceCredential {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DebridServiceCredential")
+            .field("provider", &self.provider)
+            .field("api_key", &"***")
+            .finish()
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -187,6 +200,7 @@ pub enum DebridStreamCodecFilter {
 /// Stream presentation preferences (subset kept wire-compatible; full template
 /// fields live in `ruvio-debrid`). Ports `DebridStreamPreferences`.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DebridStreamPreferences {
     #[serde(default)]
     pub max_results: i64,
@@ -237,6 +251,51 @@ pub struct DebridSettings {
     /// On: media server results are shown with the stream templates too.
     #[serde(default)]
     pub format_server_results: bool,
+}
+
+/// Redacting Debug (Phase 5 step 2, design §3.4): the snapshot
+/// carries API keys in memory for Kotlin-parity pure helpers, but
+/// they must never reach logs or error text. Provider ids and all
+/// non-secret fields print normally; key values print as `***`.
+/// (Snapshots are still never serialized whole — sync export is
+/// built field-by-field with keys structurally absent.)
+impl fmt::Debug for DebridSettings {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let redacted_keys: BTreeMap<&str, &str> = self
+            .provider_api_keys
+            .iter()
+            .map(|(id, _)| (id.as_str(), "***"))
+            .collect();
+        f.debug_struct("DebridSettings")
+            .field("enabled", &self.enabled)
+            .field("cloud_library_enabled", &self.cloud_library_enabled)
+            .field("provider_api_keys", &redacted_keys)
+            .field(
+                "preferred_resolver_provider_id",
+                &self.preferred_resolver_provider_id,
+            )
+            .field(
+                "instant_playback_preparation_limit",
+                &self.instant_playback_preparation_limit,
+            )
+            .field("stream_max_results", &self.stream_max_results)
+            .field("stream_sort_mode", &self.stream_sort_mode)
+            .field("stream_minimum_quality", &self.stream_minimum_quality)
+            .field(
+                "stream_dolby_vision_filter",
+                &self.stream_dolby_vision_filter,
+            )
+            .field("stream_hdr_filter", &self.stream_hdr_filter)
+            .field("stream_codec_filter", &self.stream_codec_filter)
+            .field("stream_preferences", &self.stream_preferences)
+            .field("stream_name_template", &self.stream_name_template)
+            .field(
+                "stream_description_template",
+                &self.stream_description_template,
+            )
+            .field("format_server_results", &self.format_server_results)
+            .finish()
+    }
 }
 
 fn default_true() -> bool { true }

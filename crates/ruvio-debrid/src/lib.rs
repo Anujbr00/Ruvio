@@ -13,6 +13,7 @@
 
 pub mod formatter;
 pub mod providers;
+pub mod settings;
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
@@ -21,6 +22,7 @@ use std::collections::BTreeMap;
 use ruvio_models::*;
 
 pub use providers::{PremiumizeClient, RealDebridClient, TorBoxClient};
+pub use settings::DebridSettingsRepository;
 
 /// Magnet construction (DebridMagnetBuilder.kt).
 pub fn build_magnet(info_hash: &str, name: Option<&str>, trackers: &[String]) -> String {
@@ -220,27 +222,10 @@ impl LocalDebridService {
     }
 }
 
-/// Settings persistence (DebridSettingsStorage.kt): JSON blob in KV store.
-/// API keys ideally live in SecureStore; the trait object here keeps the
-/// same key so the platform layer can route it to the keyring/keystore.
-pub const DEBRID_SETTINGS_KEY: &str = "debrid_settings";
-
-pub async fn load_debrid_settings(store: &dyn ruvio_storage::KeyValueStore) -> DebridSettings {
-    store
-        .get_json_value(DEBRID_SETTINGS_KEY)
-        .await
-        .ok()
-        .flatten()
-        .and_then(|v| serde_json::from_value(v).ok())
-        .unwrap_or_default()
-}
-
-pub async fn save_debrid_settings(
-    store: &dyn ruvio_storage::KeyValueStore,
-    settings: &DebridSettings,
-) -> Result<()> {
-    store.put_json_value(DEBRID_SETTINGS_KEY, &serde_json::to_value(settings).map_err(anyhow::Error::from)?).await.map_err(anyhow::Error::from)
-}
+// Settings persistence lives in `settings` (`DebridSettingsRepository`,
+// Phase 5 step 2): per-field kv codec with API keys only in the
+// SecureStore. The earlier whole-snapshot JSON blob helpers were
+// removed — they serialized provider API keys into kv.
 
 /// Prepared playback: direct URL + headers to hand to the player
 /// (DirectDebridStreamPreparer.kt output).

@@ -247,18 +247,40 @@ impl RuvioApp {
         let user_agent = app_user_agent(&version);
         let http = HttpCore::new(server, user_agent).map_err(|e| anyhow!("{e}"))?;
 
-        let (store, secure): (Arc<dyn KeyValueStore>, Arc<dyn SecureStore>) = match &config.data_dir {
-            Some(dir) => {
-                tokio::fs::create_dir_all(dir).await?;
-                let store = Arc::new(JsonFileStore::open(dir.join("ruvio-kv.json")).await?);
-                let secure = Arc::new(FileSecureStore::open(dir.join("ruvio-secure.json")).await?);
-                (store, secure)
-            }
-            None => (
-                Arc::new(ruvio_storage::MemoryStore::new()),
-                Arc::new(InMemorySecureStore::default()),
-            ),
-        };
+        let (raw_store, secure): (Arc<dyn KeyValueStore>, Arc<dyn SecureStore>) =
+            match &config.data_dir {
+                Some(dir) => {
+                    tokio::fs::create_dir_all(dir).await?;
+                    let store = Arc::new(JsonFileStore::open(dir.join("ruvio-kv.json")).await?);
+                    let secure =
+                        Arc::new(FileSecureStore::open(dir.join("ruvio-secure.json")).await?);
+                    (store, secure)
+                }
+                None => (
+                    Arc::new(ruvio_storage::MemoryStore::new()),
+                    Arc::new(InMemorySecureStore::default()),
+                ),
+            };
+
+        // One-time startup scrub (Phase 5 step 2): installs migrated
+        // before the `authorization` classifier segment landed hold
+        // debrid pending-auth payloads as kv plaintext, and nothing
+        // in startup ever reran the importer to scrub them. Run the
+        // versioned, idempotent pass on the BASE store (it stitches
+        // markers itself) before wrapping; a failure refuses the
+        // open rather than running with plaintext secrets in kv.
+        let scrub = ruvio_storage::run_one_time_secret_kv_scrub(
+            raw_store.as_ref(),
+            secure.as_ref(),
+        )
+        .await?;
+        if scrub.scrubbed_keys > 0 {
+            tracing::info!(
+                scrubbed_keys = scrub.scrubbed_keys,
+                "startup secret scrub removed plaintext from kv"
+            );
+        }
+        let store = raw_store;
 
         // Normal-API reads go through RehydratingStore so secret value
         // parts extracted at import time are stitched back losslessly
@@ -524,6 +546,57 @@ mod tests {
         let app = RuvioApp::in_memory().await.unwrap();
         let info = app.info_json();
         assert_eq!(info["version"], DEFAULT_APP_VERSION);
+    }
+
+    /// Phase 5 step 2 startup trigger: an existing install whose kv
+    /// holds a pre-fix plaintext debrid pending-auth payload is
+    /// scrubbed by `RuvioApp::open` itself (secure-first, no
+    /// importer rerun), persisted to disk, and clean on reopen.
+    #[tokio::test]
+    async fn open_scrubs_preexisting_plaintext_pending_auth_once() {
+        let dir = std::env::temp_dir().join(format!(
+            "ruvio-scrub-open-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let dest = "settings_debrid_pending_device_authorization_torbox_1";
+        let source = "debrid_pending_device_authorization_torbox_1";
+        let payload = r#"{"providerId":"torbox","deviceCode":"OPENSCRUBSECRET"}"#;
+        let mut kv_map = serde_json::Map::new();
+        kv_map.insert(dest.to_string(), serde_json::Value::String(payload.to_string()));
+        kv_map.insert(
+            "__migration_state__".to_string(),
+            serde_json::json!({ "state": "complete" }),
+        );
+        std::fs::write(
+            dir.join("ruvio-kv.json"),
+            serde_json::Value::Object(kv_map).to_string(),
+        )
+        .unwrap();
+        std::fs::write(dir.join("ruvio-secure.json"), "{}").unwrap();
+
+        let mut config = AppConfig::default();
+        config.data_dir = Some(dir.clone());
+        let app = RuvioApp::open(config.clone()).await.unwrap();
+        assert_eq!(app.secure.get(source).await.unwrap().as_deref(), Some(payload));
+        assert!(
+            !app.store.keys().await.unwrap().iter().any(|k| k == dest),
+            "plaintext pending-auth entry must be scrubbed at open"
+        );
+        let kv_text = std::fs::read_to_string(dir.join("ruvio-kv.json")).unwrap();
+        assert!(!kv_text.contains("OPENSCRUBSECRET"), "kv file leaked: {kv_text}");
+        assert!(kv_text.contains(ruvio_storage::SECRET_KV_SCRUB_V1_KEY));
+        drop(app);
+
+        // Reopen: marker present, value intact, nothing to redo.
+        let app2 = RuvioApp::open(config).await.unwrap();
+        assert_eq!(app2.secure.get(source).await.unwrap().as_deref(), Some(payload));
+        drop(app2);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// BL-6 regression (app wiring): a TMDB key change made

@@ -111,6 +111,12 @@ pub const SECRET_REF_KEY: &str = "__ruvio_secret_ref__";
 /// Store name for the Rust JsonFileStore-shaped source file.
 pub const RUVIO_KV_STORE: &str = "ruvio-kv";
 
+/// Reserved kv key marking that the one-time startup secret scrub
+/// (see [`run_one_time_secret_kv_scrub`]) has completed on this
+/// install. Versioned: a future classifier tightening gets a v2 key
+/// and its own one-time pass; v1 never reruns.
+pub const SECRET_KV_SCRUB_V1_KEY: &str = "__ruvio_secret_kv_scrub_v1__";
+
 /// Persisted migration state. `NotStarted` is never written — it is
 /// what an absent state key reads as (fresh install / never attempted).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -402,6 +408,19 @@ pub struct MigrationReport {
     pub skipped_existing: usize,
     /// Discovered stores with no mapping (block completeness, G3).
     pub unmapped_stores: Vec<String>,
+}
+
+/// Outcome of [`run_one_time_secret_kv_scrub`]. Counts only — never
+/// key names or values, so it is always safe to log.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SecretKvScrubReport {
+    /// True when the v1 completion marker was already present and
+    /// the pass was skipped entirely.
+    pub already_ran: bool,
+    /// Plaintext secret entries removed from kv (moved to the
+    /// SecureStore first, or deleted because a SecureStore value
+    /// already won / the key was tombstoned).
+    pub scrubbed_keys: usize,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -780,6 +799,206 @@ pub(crate) async fn clear_tombstones(
         save_manifest(inner, &manifest).await?;
     }
     Ok(())
+}
+
+fn pending_authorization_source(dest_key: &str) -> Option<String> {
+    // Importer-shaped pending payloads sit under the `settings_`
+    // prefix; identity (`ruvio-kv`) copies carry the source name.
+    if let Some(source) = dest_key.strip_prefix("settings_") {
+        if source.starts_with("debrid_pending_device_authorization_") {
+            return Some(source.to_string());
+        }
+    }
+    if dest_key.starts_with("debrid_pending_device_authorization_") {
+        return Some(dest_key.to_string());
+    }
+    None
+}
+
+#[derive(Debug)]
+struct SecretScrubCandidate {
+    dest_key: String,
+    source_key: String,
+    store_name: Option<String>,
+}
+
+#[derive(Debug)]
+enum SecretScrubAction {
+    /// Delete the kv plaintext only (a SecureStore value wins, or
+    /// the key was tombstoned).
+    DeleteOnly,
+    /// Secure-first move of the stitched plaintext.
+    Move(String),
+}
+
+/// One-time startup scrub for installs migrated *before* a
+/// classifier tightening (Phase 5 step 1: `authorization` became a
+/// secret segment, so debrid pending-device-authorization payloads
+/// stopped being plaintext kv).
+///
+/// The rerun scrub inside [`apply_store_plan`] only executes when a
+/// shell reruns the legacy importer — nothing in app startup does
+/// that, so an existing migrated install would keep the plaintext
+/// indefinitely. Composition roots call this once at open, on the
+/// **base** kv store (before any [`RehydratingStore`] wrap), and it:
+/// 1. returns immediately when [`SECRET_KV_SCRUB_V1_KEY`] is present;
+/// 2. finds candidate plaintext entries — manifested kv keys whose
+///    source is now secret-classified, plus importer-shaped debrid
+///    pending-authorization keys even if unmanifested;
+/// 3. stitches, moves secure-first (Absent/Owned SecureStore class)
+///    or deletes kv-only (Dirty/Foreign SecureStore value wins;
+///    tombstoned keys never resurrect), updating the manifest
+///    plan-first so every crash interleaving converges on rerun;
+/// 4. writes the completion marker last.
+///
+/// Whole-key marker entries (`__ruvio_secret__:<source>`) are the
+/// RehydratingStore convention and hold no plaintext — skipped.
+/// Idempotent: a crash before the marker simply reruns the scan.
+pub async fn run_one_time_secret_kv_scrub(
+    target: &dyn KeyValueStore,
+    secure: &dyn SecureStore,
+) -> StoreResult<SecretKvScrubReport> {
+    if target.get(SECRET_KV_SCRUB_V1_KEY).await?.is_some() {
+        return Ok(SecretKvScrubReport {
+            already_ran: true,
+            scrubbed_keys: 0,
+        });
+    }
+
+    let mut manifest = load_manifest(target).await?;
+    let all_keys = target.keys().await?;
+
+    // Candidates, keyed by destination kv key (deterministic order).
+    let mut candidates: std::collections::BTreeMap<String, SecretScrubCandidate> =
+        std::collections::BTreeMap::new();
+    for dest_key in &all_keys {
+        if let Some(source_key) = pending_authorization_source(dest_key) {
+            candidates.insert(
+                dest_key.clone(),
+                SecretScrubCandidate {
+                    dest_key: dest_key.clone(),
+                    source_key,
+                    store_name: None,
+                },
+            );
+        }
+    }
+    let mut tombstoned_dest: HashSet<String> = HashSet::new();
+    let mut tombstoned_source: HashSet<String> = HashSet::new();
+    let mut manifested_secure_hashes: BTreeMap<String, String> = BTreeMap::new();
+    for entry in manifest.stores.values() {
+        tombstoned_dest.extend(entry.deleted_kv.iter().cloned());
+        tombstoned_source.extend(entry.deleted_secure.iter().cloned());
+        for (key, hash) in &entry.secure {
+            manifested_secure_hashes.insert(key.clone(), hash.clone());
+        }
+    }
+    for (store_name, entry) in &manifest.stores {
+        for dest_key in entry.kv.keys() {
+            let source = dest_key
+                .strip_prefix(entry.prefix.as_str())
+                .unwrap_or(dest_key.as_str());
+            if !is_secret_key(source) {
+                continue;
+            }
+            let candidate = candidates
+                .entry(dest_key.clone())
+                .or_insert_with(|| SecretScrubCandidate {
+                    dest_key: dest_key.clone(),
+                    source_key: source.to_string(),
+                    store_name: Some(store_name.clone()),
+                });
+            if candidate.store_name.is_none() {
+                candidate.store_name = Some(store_name.clone());
+            }
+        }
+    }
+
+    let salt = migration_salt(secure).await?;
+    let mut planned: Vec<(SecretScrubCandidate, SecretScrubAction)> = Vec::new();
+    for candidate in candidates.into_values() {
+        let Some(kv_text) = target.get(&candidate.dest_key).await? else {
+            continue;
+        };
+        // Exact whole-key marker: already secure-homed, no plaintext.
+        if kv_text == format!("{SECRET_MARKER_PREFIX}{}", candidate.source_key) {
+            continue;
+        }
+        let blocked = tombstoned_dest.contains(&candidate.dest_key)
+            || tombstoned_source.contains(&candidate.source_key);
+        let action = if blocked {
+            SecretScrubAction::DeleteOnly
+        } else {
+            let class = classify(
+                secure.get(&candidate.source_key).await?.as_deref(),
+                manifested_secure_hashes.get(&candidate.source_key),
+                &salt,
+            );
+            if matches!(class, DestClass::Absent | DestClass::Owned) {
+                SecretScrubAction::Move(crate::stitch_value_text(&kv_text, secure).await?)
+            } else {
+                // Dirty/Foreign SecureStore value wins; the stray
+                // kv plaintext is still deleted.
+                SecretScrubAction::DeleteOnly
+            }
+        };
+        planned.push((candidate, action));
+    }
+
+    // Plan-first manifest persist: record moved secrets' hashes
+    // before touching any entry, so a crash replays idempotently.
+    let mut manifest_changed = false;
+    for (candidate, action) in &planned {
+        if let (Some(store_name), SecretScrubAction::Move(text)) =
+            (&candidate.store_name, action)
+        {
+            if let Some(entry) = manifest.stores.get_mut(store_name) {
+                if !entry.secure.contains_key(&candidate.source_key) {
+                    entry
+                        .secure
+                        .insert(candidate.source_key.clone(), hash_text(&salt, text));
+                    manifest_changed = true;
+                }
+            }
+        }
+    }
+    if manifest_changed {
+        save_manifest(target, &manifest).await?;
+    }
+
+    let mut scrubbed_keys = 0usize;
+    for (candidate, action) in planned {
+        if let SecretScrubAction::Move(text) = &action {
+            secure.put(&candidate.source_key, text).await?;
+        }
+        target.remove(&candidate.dest_key).await?;
+        scrubbed_keys += 1;
+        if let Some(store_name) = &candidate.store_name {
+            if let Some(entry) = manifest.stores.get_mut(store_name) {
+                entry.kv.remove(&candidate.dest_key);
+                if let SecretScrubAction::Move(text) = &action {
+                    entry
+                        .secure
+                        .insert(candidate.source_key.clone(), hash_text(&salt, text));
+                }
+                manifest_changed = true;
+            }
+        }
+    }
+    if manifest_changed {
+        save_manifest(target, &manifest).await?;
+    }
+
+    // Marker last: any earlier failure reruns the whole (idempotent) pass.
+    target.put(SECRET_KV_SCRUB_V1_KEY, "complete").await?;
+    tracing::info!(
+        scrubbed_keys,
+        "one-time secret kv scrub complete"
+    );
+    Ok(SecretKvScrubReport {
+        already_ran: false,
+        scrubbed_keys,
+    })
 }
 
 /// One planned destination write (kv xor SecureStore). Plans are built
@@ -1418,6 +1637,88 @@ mod scrub_tests {
             .await
             .unwrap();
 
+        assert!(secure.get(SRC).await.unwrap().is_none());
+        assert!(target.get(&dest()).await.unwrap().is_none());
+    }
+
+    /// Startup scrub (step 2): a pre-fix install's manifested kv
+    /// plaintext is moved secure-first at open — no importer rerun
+    /// involved — and the v1 marker makes the pass one-time.
+    #[tokio::test]
+    async fn startup_scrub_moves_manifested_plaintext_once() {
+        let target = MemoryStore::new();
+        let secure = InMemorySecureStore::default();
+        let salt = migration_salt(&secure).await.unwrap();
+        target.put(&dest(), PAYLOAD_V1).await.unwrap();
+
+        let mut entry = StoreManifest {
+            prefix: PREFIX.to_string(),
+            ..Default::default()
+        };
+        entry.kv.insert(dest(), hash_text(&salt, PAYLOAD_V1));
+        save_manifest(&target, &manifest_with(entry)).await.unwrap();
+
+        let report = run_one_time_secret_kv_scrub(&target, &secure)
+            .await
+            .unwrap();
+        assert!(!report.already_ran);
+        assert_eq!(report.scrubbed_keys, 1);
+        assert_eq!(secure.get(SRC).await.unwrap().as_deref(), Some(PAYLOAD_V1));
+        assert!(target.get(&dest()).await.unwrap().is_none());
+        assert_eq!(
+            target.get(SECRET_KV_SCRUB_V1_KEY).await.unwrap().as_deref(),
+            Some("complete")
+        );
+
+        let report2 = run_one_time_secret_kv_scrub(&target, &secure)
+            .await
+            .unwrap();
+        assert!(report2.already_ran);
+        assert_eq!(report2.scrubbed_keys, 0);
+        assert_eq!(secure.get(SRC).await.unwrap().as_deref(), Some(PAYLOAD_V1));
+    }
+
+    /// Startup scrub: an unmanifested (foreign-shaped) pending
+    /// payload is still scrubbed, and an existing SecureStore value
+    /// wins over the stray kv copy (which is deleted).
+    #[tokio::test]
+    async fn startup_scrub_foreign_pending_secure_value_wins() {
+        let target = MemoryStore::new();
+        let secure = InMemorySecureStore::default();
+        target.put(&dest(), PAYLOAD_V2).await.unwrap();
+        secure.put(SRC, PAYLOAD_V1).await.unwrap();
+
+        let report = run_one_time_secret_kv_scrub(&target, &secure)
+            .await
+            .unwrap();
+        assert_eq!(report.scrubbed_keys, 1);
+        assert_eq!(
+            secure.get(SRC).await.unwrap().as_deref(),
+            Some(PAYLOAD_V1),
+            "existing secure value must win"
+        );
+        assert!(target.get(&dest()).await.unwrap().is_none());
+    }
+
+    /// Startup scrub: a tombstoned pending key's stray kv plaintext
+    /// is deleted without resurrecting the secret in SecureStore.
+    #[tokio::test]
+    async fn startup_scrub_tombstone_deletes_without_resurrecting() {
+        let target = MemoryStore::new();
+        let secure = InMemorySecureStore::default();
+        target.put(&dest(), PAYLOAD_V1).await.unwrap();
+
+        let mut entry = StoreManifest {
+            prefix: PREFIX.to_string(),
+            ..Default::default()
+        };
+        entry.deleted_kv.insert(dest());
+        save_manifest(&target, &manifest_with(entry)).await.unwrap();
+
+        let report = run_one_time_secret_kv_scrub(&target, &secure)
+            .await
+            .unwrap();
+        assert_eq!(report.scrubbed_keys, 1);
         assert!(secure.get(SRC).await.unwrap().is_none());
         assert!(target.get(&dest()).await.unwrap().is_none());
     }
