@@ -196,7 +196,9 @@ impl KeyValueStore for MemoryStore {
 /// Mirrors the Android `filesDir` storages (atomic-ish via temp + rename).
 pub struct JsonFileStore {
     path: PathBuf,
-    entries: RwLock<BTreeMap<String, String>>,
+    // tokio lock: guards are Send, so `transact` may hold the
+    // write lock across its single flush await.
+    entries: tokio::sync::RwLock<BTreeMap<String, String>>,
 }
 
 impl JsonFileStore {
@@ -207,11 +209,11 @@ impl JsonFileStore {
                 entries = parsed;
             }
         }
-        Ok(Self { path, entries: RwLock::new(entries) })
+        Ok(Self { path, entries: tokio::sync::RwLock::new(entries) })
     }
 
     async fn flush(&self) -> StoreResult<()> {
-        let snapshot = self.entries.read().unwrap().clone();
+        let snapshot = self.entries.read().await.clone();
         self.flush_snapshot(&snapshot).await
     }
 
@@ -236,22 +238,31 @@ impl JsonFileStore {
 #[async_trait]
 impl KeyValueStore for JsonFileStore {
     async fn get(&self, key: &str) -> StoreResult<Option<String>> {
-        Ok(self.entries.read().unwrap().get(key).cloned())
+        Ok(self.entries.read().await.get(key).cloned())
     }
     async fn put(&self, key: &str, value: &str) -> StoreResult<()> {
-        self.entries.write().unwrap().insert(key.to_string(), value.to_string());
+        {
+            self.entries
+                .write()
+                .await
+                .insert(key.to_string(), value.to_string());
+        }
         self.flush().await
     }
     async fn remove(&self, key: &str) -> StoreResult<()> {
-        self.entries.write().unwrap().remove(key);
+        {
+            self.entries.write().await.remove(key);
+        }
         self.flush().await
     }
     async fn clear(&self) -> StoreResult<()> {
-        self.entries.write().unwrap().clear();
+        {
+            self.entries.write().await.clear();
+        }
         self.flush().await
     }
     async fn keys(&self) -> StoreResult<Vec<String>> {
-        Ok(self.entries.read().unwrap().keys().cloned().collect())
+        Ok(self.entries.read().await.keys().cloned().collect())
     }
     async fn transact(
         &self,
@@ -262,7 +273,7 @@ impl KeyValueStore for JsonFileStore {
         // the complete old file; after it, the complete new one.
         // A flush error restores the in-memory map to match the
         // untouched file.
-        let mut entries = self.entries.write().unwrap();
+        let mut entries = self.entries.write().await;
         let backup = entries.clone();
         for key in removals {
             entries.remove(key);
