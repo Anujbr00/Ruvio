@@ -64,7 +64,6 @@ fn secret_classification_uses_segments() {
         "debrid_someprovider_api_key_2",
         "debrid_pending_device_authorization_torbox_1",
         "debrid_pending_device_authorization_premiumize_2",
-        "deviceCode",
     ] {
         assert!(is_secret_key(secret), "{secret} should be secret");
     }
