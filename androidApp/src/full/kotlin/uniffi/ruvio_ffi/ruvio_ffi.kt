@@ -740,6 +740,8 @@ internal object IntegrityCheckingUniffiLib {
     }
 
     internal fun ensureInitialized() = Unit
+    external fun uniffi_ruvio_ffi_checksum_func_version(
+    ): Int
     external fun uniffi_ruvio_ffi_checksum_method_ruviohandle_invoke(
     ): Int
     external fun uniffi_ruvio_ffi_checksum_method_ruviohandle_invoke_async(
@@ -777,6 +779,8 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_ruvio_ffi_fn_method_ruviohandle_invoke_async(`ptr`: Long,`requestJson`: RustBuffer.ByValue,
     ): Long
+    external fun uniffi_ruvio_ffi_fn_func_version(uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun ffi_ruvio_ffi_rustbuffer_alloc(`size`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun ffi_ruvio_ffi_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: Pointer, 
@@ -896,6 +900,9 @@ private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
 }
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
+    if ((lib.uniffi_ruvio_ffi_checksum_func_version() and 0xFFFF) != 13603) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_ruvio_ffi_checksum_method_ruviohandle_invoke() and 0xFFFF) != 37283) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1618,5 +1625,19 @@ public object FfiConverterTypeRuvioError : FfiConverterRustBuffer<RuvioException
 
 
 
+
+        /**
+         * Backend version string (UniFFI free function; the C ABI
+         * keeps `ruvio_version` until the C surface is deleted).
+         */ fun `version`(): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_ruvio_ffi_fn_func_version(
+    
+        _status)
+}
+    )
+    }
+    
 
 
