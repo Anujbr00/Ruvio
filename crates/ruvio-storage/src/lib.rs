@@ -129,6 +129,28 @@ pub trait KeyValueStore: Send + Sync {
         Ok(())
     }
 
+    /// Apply removals then puts as one storage transaction.
+    /// Backends with atomic multi-key writes (Memory, JsonFile,
+    /// Sqlite, Rehydrating) override this so a crash mid-apply
+    /// leaves either the complete old or the complete new state
+    /// (BL-5). The default loops sequentially and is NOT
+    /// crash-atomic (repository-layer rollback still covers
+    /// runtime write failures). A key present in both lists ends
+    /// with the put value.
+    async fn transact(
+        &self,
+        removals: &[String],
+        puts: &[(String, String)],
+    ) -> StoreResult<()> {
+        for key in removals {
+            self.remove(key).await?;
+        }
+        for (key, value) in puts {
+            self.put(key, value).await?;
+        }
+        Ok(())
+    }
+
     async fn delete(&self, key: &str) -> StoreResult<()> {
         self.remove(key).await
     }
@@ -154,6 +176,20 @@ impl KeyValueStore for MemoryStore {
     async fn keys(&self) -> StoreResult<Vec<String>> {
         Ok(self.entries.read().unwrap().keys().cloned().collect())
     }
+    async fn transact(
+        &self,
+        removals: &[String],
+        puts: &[(String, String)],
+    ) -> StoreResult<()> {
+        let mut entries = self.entries.write().unwrap();
+        for key in removals {
+            entries.remove(key);
+        }
+        for (key, value) in puts {
+            entries.insert(key.clone(), value.clone());
+        }
+        Ok(())
+    }
 }
 
 /// File-backed store: a single JSON object file rewritten on each mutation.
@@ -176,7 +212,17 @@ impl JsonFileStore {
 
     async fn flush(&self) -> StoreResult<()> {
         let snapshot = self.entries.read().unwrap().clone();
-        let raw_text = serde_json::to_string(&snapshot)?;
+        self.flush_snapshot(&snapshot).await
+    }
+
+    /// Serialize `snapshot` to the temp file and rename it over
+    /// the store file (atomic replace). Does not lock `entries`,
+    /// so `transact` can hold the write lock across it.
+    async fn flush_snapshot(
+        &self,
+        snapshot: &std::collections::BTreeMap<String, String>,
+    ) -> StoreResult<()> {
+        let raw_text = serde_json::to_string(snapshot)?;
         if let Some(parent) = self.path.parent() {
             tokio::fs::create_dir_all(parent).await?;
         }
@@ -206,6 +252,31 @@ impl KeyValueStore for JsonFileStore {
     }
     async fn keys(&self) -> StoreResult<Vec<String>> {
         Ok(self.entries.read().unwrap().keys().cloned().collect())
+    }
+    async fn transact(
+        &self,
+        removals: &[String],
+        puts: &[(String, String)],
+    ) -> StoreResult<()> {
+        // One lock + one flush: a crash before the rename keeps
+        // the complete old file; after it, the complete new one.
+        // A flush error restores the in-memory map to match the
+        // untouched file.
+        let mut entries = self.entries.write().unwrap();
+        let backup = entries.clone();
+        for key in removals {
+            entries.remove(key);
+        }
+        for (key, value) in puts {
+            entries.insert(key.clone(), value.clone());
+        }
+        match self.flush_snapshot(&entries).await {
+            Ok(()) => Ok(()),
+            Err(err) => {
+                *entries = backup;
+                Err(err)
+            }
+        }
     }
 }
 

@@ -158,6 +158,24 @@ future work.
   content — but non-atomicity should be a conscious sync-phase
   decision, not an accident.
 
+- **Decision/fix (2027-01-01, Phase 5 step-2 follow-up):**
+  fixed via a storage transaction. `KeyValueStore::transact`
+  (removals+puts) added with atomic overrides — MemoryStore
+  (single lock batch), JsonFileStore (single lock + one
+  temp+rename flush, in-memory restore on flush error),
+  SqliteStore (one SQL transaction), RehydratingStore
+  (secret extraction as in `put`, then one inner transaction;
+  put keys exempt from removal tombstones). Both the TMDB
+  and debrid `replace_from_sync_payload` applies now run as a
+  single transaction (repository rollback retained for
+  sequential-default backends). Crash tests interrupt the
+  write (simulated process death), reopen the JsonFileStore,
+  and assert the complete old or complete new state in both
+  repositories; SecureStore and the debrid mutations gate are
+  untouched. Remaining caveat: third-party/test
+  `KeyValueStore` impls using the sequential default remain
+  rollback-atomic only, not crash-atomic.
+
 ## BL-6 — Brief stale-read window after a TMDB API key change (UI phase)
 
 - **What:** Phase 4 step 8 wired key-change invalidation as

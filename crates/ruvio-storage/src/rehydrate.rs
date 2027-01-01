@@ -243,4 +243,47 @@ impl KeyValueStore for RehydratingStore {
     async fn keys(&self) -> StoreResult<Vec<String>> {
         self.inner.keys().await
     }
+
+    async fn transact(
+        &self,
+        removals: &[String],
+        puts: &[(String, String)],
+    ) -> StoreResult<()> {
+        // Secret extraction mirrors `put` exactly (SecureStore
+        // writes first, as sequential puts do today); the kv
+        // mutations then land as ONE inner transaction, so a
+        // crash leaves the complete old kv state or the
+        // complete new one (BL-5). Keys being put are not
+        // tombstoned for their removal half (put wins).
+        let mut inner_puts: Vec<(String, String)> = Vec::with_capacity(puts.len());
+        for (key, value) in puts {
+            if is_secret_key(key) {
+                self.secure.put(key, value).await?;
+                inner_puts.push((key.clone(), format!("{SECRET_MARKER_PREFIX}{key}")));
+            } else {
+                let (kv_text, found) = sanitize_value_text(key, value);
+                for (suffix, secret) in &found {
+                    self.secure.put(&format!("{key}#{suffix}"), secret).await?;
+                }
+                inner_puts.push((key.clone(), kv_text));
+            }
+        }
+        self.inner.transact(removals, &inner_puts).await?;
+        let put_keys: std::collections::HashSet<&str> =
+            puts.iter().map(|(k, _)| k.as_str()).collect();
+        for key in removals {
+            if !put_keys.contains(key.as_str()) {
+                crate::migration::tombstone_removed_key(
+                    self.inner.as_ref(),
+                    self.secure.as_ref(),
+                    key,
+                )
+                .await?;
+            }
+        }
+        for (key, _) in puts {
+            crate::migration::clear_tombstones(self.inner.as_ref(), key).await?;
+        }
+        Ok(())
+    }
 }

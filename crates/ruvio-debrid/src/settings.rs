@@ -955,8 +955,11 @@ impl DebridSettingsRepository {
     /// mutation gate in the payload are **ignored**; local
     /// SecureStore keys are preserved untouched (Q4).
     ///
-    /// Atomic (Phase 4 rollback precedent): current sync-key values
-    /// are snapshotted first; a failure partway restores them
+    /// Atomic (BL-5): the apply runs as ONE storage transaction
+    /// (`KeyValueStore::transact`) — crash-atomic on atomic
+    /// backends (Memory/JsonFile/Sqlite/Rehydrating); current
+    /// sync-key values are also snapshotted first so a runtime
+    /// failure on sequential-default backends restores them
     /// (best-effort) and returns the original sanitized error.
     pub async fn replace_from_sync_payload(&self, payload: &Value) -> Result<()> {
         if !payload.is_object() {
@@ -986,24 +989,36 @@ impl DebridSettingsRepository {
     }
 
     async fn apply_replace(&self, payload: &Value) -> Result<()> {
-        for key in SYNC_KEYS {
-            self.kv_remove(&self.kv_key(key)).await?;
-        }
+        // Single storage transaction (BL-5, mirrors the TMDB
+        // repository): atomic backends leave the complete old
+        // or complete new state on crash; sequential-default
+        // backends roll back via the caller's backup on a
+        // runtime error. SecureStore and the local-only
+        // mutations gate are never part of this operation.
+        let removals: Vec<String> = SYNC_KEYS.iter().map(|k| self.kv_key(k)).collect();
+        let mut puts: Vec<(String, String)> = Vec::new();
         for key in SYNC_BOOL_KEYS {
             if let Some(value) = decode_sync_boolean(payload, key) {
-                self.save_bool(key, value).await?;
+                puts.push((
+                    self.kv_key(key),
+                    if value { "true" } else { "false" }.to_string(),
+                ));
             }
         }
         for key in SYNC_INT_KEYS {
             if let Some(value) = decode_sync_int(payload, key) {
-                self.save_int(key, value).await?;
+                puts.push((self.kv_key(key), value.to_string()));
             }
         }
         for key in SYNC_STRING_KEYS {
             if let Some(value) = decode_sync_string(payload, key) {
-                self.kv_put(&self.kv_key(key), &value).await?;
+                puts.push((self.kv_key(key), value));
             }
         }
+        self.kv
+            .transact(&removals, &puts)
+            .await
+            .map_err(|_| kv_unavailable())?;
         Ok(())
     }
 }
@@ -1679,5 +1694,188 @@ mod tests {
             r.snapshot().await.unwrap().stream_name_template,
             DEFAULT_STREAM_NAME_TEMPLATE
         );
+    }
+
+    /// KV wrapper simulating process death after a budget of
+    /// write calls (mirrors the TMDB repository double): once
+    /// spent, every write fails forever. Dropping the wrapper +
+    /// repo and reopening the inner store models a restart.
+    struct CrashKv {
+        inner: Arc<dyn KeyValueStore>,
+        writes_left: std::sync::atomic::AtomicUsize,
+        dead: std::sync::atomic::AtomicBool,
+    }
+
+    impl CrashKv {
+        fn new(inner: Arc<dyn KeyValueStore>, writes_left: usize) -> Self {
+            Self {
+                inner,
+                writes_left: std::sync::atomic::AtomicUsize::new(writes_left),
+                dead: std::sync::atomic::AtomicBool::new(false),
+            }
+        }
+        fn gate(&self) -> ruvio_storage::StoreResult<()> {
+            use std::sync::atomic::Ordering;
+            if self.dead.load(Ordering::SeqCst) {
+                return Err(StoreError::Io(std::io::Error::new(
+                    std::io::ErrorKind::Other,
+                    "simulated crash",
+                )));
+            }
+            if self.writes_left.fetch_sub(1, Ordering::SeqCst) == 0 {
+                self.dead.store(true, Ordering::SeqCst);
+                return Err(StoreError::Io(std::io::Error::new(
+                    std::io::ErrorKind::Other,
+                    "simulated crash",
+                )));
+            }
+            Ok(())
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl KeyValueStore for CrashKv {
+        async fn get(&self, key: &str) -> ruvio_storage::StoreResult<Option<String>> {
+            self.inner.get(key).await
+        }
+        async fn put(&self, key: &str, value: &str) -> ruvio_storage::StoreResult<()> {
+            self.gate()?;
+            self.inner.put(key, value).await
+        }
+        async fn remove(&self, key: &str) -> ruvio_storage::StoreResult<()> {
+            self.gate()?;
+            self.inner.remove(key).await
+        }
+        async fn clear(&self) -> ruvio_storage::StoreResult<()> {
+            self.gate()?;
+            self.inner.clear().await
+        }
+        async fn keys(&self) -> ruvio_storage::StoreResult<Vec<String>> {
+            self.inner.keys().await
+        }
+        async fn transact(
+            &self,
+            removals: &[String],
+            puts: &[(String, String)],
+        ) -> ruvio_storage::StoreResult<()> {
+            self.gate()?;
+            self.inner.transact(removals, puts).await
+        }
+    }
+
+    fn crash_test_dir(tag: &str) -> std::path::PathBuf {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static COUNTER: AtomicUsize = AtomicUsize::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "ruvio-{tag}-crash-{}-{}",
+            std::process::id(),
+            COUNTER.fetch_add(1, Ordering::SeqCst)
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// BL-5: sync replace is crash-atomic (mirrors the TMDB
+    /// repository test). Simulated process death mid-apply +
+    /// reopen yields the complete old state or the complete
+    /// new state — never a partial mix. SecureStore keys and
+    /// the mutations gate are untouched throughout.
+    #[tokio::test]
+    async fn sync_replace_is_crash_atomic_across_reopen() {
+        let dir = crash_test_dir("debrid");
+        let path = dir.join("kv.json");
+        let secure: Arc<dyn SecureStore> = Arc::new(InMemorySecureStore::default());
+        let pending = format!(r#"{{"deviceCode":"{DEVICE}"}}"#);
+        let new_payload = json!({
+            "debrid_enabled": encode_sync_boolean(false),
+            "debrid_stream_name_template": encode_sync_string("remote-name"),
+        });
+        let expected_new = json!({
+            "debrid_enabled": encode_sync_boolean(false),
+            "debrid_stream_name_template": encode_sync_string("remote-name"),
+        });
+
+        // Seed the complete OLD state on disk.
+        let old_export;
+        {
+            let store =
+                ruvio_storage::JsonFileStore::open(path.clone()).await.unwrap();
+            let seed = DebridSettingsRepository::new(
+                Arc::new(store),
+                secure.clone(),
+                1,
+            );
+            seed.set_torbox_api_key(TB).await.unwrap();
+            seed.set_enabled(true).await.unwrap();
+            seed.set_instant_playback_preparation_limit(2).await.unwrap();
+            seed.set_stream_name_template("seed-name").await.unwrap();
+            seed.save_pending_device_authorization(TORBOX_ID, &pending)
+                .await
+                .unwrap();
+            old_export = seed.export_to_sync_payload().await.unwrap();
+        }
+
+        // Crash BEFORE the transaction write lands.
+        {
+            let store =
+                ruvio_storage::JsonFileStore::open(path.clone()).await.unwrap();
+            let repo = DebridSettingsRepository::new(
+                Arc::new(CrashKv::new(Arc::new(store), 0)),
+                secure.clone(),
+                1,
+            );
+            assert!(repo.replace_from_sync_payload(&new_payload).await.is_err());
+        }
+        // Reopen: complete OLD state (or complete new — never partial).
+        {
+            let store =
+                ruvio_storage::JsonFileStore::open(path.clone()).await.unwrap();
+            let repo = DebridSettingsRepository::new(
+                Arc::new(store),
+                secure.clone(),
+                1,
+            );
+            let reopened = repo.export_to_sync_payload().await.unwrap();
+            assert!(
+                reopened == old_export || reopened == expected_new,
+                "partial state after crash: {reopened}"
+            );
+            assert_eq!(reopened, old_export);
+            assert_eq!(repo.api_key_for(TORBOX_ID).await.unwrap(), TB);
+            assert_eq!(
+                repo.load_pending_device_authorization(TORBOX_ID)
+                    .await
+                    .unwrap()
+                    .as_deref(),
+                Some(pending.as_str())
+            );
+            assert!(!repo.allow_account_mutations().await.unwrap());
+        }
+
+        // A replace allowed to land, then reopen: complete NEW state.
+        {
+            let store =
+                ruvio_storage::JsonFileStore::open(path.clone()).await.unwrap();
+            let repo = DebridSettingsRepository::new(
+                Arc::new(CrashKv::new(Arc::new(store), 1)),
+                secure.clone(),
+                1,
+            );
+            repo.replace_from_sync_payload(&new_payload).await.unwrap();
+        }
+        {
+            let store =
+                ruvio_storage::JsonFileStore::open(path.clone()).await.unwrap();
+            let repo = DebridSettingsRepository::new(
+                Arc::new(store),
+                secure.clone(),
+                1,
+            );
+            assert_eq!(repo.export_to_sync_payload().await.unwrap(), expected_new);
+            assert_eq!(repo.api_key_for(TORBOX_ID).await.unwrap(), TB);
+            assert!(!repo.allow_account_mutations().await.unwrap());
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -524,14 +524,15 @@ impl TmdbSettingsRepository {
     /// `tmdb_api_key` in the payload is ignored, and the
     /// SecureStore key is never read or written here.
     ///
-    /// Atomic (Phase 4 step 3 pre-check): the current sync-key
-    /// values are snapshotted first; if applying the replace
-    /// fails partway, the snapshot is restored so a failed
-    /// replace leaves storage untouched (Kotlin's Android
-    /// actual applies one editor transaction). Rollback is
-    /// best-effort — a store that also fails during restore
-    /// can still leave partial state — but single write
-    /// failures roll back cleanly (tested with a fail-once kv).
+    /// Atomic: the apply runs as ONE storage transaction
+    /// (`KeyValueStore::transact`, BL-5), so on atomic backends
+    /// (Memory/JsonFile/Sqlite/Rehydrating — production uses
+    /// JsonFile behind RehydratingStore) a crash mid-apply
+    /// leaves either the complete old or the complete new
+    /// state. The pre-apply snapshot below additionally rolls
+    /// back cleanly on runtime write failures for
+    /// sequential-default backends (best-effort restore;
+    /// tested with a fail-once kv).
     pub async fn replace_from_sync_payload(&self, payload: &Value) -> Result<()> {
         let mut backup: Vec<(&str, Option<String>)> =
             Vec::with_capacity(SYNC_BOOL_KEYS.len() + 1);
@@ -558,18 +559,25 @@ impl TmdbSettingsRepository {
     }
 
     async fn apply_replace(&self, payload: &Value) -> Result<()> {
-        for key in SYNC_BOOL_KEYS {
-            self.kv.remove(&self.kv_key(key)).await?;
+        // Single storage transaction (BL-5): on backends with an
+        // atomic transact (Memory/JsonFile/Sqlite/Rehydrating) a
+        // crash mid-apply leaves the complete old or complete
+        // new state; sequential-default backends still roll back
+        // via the caller's backup on a runtime error.
+        let mut removals: Vec<String> = Vec::with_capacity(SYNC_BOOL_KEYS.len() + 1);
+        for key in SYNC_BOOL_KEYS.iter().chain(std::iter::once(&KEY_LANGUAGE)) {
+            removals.push(self.kv_key(key));
         }
-        self.kv.remove(&self.kv_key(KEY_LANGUAGE)).await?;
+        let mut puts: Vec<(String, String)> = Vec::new();
         for key in SYNC_BOOL_KEYS {
             if let Some(value) = decode_sync_boolean(payload, key) {
-                self.save_bool(key, value).await?;
+                puts.push((self.kv_key(key), if value { "true" } else { "false" }.to_string()));
             }
         }
         if let Some(language) = decode_sync_string(payload, KEY_LANGUAGE) {
-            self.kv.put(&self.kv_key(KEY_LANGUAGE), &language).await?;
+            puts.push((self.kv_key(KEY_LANGUAGE), language));
         }
+        self.kv.transact(&removals, &puts).await?;
         Ok(())
     }
 }
@@ -1015,6 +1023,177 @@ mod tests {
         assert_eq!(details_calls.load(Ordering::SeqCst), 2);
         assert_eq!(cw_calls.load(Ordering::SeqCst), 2);
         assert_eq!(repo.effective_api_key().await.unwrap(), BUNDLED);
+    }
+
+
+    /// KV wrapper simulating process death after a budget of
+    /// write calls: once the budget is spent every write fails
+    /// forever (a dead process cannot roll back or continue).
+    /// Reads always delegate. Dropping the wrapper + repo and
+    /// reopening the inner store models a restart.
+    struct CrashKv {
+        inner: Arc<dyn KeyValueStore>,
+        writes_left: std::sync::atomic::AtomicUsize,
+        dead: std::sync::atomic::AtomicBool,
+    }
+
+    impl CrashKv {
+        fn new(inner: Arc<dyn KeyValueStore>, writes_left: usize) -> Self {
+            Self {
+                inner,
+                writes_left: std::sync::atomic::AtomicUsize::new(writes_left),
+                dead: std::sync::atomic::AtomicBool::new(false),
+            }
+        }
+        fn gate(&self) -> ruvio_storage::StoreResult<()> {
+            use std::sync::atomic::Ordering;
+            if self.dead.load(Ordering::SeqCst) {
+                return Err(StoreError::Io(std::io::Error::new(
+                    std::io::ErrorKind::Other,
+                    "simulated crash",
+                )));
+            }
+            if self.writes_left.fetch_sub(1, Ordering::SeqCst) == 0 {
+                self.dead.store(true, Ordering::SeqCst);
+                return Err(StoreError::Io(std::io::Error::new(
+                    std::io::ErrorKind::Other,
+                    "simulated crash",
+                )));
+            }
+            Ok(())
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl KeyValueStore for CrashKv {
+        async fn get(&self, key: &str) -> ruvio_storage::StoreResult<Option<String>> {
+            self.inner.get(key).await
+        }
+        async fn put(&self, key: &str, value: &str) -> ruvio_storage::StoreResult<()> {
+            self.gate()?;
+            self.inner.put(key, value).await
+        }
+        async fn remove(&self, key: &str) -> ruvio_storage::StoreResult<()> {
+            self.gate()?;
+            self.inner.remove(key).await
+        }
+        async fn clear(&self) -> ruvio_storage::StoreResult<()> {
+            self.gate()?;
+            self.inner.clear().await
+        }
+        async fn keys(&self) -> ruvio_storage::StoreResult<Vec<String>> {
+            self.inner.keys().await
+        }
+        async fn transact(
+            &self,
+            removals: &[String],
+            puts: &[(String, String)],
+        ) -> ruvio_storage::StoreResult<()> {
+            self.gate()?;
+            self.inner.transact(removals, puts).await
+        }
+    }
+
+    fn crash_test_dir(tag: &str) -> std::path::PathBuf {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static COUNTER: AtomicUsize = AtomicUsize::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "ruvio-{tag}-crash-{}-{}",
+            std::process::id(),
+            COUNTER.fetch_add(1, Ordering::SeqCst)
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// BL-5: sync replace is crash-atomic. Interrupting the
+    /// write partway (simulated process death) and reopening
+    /// the file store yields either the complete old state or
+    /// the complete new state — never a partial mix. The
+    /// SecureStore key is untouched throughout.
+    #[tokio::test]
+    async fn sync_replace_is_crash_atomic_across_reopen() {
+        let dir = crash_test_dir("tmdb");
+        let path = dir.join("kv.json");
+        let secure: Arc<dyn SecureStore> = Arc::new(InMemorySecureStore::default());
+        let new_payload = json!({
+            "tmdb_enabled": encode_sync_boolean(false),
+            "tmdb_language": encode_sync_string("de"),
+        });
+        let expected_new = json!({
+            "tmdb_enabled": encode_sync_boolean(false),
+            "tmdb_language": encode_sync_string("de"),
+        });
+
+        // Seed the complete OLD state on disk.
+        let old_export;
+        {
+            let store = ruvio_storage::JsonFileStore::open(path.clone()).await.unwrap();
+            let repo = TmdbSettingsRepository::new(
+                Arc::new(store),
+                secure.clone(),
+                1,
+                BUNDLED.into(),
+            );
+            repo.set_api_key(PERSONAL).await.unwrap();
+            repo.set_enabled(true).await.unwrap();
+            repo.set_language("fr").await.unwrap();
+            old_export = repo.export_to_sync_payload().await.unwrap();
+        }
+
+        // Crash BEFORE the transaction write lands.
+        {
+            let store = ruvio_storage::JsonFileStore::open(path.clone()).await.unwrap();
+            let repo = TmdbSettingsRepository::new(
+                Arc::new(CrashKv::new(Arc::new(store), 0)),
+                secure.clone(),
+                1,
+                BUNDLED.into(),
+            );
+            assert!(repo.replace_from_sync_payload(&new_payload).await.is_err());
+        }
+        // Reopen: complete OLD state (or complete new — never partial).
+        {
+            let store = ruvio_storage::JsonFileStore::open(path.clone()).await.unwrap();
+            let repo = TmdbSettingsRepository::new(
+                Arc::new(store),
+                secure.clone(),
+                1,
+                BUNDLED.into(),
+            );
+            let reopened = repo.export_to_sync_payload().await.unwrap();
+            assert!(
+                reopened == old_export || reopened == expected_new,
+                "partial state after crash: {reopened}"
+            );
+            assert_eq!(reopened, old_export);
+            assert_eq!(repo.effective_api_key().await.unwrap(), PERSONAL);
+        }
+
+        // A replace allowed to land, then reopen: complete NEW state.
+        {
+            let store = ruvio_storage::JsonFileStore::open(path.clone()).await.unwrap();
+            let repo = TmdbSettingsRepository::new(
+                Arc::new(CrashKv::new(Arc::new(store), 1)),
+                secure.clone(),
+                1,
+                BUNDLED.into(),
+            );
+            repo.replace_from_sync_payload(&new_payload).await.unwrap();
+        }
+        {
+            let store = ruvio_storage::JsonFileStore::open(path.clone()).await.unwrap();
+            let repo = TmdbSettingsRepository::new(
+                Arc::new(store),
+                secure.clone(),
+                1,
+                BUNDLED.into(),
+            );
+            assert_eq!(repo.export_to_sync_payload().await.unwrap(), expected_new);
+            assert_eq!(repo.effective_api_key().await.unwrap(), PERSONAL);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// BL-6 regression: key-change invalidation must run even

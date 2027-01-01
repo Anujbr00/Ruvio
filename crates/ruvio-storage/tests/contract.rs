@@ -80,6 +80,24 @@ async fn contract<S: KeyValueStore>(store: &S) {
         Some(serde_json::json!({"a": [1, 2]}))
     );
 
+    // transact applies removals + puts together; a key in both
+    // lists ends with the put value.
+    store.put("tx_drop", "drop").await.unwrap();
+    store.put("tx_over", "old").await.unwrap();
+    store
+        .transact(
+            &["tx_drop".to_string(), "tx_over".to_string()],
+            &[
+                ("tx_new".to_string(), "new".to_string()),
+                ("tx_over".to_string(), "over".to_string()),
+            ],
+        )
+        .await
+        .unwrap();
+    assert_eq!(store.get("tx_drop").await.unwrap(), None);
+    assert_eq!(store.get("tx_new").await.unwrap().as_deref(), Some("new"));
+    assert_eq!(store.get("tx_over").await.unwrap().as_deref(), Some("over"));
+
     // remove().
     store.remove("k1").await.unwrap();
     assert_eq!(store.get("k1").await.unwrap(), None);

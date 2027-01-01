@@ -129,6 +129,47 @@ impl KeyValueStore for SqliteStore {
         Ok(())
     }
 
+    async fn transact(
+        &self,
+        removals: &[String],
+        puts: &[(String, String)],
+    ) -> StoreResult<()> {
+        // One SQL transaction: crash/rollback leaves either the
+        // complete old or the complete new state (BL-5).
+        let conn = self.lock();
+        conn.execute_batch("BEGIN IMMEDIATE TRANSACTION")
+            .map_err(|e| StoreError::Sqlite(e.to_string()))?;
+        let apply = |conn: &Connection| -> StoreResult<()> {
+            for key in removals {
+                conn.execute("DELETE FROM kv WHERE key = ?1", params![key])
+                    .map_err(|e| StoreError::Sqlite(e.to_string()))?;
+            }
+            for (key, value) in puts {
+                conn.execute(
+                    "INSERT OR REPLACE INTO kv (key, value) VALUES (?1, ?2)",
+                    params![key, value],
+                )
+                .map_err(|e| StoreError::Sqlite(e.to_string()))?;
+                if key == MIGRATION_STATE_KEY {
+                    let _ = conn.execute(
+                        "INSERT OR REPLACE INTO meta (key, value) VALUES ('migration_state', ?1)",
+                        params![value],
+                    );
+                }
+            }
+            Ok(())
+        };
+        match apply(&conn) {
+            Ok(()) => conn
+                .execute_batch("COMMIT")
+                .map_err(|e| StoreError::Sqlite(e.to_string())),
+            Err(err) => {
+                let _ = conn.execute_batch("ROLLBACK");
+                Err(err)
+            }
+        }
+    }
+
     async fn keys(&self) -> StoreResult<Vec<String>> {
         let conn = self.lock();
         let mut stmt = conn
