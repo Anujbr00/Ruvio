@@ -502,6 +502,42 @@ the phase branch only.
    `AddonListRows` pure builder, §3.3 gate. Mirror Kotlin
    `AddonModelsTest`/`AddonEditTest`/`AddonRefreshJobsTest`/
    `AddonEventsTest` (helpers) / manifest-catalog tests.
+   **Done 2026-12-31**: `AddonRepository` in
+   `ruvio-addons` (clone-coherent manager: load/add incl.
+   tracking-consent gate/remove/move/toggle, refresh jobs
+   with per-URL single-flight + generation stamps, 500 ms
+   push debounce, primary-profile edit gating via
+   `resolveEffectiveProfileId`/`canEdit`, generation-stamped
+   sync targets for `isCurrent`). Storage codec
+   (`KvAddonStorage`) keeps the Kotlin on-device formats
+   under the `addons_` importer keys; URL helpers
+   (`ensureManifestSuffix`, `normalizeManifestUrl`,
+   `dedupeManifestUrls`) byte-match Kotlin. Catalog
+   requirement helpers + list helpers ported
+   (`AddonModelsTest` mirrored; `displayTitle` blank-tail
+   fallback corrected to the `generic_addon` string
+   "Addon"). `AddonListRows` pure builder ported (Q10-A;
+   the Usenet parameter carries only `addonsAbove`, with
+   `BuiltInUsenetOrder.index` ported beside it).
+   Manifest-catalog re-verification mirrors
+   `AddonManifestParserCatalogTest`; one divergence fixed
+   (object/array `default` now yields null per
+   `primitiveContent`, previously an error). Sync shapes
+   (`AddonRow`/`AddonEdit`/`applyEdits`, pending-edits
+   payload) and the manager pull→merge→persist→push cycle
+   (exact-count completeness, full-replace ordering,
+   account/profile revalidation, §3.3 unreadable-payload
+   gate: undecodable pending payloads decode to no edits,
+   never destructive) sit behind an `AddonSyncTransport`
+   seam; the app wires a disabled transport (push and
+   pull+merge remain off per scope guard) — the
+   `ruvio-sync` shape fix is step 7. The optional
+   `AddonEventDispatcher` (step 9) is also ported with
+   byte-exact URL tests. One Rust-shape adaptation: the
+   sync cycle snapshots state around storage awaits
+   (spawned futures must be `Send`; Kotlin's synchronized
+   block has no such constraint). Totals 434/0/0
+   (CI-read).
 7. **Addon full-replace sync** (§3.4): correct `AddonRow`
    pull/push shapes in `ruvio-sync`, pending-edit lifecycle,
    debounce seam, migration + unreadable gates. Mirror
