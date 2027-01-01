@@ -840,7 +840,8 @@ mod tests {
         let ids: Vec<&str> = snap.items.iter().map(|i| i.id.as_str()).collect();
         assert_eq!(ids, ["tt-a", "tt-c"], "pending-delete item removed on load; upsert overlap wins");
         assert!(!repo.is_saved("tt-b", Some("movie")));
-        let upserts: Vec<&str> = snap.pending_upsert_keys.iter().map(|k| k.content_id.as_str()).collect();
+        let mut upserts: Vec<&str> = snap.pending_upsert_keys.iter().map(|k| k.content_id.as_str()).collect();
+        upserts.sort_unstable();
         assert_eq!(upserts, ["tt-a", "tt-c"], "ghost upsert filtered to loaded items");
         let deletes: Vec<&str> = snap.pending_delete_keys.iter().map(|k| k.content_id.as_str()).collect();
         assert_eq!(deletes, ["tt-b"], "upserted key dropped from deletes");
