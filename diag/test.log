@@ -73,8 +73,8 @@ warning: workspace (manifest) generated 7 warnings
    Compiling yoke v0.8.4
    Compiling getrandom v0.4.4
    Compiling getrandom v0.2.17
-   Compiling socket2 v0.6.7
    Compiling mio v1.2.6
+   Compiling socket2 v0.6.7
    Compiling atomic-waker v1.1.2
    Compiling futures-task v0.3.34
    Compiling futures-util v0.3.34
@@ -85,55 +85,55 @@ warning: workspace (manifest) generated 7 warnings
    Compiling num-traits v0.2.19
    Compiling percent-encoding v2.3.2
    Compiling tinystr v0.8.5
-   Compiling writeable v0.6.4
    Compiling utf_types v1.0.0
    Compiling litemap v0.8.3
+   Compiling writeable v0.6.4
    Compiling utf8_iter v1.1.0
-   Compiling icu_locale_core v2.4.0
    Compiling zerotrie v0.2.5
+   Compiling icu_locale_core v2.4.0
    Compiling potential_utf v0.1.6
-   Compiling simd-adler32 v0.3.10
    Compiling iana-time-zone v0.1.65
-   Compiling icu_collections v2.4.0
+   Compiling simd-adler32 v0.3.10
    Compiling chrono v0.4.46
+   Compiling icu_collections v2.4.0
    Compiling icu_provider v2.4.0
    Compiling adler2 v2.0.1
    Compiling icu_normalizer_data v2.4.0
    Compiling icu_properties_data v2.4.0
    Compiling zeroize v1.9.2
-   Compiling rustls-pki-types v1.16.0
    Compiling icu_properties v2.4.0
+   Compiling rustls-pki-types v1.16.0
    Compiling icu_normalizer v2.4.0
-   Compiling anyhow v1.0.105
    Compiling crc32fast v1.5.6
+   Compiling anyhow v1.0.105
    Compiling miniz_oxide v0.9.1
    Compiling http v1.6.0
    Compiling idna_adapter v1.2.2
-   Compiling form_urlencoded v1.2.3
    Compiling flate2 v1.2.0
+   Compiling form_urlencoded v1.2.3
    Compiling untrusted v0.9.0
-   Compiling ring v0.17.14
    Compiling thiserror v2.0.30
+   Compiling ring v0.17.14
    Compiling idna v1.1.0
    Compiling url v2.5.9
-   Compiling httparse v1.10.1
    Compiling http-body v1.1.0
+   Compiling httparse v1.10.1
    Compiling subtle v2.6.1
    Compiling zerocopy v0.8.66
    Compiling uuid v1.30.1
-   Compiling rustls-webpki v0.103.17
    Compiling sync_wrapper v1.0.3
    Compiling tower-service v0.3.3
+   Compiling rustls-webpki v0.103.17
    Compiling try-lock v0.2.5
-   Compiling rustls v0.23.49
    Compiling want v0.3.2
    Compiling webpki-roots v1.0.12
+   Compiling rustls v0.23.49
    Compiling compression-core v0.4.34
    Compiling compression-codecs v0.4.52
    Compiling hyper v1.13.1
    Compiling futures-channel v0.3.34
-   Compiling ipnet v2.12.3
    Compiling tower-layer v0.3.3
+   Compiling ipnet v2.12.3
    Compiling base64 v0.23.1
    Compiling hyper-util v0.1.23
    Compiling tower v0.5.3
@@ -141,10 +141,10 @@ warning: workspace (manifest) generated 7 warnings
    Compiling http-body-util v0.1.5
    Compiling tokio-util v0.7.20
    Compiling ryu v1.0.24
+   Compiling serde_urlencoded v0.7.1
    Compiling tower-http v0.6.11
    Compiling tokio-rustls v0.26.6
    Compiling hyper-rustls v0.27.11
-   Compiling serde_urlencoded v0.7.1
    Compiling base64 v0.22.1
    Compiling ruvio-models v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-models)
    Compiling ahash v0.8.17
@@ -168,8 +168,8 @@ warning: workspace (manifest) generated 7 warnings
    Compiling ppv-lite86 v0.2.21
    Compiling sha1 v0.10.7
    Compiling aho-corasick v1.1.5
-   Compiling regex-syntax v0.8.12
    Compiling linux-raw-sys v0.12.1
+   Compiling regex-syntax v0.8.12
 warning: type `Manifest` is more private than the item `load_manifest`
    --> crates/ruvio-storage/src/migration.rs:626:1
     |
@@ -210,23 +210,23 @@ warning: `ruvio-storage` (lib) generated 2 warnings
    Compiling siphasher v1.0.6
    Compiling rand_chacha v0.9.0
    Compiling phf_shared v0.11.3
-   Compiling data-encoding v2.12.0
    Compiling rand v0.9.5
+   Compiling data-encoding v2.12.0
    Compiling tungstenite v0.26.2
    Compiling async-lock v3.5.0
+   Compiling regex v1.13.2
    Compiling dlib v0.5.3
    Compiling webpki-roots v0.26.11
    Compiling tokio-tungstenite v0.26.2
-   Compiling regex v1.13.2
    Compiling phf_generator v0.11.3
    Compiling scopeguard v1.2.0
-   Compiling lock_api v0.4.14
-   Compiling polling v3.12.0
    Compiling wayland-sys v0.31.11
+   Compiling lock_api v0.4.14
    Compiling parking_lot_core v0.9.12
+   Compiling polling v3.12.0
+   Compiling ruvio-supabase v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-supabase)
    Compiling parking_lot v0.12.5
    Compiling ruvio-addons v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-addons)
-   Compiling ruvio-supabase v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-supabase)
 warning: unused import: `bail`
  --> crates/ruvio-addons/src/manifest.rs:5:22
   |
@@ -235,46 +235,46 @@ warning: unused import: `bail`
   |
   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-   Compiling downcast-rs v1.2.1
    Compiling scoped-tls v1.0.1
-   Compiling quick-xml v0.41.0
+   Compiling downcast-rs v1.2.1
    Compiling wayland-backend v0.3.17
+   Compiling quick-xml v0.41.0
    Compiling lazy_static v1.5.1
-   Compiling nom v7.1.3
-warning: `ruvio-addons` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-addons` to apply 1 suggestion)
    Compiling rustix v0.38.44
+warning: `ruvio-addons` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-addons` to apply 1 suggestion)
+   Compiling nom v7.1.3
    Compiling wayland-scanner v0.31.11
    Compiling ruvio-player v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-player)
-   Compiling cexpr v0.6.0
    Compiling clang-sys v1.9.1
-   Compiling wayland-client v0.31.15
    Compiling which v4.4.2
+   Compiling cexpr v0.6.0
    Compiling phf_codegen v0.11.3
    Compiling crossbeam-utils v0.8.23
-   Compiling new_debug_unreachable v1.0.6
+   Compiling wayland-client v0.31.15
    Compiling fastrand v2.5.0
+   Compiling new_debug_unreachable v1.0.6
    Compiling enumflags2 v0.7.12
    Compiling concurrent-queue v2.5.0
    Compiling ruvio-subtitles v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-subtitles)
    Compiling phf_macros v0.11.3
    Compiling sha2 v0.10.9
+   Compiling bindgen v0.69.5
    Compiling static_assertions v1.1.0
    Compiling endi v1.1.1
    Compiling zvariant v4.2.0
-   Compiling bindgen v0.69.5
    Compiling bytemuck v1.25.2
    Compiling phf v0.11.3
    Compiling futures-lite v2.7.0
    Compiling string_cache_codegen v0.5.4
-   Compiling mac v0.1.1
    Compiling precomputed-hash v0.1.1
+   Compiling mac v0.1.1
    Compiling futf v0.1.5
-   Compiling wayland-protocols v0.32.13
    Compiling markup5ever v0.14.1
-   Compiling zbus_names v3.0.0
+   Compiling wayland-protocols v0.32.13
    Compiling dtoa v1.0.11
    Compiling async-task v4.8.0
    Compiling dtoa-short v0.3.5
+   Compiling zbus_names v3.0.0
    Compiling memoffset v0.9.1
    Compiling tendril v0.4.3
    Compiling string_cache v0.8.9
@@ -292,11 +292,11 @@ warning: `ruvio-addons` (lib) generated 1 warning (run `cargo fix --lib -p ruvio
    Compiling blocking v1.7.0
    Compiling rquickjs-sys v0.9.0
    Compiling servo_arc v0.4.3
-   Compiling ttf-parser v0.25.1
    Compiling unicode-width v0.2.3
    Compiling arrayvec v0.7.9
-   Compiling getopts v0.2.24
+   Compiling ttf-parser v0.25.1
    Compiling html5ever v0.29.1
+   Compiling getopts v0.2.24
    Compiling owned_ttf_parser v0.25.3
    Compiling async-fs v2.3.0
    Compiling zbus-lockstep v0.4.4
@@ -307,31 +307,32 @@ warning: `ruvio-addons` (lib) generated 1 warning (run `cargo fix --lib -p ruvio
    Compiling async-broadcast v0.7.2
    Compiling xdg-home v1.3.0
    Compiling ordered-stream v0.2.1
+   Compiling ego-tree v0.10.0
+   Compiling xcursor v0.3.12
+   Compiling xkeysym v0.2.1
    Compiling cursor-icon v1.2.0
    Compiling ab_glyph_rasterizer v0.1.10
    Compiling hex v0.4.3
    Compiling linux-raw-sys v0.4.15
-   Compiling ego-tree v0.10.0
-   Compiling xcursor v0.3.12
-   Compiling xkeysym v0.2.1
-   Compiling wayland-cursor v0.31.14
-   Compiling scraper v0.22.0
    Compiling zbus v4.4.0
    Compiling ab_glyph v0.2.33
-   Compiling rquickjs-core v0.9.0
+   Compiling wayland-cursor v0.31.14
    Compiling wayland-csd-frame v0.3.0
-   Compiling zbus-lockstep-macros v0.4.4
+   Compiling scraper v0.22.0
+   Compiling rquickjs-core v0.9.0
    Compiling rquickjs-macro v0.9.0
+   Compiling zbus-lockstep-macros v0.4.4
    Compiling wayland-protocols-wlr v0.3.12
    Compiling memmap2 v0.9.12
    Compiling md5 v0.7.0
    Compiling atspi-common v0.6.0
    Compiling calloop v0.13.0
    Compiling rquickjs v0.9.0
+   Compiling arrayref v0.3.9
    Compiling strict-num v0.1.1
    Compiling accesskit v0.16.3
-   Compiling arrayref v0.3.9
    Compiling tiny-skia-path v0.11.4
+   Compiling calloop-wayland-source v0.3.0
    Compiling ruvio-plugins v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-plugins)
 warning: unused imports: `HashMap` and `VecDeque`
   --> crates/ruvio-plugins/src/dom.rs:15:24
@@ -341,7 +342,6 @@ warning: unused imports: `HashMap` and `VecDeque`
    |
    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-   Compiling calloop-wayland-source v0.3.0
    Compiling x11-dl v2.21.0
 warning: method `register` is never used
   --> crates/ruvio-plugins/src/dom.rs:76:12
@@ -387,21 +387,6 @@ warning: `ruvio-plugins` (lib) generated 4 warnings (run `cargo fix --lib -p ruv
    Compiling ruvio-usenet v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-usenet)
    Compiling sharded-slab v0.1.7
    Compiling ruvio-profiles v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-profiles)
-   Compiling ruvio-auth v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-auth)
-warning: unused imports: `DeviceLinkExchangeResponse` and `DeviceLinkStartResponse`
-  --> crates/ruvio-auth/src/lib.rs:34:19
-   |
-34 | use device_link::{DeviceLinkStartResponse, DeviceLinkExchangeResponse};
-   |                   ^^^^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^^^^^^^^
-   |
-   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
-
-warning: unused import: `std::future::Future`
-   --> crates/ruvio-auth/src/lib.rs:578:17
-    |
-578 |         pub use std::future::Future;
-    |                 ^^^^^^^^^^^^^^^^^^^
-
 warning: variable does not need to be mutable
    --> crates/ruvio-usenet/src/protocol.rs:399:13
     |
@@ -412,7 +397,6 @@ warning: variable does not need to be mutable
     |
     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
 
-   Compiling matchers v0.2.0
 warning: constant `SEARCH_PARAMS` is never used
    --> crates/ruvio-usenet/src/protocol.rs:324:7
     |
@@ -444,7 +428,25 @@ warning: field `text` is never read
 102 |     text: &'a [u8],
     |     ^^^^
 
+   Compiling ruvio-auth v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-auth)
+   Compiling matchers v0.2.0
+warning: unused imports: `DeviceLinkExchangeResponse` and `DeviceLinkStartResponse`
+  --> crates/ruvio-auth/src/lib.rs:34:19
+   |
+34 | use device_link::{DeviceLinkStartResponse, DeviceLinkExchangeResponse};
+   |                   ^^^^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `std::future::Future`
+   --> crates/ruvio-auth/src/lib.rs:578:17
+    |
+578 |         pub use std::future::Future;
+    |                 ^^^^^^^^^^^^^^^^^^^
+
    Compiling gethostname v1.1.0
+   Compiling ruvio-metadata v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-metadata)
+   Compiling tracing-log v0.2.0
 warning: type alias `BoxFuture` is never used
    --> crates/ruvio-auth/src/lib.rs:579:18
     |
@@ -453,34 +455,32 @@ warning: type alias `BoxFuture` is never used
     |
     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
 
-   Compiling ruvio-metadata v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-metadata)
-   Compiling tracing-log v0.2.0
    Compiling thread_local v1.1.10
-warning: `ruvio-auth` (lib) generated 3 warnings (run `cargo fix --lib -p ruvio-auth` to apply 2 suggestions)
-   Compiling x11rb-protocol v0.13.2
    Compiling as-raw-xcb-connection v1.0.1
    Compiling nu-ansi-term v0.50.3
+   Compiling x11rb-protocol v0.13.2
    Compiling tracing-subscriber v0.3.24
+warning: `ruvio-auth` (lib) generated 3 warnings (run `cargo fix --lib -p ruvio-auth` to apply 2 suggestions)
    Compiling atspi-proxies v0.6.0
 warning: `ruvio-usenet` (lib) generated 5 warnings (run `cargo fix --lib -p ruvio-usenet` to apply 1 suggestion)
-   Compiling smithay-client-toolkit v0.19.2
    Compiling tiny-skia v0.11.4
+   Compiling smithay-client-toolkit v0.19.2
    Compiling immutable-chunkmap v2.1.8
    Compiling emath v0.29.1
    Compiling raw-window-handle v0.6.2
-   Compiling ecolor v0.29.1
    Compiling sctk-adwaita v0.10.1
+   Compiling ecolor v0.29.1
    Compiling accesskit_consumer v0.24.3
    Compiling atspi-connection v0.6.0
    Compiling xkbcommon-dl v0.4.2
    Compiling wayland-protocols-plasma v0.3.12
    Compiling calloop v0.14.5
+   Compiling epaint_default_fonts v0.29.1
    Compiling dpi v0.1.2
    Compiling smol_str v0.2.2
    Compiling nohash-hasher v0.2.0
-   Compiling epaint_default_fonts v0.29.1
-   Compiling calloop-wayland-source v0.4.2
    Compiling epaint v0.29.1
+   Compiling calloop-wayland-source v0.4.2
    Compiling accesskit_atspi_common v0.9.3
    Compiling atspi v0.22.0
    Compiling ruvio-app v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-app)
@@ -505,11 +505,11 @@ warning: unused import: `StoreResult`
    |                                                                         ^^^^^^^^^^^
 
 warning: `ruvio-app` (lib) generated 3 warnings (run `cargo fix --lib -p ruvio-app` to apply 3 suggestions)
-   Compiling wayland-protocols-experimental v20250721.0.1
    Compiling wayland-protocols-misc v0.3.12
+   Compiling wayland-protocols-experimental v20250721.0.1
    Compiling smithay-client-toolkit v0.20.0
-   Compiling egui v0.29.1
    Compiling accesskit_unix v0.12.3
+   Compiling egui v0.29.1
    Compiling x11rb v0.13.2
    Compiling winit v0.30.13
    Compiling glutin_glx_sys v0.6.1
@@ -561,7 +561,6 @@ warning: unused imports: `Deserialize` and `Serialize`
    |
    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-   Compiling ruvio-tracking v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-tracking)
 warning: variable does not need to be mutable
    --> crates/ruvio-downloads/src/lib.rs:195:17
     |
@@ -572,6 +571,7 @@ warning: variable does not need to be mutable
     |
     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
 
+   Compiling ruvio-tracking v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-tracking)
 warning: unused import: `anyhow`
  --> crates/ruvio-tracking/src/simkl.rs:5:14
   |
@@ -581,6 +581,8 @@ warning: unused import: `anyhow`
   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
    Compiling ruvio-audiosync v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-audiosync)
+warning: `ruvio-downloads` (lib) generated 2 warnings (run `cargo fix --lib -p ruvio-downloads` to apply 2 suggestions)
+   Compiling ruvio-party v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-party)
 warning: unused import: `anyhow`
   --> crates/ruvio-audiosync/src/vad.rs:10:14
    |
@@ -589,20 +591,8 @@ warning: unused import: `anyhow`
    |
    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-warning: `ruvio-downloads` (lib) generated 2 warnings (run `cargo fix --lib -p ruvio-downloads` to apply 2 suggestions)
-   Compiling ruvio-party v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-party)
 warning: `ruvio-audiosync` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-audiosync` to apply 1 suggestion)
-   Compiling ruvio-updater v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-updater)
    Compiling ruvio-trailer v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-trailer)
-   Compiling ruvio-debrid v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-debrid)
-warning: unused import: `build_magnet`
-  --> crates/ruvio-debrid/src/providers.rs:10:13
-   |
-10 | use super::{build_magnet, select_torrent_file, DebridApi, DebridFile, ResolvedDebridLink};
-   |             ^^^^^^^^^^^^
-   |
-   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
-
 warning: type `ManifestBestVariant` is more private than the item `parse_hls_manifest_body`
    --> crates/ruvio-trailer/src/lib.rs:697:1
     |
@@ -616,9 +606,18 @@ note: but type `ManifestBestVariant` is only usable at visibility `pub(crate)`
     | ^^^^^^^^^^^^^^^^^^^^^^^^^^
     = note: `#[warn(private_interfaces)]` on by default
 
+   Compiling ruvio-updater v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-updater)
 warning: `ruvio-trailer` (lib) generated 1 warning
+   Compiling ruvio-debrid v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-debrid)
+warning: unused import: `build_magnet`
+  --> crates/ruvio-debrid/src/providers.rs:10:13
+   |
+10 | use super::{build_magnet, select_torrent_file, DebridApi, DebridFile, ResolvedDebridLink};
+   |             ^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
    Compiling ruvio-servers v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-servers)
-   Compiling ruvio-desktop v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-desktop)
 warning: unused import: `bail`
   --> crates/ruvio-servers/src/silo.rs:11:22
    |
@@ -627,6 +626,7 @@ warning: unused import: `bail`
    |
    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
+   Compiling ruvio-desktop v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-desktop)
 warning: fields `id` and `name` are never read
    --> crates/ruvio-debrid/src/providers.rs:133:5
     |
@@ -642,9 +642,9 @@ warning: fields `id` and `name` are never read
     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
 
 warning: `ruvio-tracking` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-tracking` to apply 1 suggestion)
+warning: `ruvio-servers` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-servers` to apply 1 suggestion)
 warning: `ruvio-debrid` (lib) generated 2 warnings (run `cargo fix --lib -p ruvio-debrid` to apply 1 suggestion)
 warning: `ruvio-downloads` (lib test) generated 2 warnings (2 duplicates)
-warning: `ruvio-servers` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-servers` to apply 1 suggestion)
 warning: `ruvio-app` (lib test) generated 3 warnings (3 duplicates)
 warning: `ruvio-audiosync` (lib test) generated 1 warning (1 duplicate)
 warning: unused imports: `SubtitleCue`, `cues_to_ass`, and `cues_to_srt`
@@ -745,17 +745,17 @@ warning: unused dependency `async-trait`
    = note: `cargo::unused_dependencies` is set to `warn` by default
 help: consider removing the dependency on `async-trait`
 warning: `ruvio-trailer` (manifest) generated 1 warning
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 17s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 30s
      Running unittests src/lib.rs (target/debug/build/ruvio-addons/112185b98acf23a2/out/ruvio_addons-112185b98acf23a2)
 
 running 10 tests
 test manifest::tests::resolve_relative_logo ... ok
+test manifest::tests::transport_urls ... ok
 test manifest::tests::catalog_urls ... ok
 test manifest::tests::manifest_defaults_and_resources ... ok
-test manifest::tests::transport_urls ... ok
 test meta_parser::tests::embedded_stream_addon_nonprimitive_throws ... ok
-test meta_parser::tests::extraction_and_required_fields ... ok
 test meta_parser::tests::poster_shapes ... ok
+test meta_parser::tests::extraction_and_required_fields ... ok
 test phase1_closure_tests::installed_addon_id_prefixes ... ok
 test stream_parser::tests::parses_direct_and_client_resolve_streams ... ok
 test meta_parser::tests::runtime_minutes_forms ... ok
@@ -780,12 +780,12 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
      Running unittests src/lib.rs (target/debug/build/ruvio-app/cefefe080d6def2c/out/ruvio_app-cefefe080d6def2c)
 
 running 4 tests
-[2m2027-01-01T02:39:59.715122Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
+[2m2027-01-01T02:44:15.363211Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
+[2m2027-01-01T02:44:15.363212Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0mdesktop [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
 test tests::init_logging_is_idempotent ... ok
-[2m2027-01-01T02:39:59.715122Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0mdesktop [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
 test tests::logging_capture_via_local_subscriber ... ok
-test tests::in_memory_app_opens ... ok
 test tests::config_overrides_are_injected_at_open ... ok
+test tests::in_memory_app_opens ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
@@ -811,8 +811,8 @@ test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
 running 8 tests
 test clock::tests::manual_clock_is_usable_through_dyn ... ok
-test clock::tests::system_clock_reports_real_epoch_and_monotonic ... ok
 test clock::tests::manual_clock_set_and_advance ... ok
+test clock::tests::system_clock_reports_real_epoch_and_monotonic ... ok
 test tests::fallback_rewrites_primary_prefix ... ok
 test tests::feature_policy_from_env_map_distribution ... ok
 test tests::runtime_configs_from_env_map_empty_is_defaults ... ok
@@ -850,24 +850,24 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
      Running tests/dispatch.rs (target/debug/build/ruvio-ffi/d0f4858c3b361f7f/out/dispatch-d0f4858c3b361f7f)
 
 running 12 tests
-[2m2027-01-01T02:39:59.726476Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0mdesktop [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
-[2m2027-01-01T02:39:59.726532Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
-[2m2027-01-01T02:39:59.726477Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
-[2m2027-01-01T02:39:59.726550Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
-test create_with_empty_object_config ... ok
+[2m2027-01-01T02:44:15.375695Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0mdesktop [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
+[2m2027-01-01T02:44:15.375739Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
+[2m2027-01-01T02:44:15.375717Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
+[2m2027-01-01T02:44:15.375695Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
 test auth_session_roundtrip ... ok
+test create_with_empty_object_config ... ok
 test auth_save_session_rejects_bad_params ... ok
 test invalid_config_json_returns_null_and_sets_error ... ok
 test null_destroy_and_free_are_no_ops ... ok
-[2m2027-01-01T02:39:59.728134Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
-[2m2027-01-01T02:39:59.728133Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
-[2m2027-01-01T02:39:59.728251Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
+[2m2027-01-01T02:44:15.377386Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
+[2m2027-01-01T02:44:15.377397Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
+[2m2027-01-01T02:44:15.377531Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
 test invoke_error_paths_return_null_with_last_error ... ok
 test health_ok ... ok
 test ping_and_app_info ... ok
 test version_string ... ok
-[2m2027-01-01T02:39:59.729210Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
-[2m2027-01-01T02:39:59.729217Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
+[2m2027-01-01T02:44:15.378600Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
+[2m2027-01-01T02:44:15.378644Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
 test concurrent_invokes_on_one_handle_are_serialized_safely ... ok
 test profiles_state_shape_on_fresh_app ... ok
 test unknown_and_missing_method_error ... ok
@@ -877,8 +877,8 @@ test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
      Running unittests src/lib.rs (target/debug/build/ruvio-library/0b99d5b4e0ed9f2b/out/ruvio_library-0b99d5b4e0ed9f2b)
 
 running 3 tests
-test release_dates::tests::calendar_date_validation ... ok
 test release_dates::tests::epoch_day_known_values ... ok
+test release_dates::tests::calendar_date_validation ... ok
 test release_dates::tests::zoned_and_local_parsing ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
@@ -887,64 +887,49 @@ test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
 running 41 tests
 test library_item_key_parity ... ok
-test library_display_codec_parity ... ok
 test library_initial_status_parity ... ok
 test library_delta_reconcile_parity ... ok
-test library_snapshot_reconcile_parity ... ok
+test library_display_codec_parity ... ok
 test library_sort_options_parity ... ok
+test library_snapshot_reconcile_parity ... ok
 test library_sort_items_parity ... ok
-test library_status_changes_parity ... FAILED
+test library_status_changes_parity ... ok
 test library_vertical_projection_parity ... ok
+test progress_fresher_parity ... ok
 test progress_decode_migration_parity ... ok
 test progress_continue_watching_parity ... ok
-test progress_fresher_parity ... ok
 test progress_identity_keys_parity ... ok
-test progress_identity_upsert_parity ... ok
 test progress_newest_by_key_parity ... ok
+test progress_identity_upsert_parity ... ok
 test progress_normalize_completion_parity ... ok
 test progress_reconcile_keys_parity ... ok
-test progress_resolve_for_video_parity ... ok
 test progress_resume_entry_parity ... ok
+test progress_resolve_for_video_parity ... ok
 test progress_resume_position_parity ... ok
 test watched_aliases_keys_parity ... ok
 test watched_compact_timestamp_parity ... ok
 test progress_seed_guards_parity ... ok
-test progress_snapshot_replace_parity ... ok
 test progress_store_complete_parity ... ok
+test progress_snapshot_replace_parity ... ok
 test watching_aired_parity ... ok
 test watching_completion_parity ... ok
-test watching_days_until_parity ... ok
 test watching_continue_watching_selection_parity ... ok
+test watching_days_until_parity ... ok
 test watching_decide_action_parity ... ok
 test watching_latest_completed_parity ... ok
 test watching_parse_local_date_parity ... ok
 test watching_next_released_after_parity ... ok
 test watching_playback_video_id_parity ... ok
 test watching_released_filter_parity ... ok
-test watching_should_prefer_resume_parity ... ok
 test watching_resume_for_series_parity ... ok
+test watching_should_prefer_resume_parity ... ok
 test with_local_status_truth_table ... ok
-test watching_surface_next_parity ... ok
 test watching_store_threshold_parity ... ok
 test watching_watched_key_parity ... ok
+test watching_surface_next_parity ... ok
 
-failures:
+test result: ok. 41 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
----- library_status_changes_parity stdout ----
-
-thread 'library_status_changes_parity' (11522) panicked at crates/ruvio-library/tests/parity.rs:953:9:
-assertion `left == right` failed: status-changes
-  left: [Object {"contentId": String("tt-m1"), "contentType": String("movie"), "status": String("COMPLETED"), "statusUpdatedAt": Number(5000)}, Object {"contentId": String("tt-s1"), "contentType": String("series"), "status": String("COMPLETED"), "statusUpdatedAt": Number(4000)}, Object {"contentId": String("tt-s3"), "contentType": String("series"), "status": String("COMPLETED"), "statusUpdatedAt": Number(4001)}, Object {"contentId": String("tt-a1"), "contentType": String("anime"), "status": String("WATCHING"), "statusUpdatedAt": Number(700)}]
- right: [Object {"contentId": String("tt-m1"), "contentType": String("movie"), "status": String("completed"), "statusUpdatedAt": Number(5000)}, Object {"contentId": String("tt-s1"), "contentType": String("series"), "status": String("completed"), "statusUpdatedAt": Number(4000)}, Object {"contentId": String("tt-s3"), "contentType": String("series"), "status": String("completed"), "statusUpdatedAt": Number(4001)}, Object {"contentId": String("tt-a1"), "contentType": String("anime"), "status": String("watching"), "statusUpdatedAt": Number(700)}]
-note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
-
-
-failures:
-    library_status_changes_parity
-
-test result: FAILED. 40 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
-
-error: test failed, to rerun pass `-p ruvio-library --test parity`
      Running unittests src/lib.rs (target/debug/build/ruvio-metadata/a4507723fa9c21fd/out/ruvio_metadata-a4507723fa9c21fd)
 
 running 1 test
@@ -960,18 +945,18 @@ test party::tests::code_normalization ... ok
 test party::tests::playback_wire_names ... ok
 test party::tests::shareable_url_rules ... ok
 test stream::tests::magnet_is_not_playable_direct ... ok
+test library::payload_roundtrip_tests::unknown_fields_survive_member_and_payload_round_trips ... ok
 test stream::tests::torrent_scheme_file_idx ... ok
 test tracking::source_tests::effective_source_is_forced_nuvio_even_with_provider_credentials ... ok
 test tracking::source_tests::stored_preference_parses_verbatim_and_is_never_rewritten ... ok
-test library::payload_roundtrip_tests::unknown_fields_survive_member_and_payload_round_trips ... ok
 
 test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
      Running unittests src/lib.rs (target/debug/build/ruvio-net/6edb43a0ef87b75e/out/ruvio_net-6edb43a0ef87b75e)
 
 running 5 tests
-test http_client::redaction_tests::leaves_plain_text_and_clean_urls_unchanged ... ok
 test tests::cooldown_rules ... ok
+test http_client::redaction_tests::leaves_plain_text_and_clean_urls_unchanged ... ok
 test http_client::redaction_tests::masks_userinfo_password_and_secret_params ... ok
 test tests::retry_after_parsing ... ok
 test tests::safe_retry_rules ... ok
@@ -991,8 +976,8 @@ test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 running 5 tests
 test sync::tests::correction_thresholds ... ok
 test sync::tests::expected_position_advances_with_rate ... ok
-test sync::tests::reported_gap_rounds_to_steps ... ok
 test tests::chat_dedupes_by_client_id ... ok
+test sync::tests::reported_gap_rounds_to_steps ... ok
 test tests::clock_keeps_best_sample ... ok
 
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
@@ -1066,7 +1051,7 @@ test sqlite_survives_reopen ... ok
 test contract_sqlite_file ... ok
 test contract_json_file ... ok
 
-test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
 
      Running tests/migration.rs (target/debug/build/ruvio-storage/2823ee181a1eacf0/out/migration-2823ee181a1eacf0)
 
@@ -1077,32 +1062,32 @@ test incomplete_state_blocks_sync_after_restart_on_both_backends ... ok
 test happy_path_completes_and_routes_secrets_to_secure_store ... ok
 test interrupted_import_blocks_sync_across_restart_then_rerun_completes ... ok
 test json_store_imports_into_sqlite ... ok
-test nested_and_url_secrets_never_reach_kv ... ok
 test never_imported_legacy_data_blocks_sync ... ok
+test nested_and_url_secrets_never_reach_kv ... ok
 test secret_classification_uses_segments ... ok
 test partial_crash_mid_write_then_source_delete_rerun_clean ... ok
 test rerun_after_completion_preserves_ruvio_edits ... ok
-test rerun_after_source_change_picks_up_new_values ... ok
 test source_key_deletion_and_rename_reconcile_without_touching_ruvio_data ... ok
+test rerun_after_source_change_picks_up_new_values ... ok
 test unmapped_store_blocks_completeness_g3 ... ok
 
-test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
 
      Running tests/rehydrate.rs (target/debug/build/ruvio-storage/bcb1821e403042b0/out/rehydrate-bcb1821e403042b0)
 
 running 4 tests
 test wrapper_put_extracts_secrets_and_get_restores ... ok
 test missing_secret_behind_marker_is_a_read_error ... ok
-test import_restart_read_round_trip_is_lossless ... ok
 test ruvio_deleted_items_stay_deleted_across_restart_and_rerun ... ok
+test import_restart_read_round_trip_is_lossless ... ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
      Running unittests src/lib.rs (target/debug/build/ruvio-subtitles/0dd2ca11b5d3ebc6/out/ruvio_subtitles-0dd2ca11b5d3ebc6)
 
 running 26 tests
-test format::tests::detect_kotlin_rules ... ok
 test format::tests::detects_formats ... ok
+test format::tests::detect_kotlin_rules ... ok
 test format::tests::parses_ass_dialogue ... ok
 test format::tests::cue_text_entities_and_tags ... ok
 test format::tests::ass_custom_format_overrides_and_default_end ... ok
@@ -1116,33 +1101,33 @@ test format::tests::vtt_metadata_blocks_and_cue_ids ... ok
 test phase1_closure_tests::format_timestamp_cases ... ok
 test phase1_closure_tests::group_by_language_groups ... ok
 test phase1_closure_tests::subtitle_sidecar_name_cases ... ok
-test tests::language_normalization ... ok
 test tests::language_labels_kotlin_semantics ... ok
+test tests::language_normalization ... ok
 test phase1_closure_tests::pick_preferred_subtitle_selection ... ok
+test tests::parse_addon_subtitles_non_primitive_aborts ... ok
 test tests::language_normalization_kotlin_semantics ... ok
 test tests::parse_addon_subtitles_kotlin_semantics ... ok
-test tests::parse_addon_subtitles_non_primitive_aborts ... ok
 test tests::parses_addon_subtitles ... ok
 test tests::subtitle_requests_skip_server_items ... ok
 test tests::sdh_stripping ... ok
 test tests::video_hash_opensubtitles_vectors ... ok
 test format::tests::ttml_parsing ... ok
 
-test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
 
      Running tests/offline.rs (target/debug/build/ruvio-subtitles/b67168332bf112d3/out/offline-b67168332bf112d3)
 
 running 8 tests
 test downloader_bytes_and_http_error ... ok
 test downloader_to_file_error_leaves_no_file ... ok
-test loader_malformed_json_and_connect_error_are_empty ... ok
 test loader_http_error_isolates_request ... ok
+test loader_malformed_json_and_connect_error_are_empty ... ok
 test loader_timeout_is_empty_and_others_still_return ... ok
 test loader_success_flattens_in_request_order ... ok
-test loopback_real_client_loader_and_downloader ... ok
 test downloader_to_file_writes_parents_and_overwrites ... ok
+test loopback_real_client_loader_and_downloader ... ok
 
-test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
      Running tests/parity.rs (target/debug/build/ruvio-subtitles/4da24b7192d76b4e/out/parity-4da24b7192d76b4e)
 
@@ -1156,8 +1141,8 @@ test extras_stream_playback_filename_parity ... ok
 test language_labels_parity ... ok
 test addon_subtitles_parity ... ok
 test language_matches_parity ... ok
-test language_normalize_parity ... ok
 test language_available_parity ... ok
+test language_normalize_parity ... ok
 test video_hash_parity ... ok
 test cues_parity ... ok
 
@@ -1179,10 +1164,10 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
      Running tests/gate.rs (target/debug/build/ruvio-sync/f0e5961414ac13f8/out/gate-f0e5961414ac13f8)
 
 running 4 tests
+test failed_migration_blocks_pushes ... ok
+test marker_in_outgoing_payload_is_refused_before_network ... ok
 test incomplete_migration_blocks_pushes_with_typed_error ... ok
 test unimported_legacy_data_blocks_push_without_marker ... ok
-test marker_in_outgoing_payload_is_refused_before_network ... ok
-test failed_migration_blocks_pushes ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
@@ -1206,15 +1191,15 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
      Running unittests src/lib.rs (target/debug/build/ruvio-ui/7f2b3def478c98e6/out/ruvio_ui-7f2b3def478c98e6)
 
 running 12 tests
-test nav::tests::tab_names_round_trip ... ok
-test format::tests::formats ... ok
 test nav::tests::route_chrome_rules ... ok
-test state::tests::downloads_prefers_library_tab ... ok
+test format::tests::formats ... ok
+test nav::tests::tab_names_round_trip ... ok
 test state::tests::single_top_dedupes ... ok
 test state::tests::stacks_preserved_across_tabs ... ok
+test theme::tests::amoled_forces_black_background ... ok
+test state::tests::downloads_prefers_library_tab ... ok
 test theme::tests::breakpoints_classify ... ok
 test theme::tests::palettes_match_kotlin_hex ... ok
-test theme::tests::amoled_forces_black_background ... ok
 test viewmodel::tests::card_from_preview ... ok
 test viewmodel::tests::continue_watching_fraction_and_remaining ... ok
 test viewmodel::tests::detail_meta_line ... ok
@@ -1252,7 +1237,7 @@ test urls::tests::validates_hosts ... ok
 test languages::tests::title_scan_finds_languages ... ok
 test protocol::tests::matches_episode_titles ... ok
 
-test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
 
    Doc-tests ruvio_addons
 
@@ -1416,5 +1401,3 @@ running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-error: 1 target failed:
-    `-p ruvio-library --test parity`
