@@ -51,266 +51,266 @@ warning: unused field `rust-version` in `workspace.package`
 help: consider removing the field `workspace.package.rust-version`
 warning: workspace (manifest) generated 7 warnings
  Downloading crates ...
-  Downloaded ab_glyph_rasterizer v0.1.10
-  Downloaded gpu-descriptor-types v0.2.0
-  Downloaded crypto-common v0.1.7
-  Downloaded phf_shared v0.11.3
-  Downloaded hex v0.4.3
-  Downloaded hexf-parse v0.2.1
-  Downloaded serde_repr v0.1.21
-  Downloaded scraper v0.22.0
-  Downloaded hashbrown v0.15.5
-  Downloaded hashbrown v0.17.2
-  Downloaded futures-macro v0.3.34
-  Downloaded generic-array v0.14.7
-  Downloaded precomputed-hash v0.1.1
-  Downloaded accesskit_consumer v0.24.3
-  Downloaded accesskit_atspi_common v0.9.3
-  Downloaded arrayvec v0.7.9
-  Downloaded ab_glyph v0.2.33
-  Downloaded accesskit v0.16.3
-  Downloaded event-listener v5.4.2
-  Downloaded indexmap v2.15.0
-  Downloaded lazy_static v1.5.1
-  Downloaded lazycell v1.3.0
-  Downloaded phf_generator v0.11.3
-  Downloaded piper v0.2.5
-  Downloaded home v0.5.12
-  Downloaded md5 v0.7.0
-  Downloaded nohash-hasher v0.2.0
-  Downloaded phf_codegen v0.11.3
-  Downloaded proc-macro-crate v3.5.0
-  Downloaded async-executor v1.14.1
-  Downloaded async-channel v2.5.0
-  Downloaded phf v0.11.3
-  Downloaded ppv-lite86 v0.2.21
-  Downloaded rand_chacha v0.3.1
-  Downloaded atspi-connection v0.6.0
-  Downloaded owned_ttf_parser v0.25.3
-  Downloaded parking_lot_core v0.9.12
-  Downloaded profiling v1.0.18
-  Downloaded byteorder-lite v0.1.0
-  Downloaded data-encoding v2.12.0
-  Downloaded concurrent-queue v2.5.0
-  Downloaded atspi-proxies v0.6.0
-  Downloaded async-fs v2.3.0
-  Downloaded blocking v1.7.0
-  Downloaded cpufeatures v0.2.17
-  Downloaded cssparser v0.34.0
-  Downloaded mac v0.1.1
-  Downloaded miniz_oxide v0.8.9
-  Downloaded new_debug_unreachable v1.0.6
-  Downloaded parking v2.2.1
-  Downloaded relative-path v1.9.3
-  Downloaded ident_case v1.0.1
-  Downloaded crossbeam-utils v0.8.23
-  Downloaded async-io v2.7.0
-  Downloaded atspi-common v0.6.0
-  Downloaded cssparser-macros v0.6.1
-  Downloaded termcolor v1.4.1
-  Downloaded bit-vec v0.7.0
-  Downloaded convert_case v0.6.0
-  Downloaded gpu-alloc v0.6.2
-  Downloaded bytemuck_derive v1.12.1
-  Downloaded byteorder v1.5.1
-  Downloaded glow v0.13.1
-  Downloaded wayland-cursor v0.31.14
-  Downloaded zbus-lockstep v0.4.4
-  Downloaded accesskit_winit v0.22.4
-  Downloaded async-lock v3.5.0
-  Downloaded errno v0.3.15
+  Downloaded document-features v0.2.12
   Downloaded as-raw-xcb-connection v1.0.1
-  Downloaded block-buffer v0.10.4
-  Downloaded ego-tree v0.10.0
-  Downloaded fxhash v0.2.1
-  Downloaded getrandom v0.3.4
-  Downloaded glutin-winit v0.5.0
-  Downloaded glow v0.14.2
-  Downloaded toml_datetime v1.1.3+spec-1.1.0
-  Downloaded dpi v0.1.2
-  Downloaded gethostname v1.1.0
-  Downloaded bytemuck v1.25.2
+  Downloaded egui_glow v0.29.1
+  Downloaded async-broadcast v0.7.2
+  Downloaded accesskit_winit v0.22.4
+  Downloaded aho-corasick v1.1.5
+  Downloaded arrayref v0.3.9
+  Downloaded ab_glyph v0.2.33
   Downloaded clang-sys v1.9.1
-  Downloaded equivalent v1.0.3
-  Downloaded fnv v1.0.7
-  Downloaded codespan-reporting v0.11.1
-  Downloaded fdeflate v0.3.7
+  Downloaded accesskit v0.16.3
   Downloaded calloop v0.14.5
-  Downloaded calloop-wayland-source v0.4.2
-  Downloaded cexpr v0.6.0
-  Downloaded enumflags2 v0.7.12
-  Downloaded gpu-descriptor v0.3.2
-  Downloaded tokio-tungstenite v0.26.2
-  Downloaded endi v1.1.1
-  Downloaded derive_more v0.99.20
   Downloaded cfg_aliases v0.1.1
+  Downloaded calloop v0.13.0
+  Downloaded accesskit_unix v0.12.3
+  Downloaded block-buffer v0.10.4
+  Downloaded calloop-wayland-source v0.3.0
+  Downloaded calloop-wayland-source v0.4.2
+  Downloaded arrayvec v0.7.9
+  Downloaded cexpr v0.6.0
+  Downloaded accesskit_atspi_common v0.9.3
+  Downloaded ash v0.38.0+1.3.281
+  Downloaded gethostname v1.1.0
+  Downloaded byteorder-lite v0.1.0
+  Downloaded glutin_glx_sys v0.6.1
+  Downloaded bit-set v0.6.0
+  Downloaded byteorder v1.5.1
+  Downloaded gpu-alloc-types v0.3.1
+  Downloaded async-io v2.7.0
+  Downloaded async-task v4.8.0
+  Downloaded cssparser-macros v0.6.1
+  Downloaded endi v1.1.1
+  Downloaded glutin v0.32.3
+  Downloaded async-channel v2.5.0
+  Downloaded cssparser v0.34.0
+  Downloaded dpi v0.1.2
+  Downloaded futures-macro v0.3.34
+  Downloaded getrandom v0.3.4
+  Downloaded type-map v0.5.1
+  Downloaded bytemuck_derive v1.12.1
+  Downloaded string_cache_codegen v0.5.4
+  Downloaded cursor-icon v1.2.0
   Downloaded gl_generator v0.14.0
+  Downloaded glow v0.14.2
+  Downloaded atspi v0.22.0
+  Downloaded atspi-proxies v0.6.0
+  Downloaded atspi-connection v0.6.0
+  Downloaded egui-winit v0.29.1
+  Downloaded termcolor v1.4.1
+  Downloaded utf-8 v0.7.6
+  Downloaded bytemuck v1.25.2
+  Downloaded convert_case v0.6.0
+  Downloaded futures-io v0.3.34
+  Downloaded foldhash v0.1.5
+  Downloaded glutin_egl_sys v0.7.1
+  Downloaded ab_glyph_rasterizer v0.1.10
+  Downloaded generic-array v0.14.7
+  Downloaded codespan-reporting v0.11.1
+  Downloaded fxhash v0.2.1
+  Downloaded glutin-winit v0.5.0
+  Downloaded emath v0.29.1
+  Downloaded enumflags2 v0.7.12
+  Downloaded cpufeatures v0.2.17
+  Downloaded futures-lite v2.7.0
+  Downloaded async-executor v1.14.1
+  Downloaded data-encoding v2.12.0
   Downloaded digest v0.10.7
   Downloaded ecolor v0.29.1
-  Downloaded glob v0.3.4
-  Downloaded glutin_glx_sys v0.6.1
-  Downloaded renderdoc-sys v1.1.0
-  Downloaded strict-num v0.1.1
-  Downloaded string_cache_codegen v0.5.4
-  Downloaded tiny-skia-path v0.11.4
-  Downloaded accesskit_unix v0.12.3
-  Downloaded futf v0.1.5
-  Downloaded matchers v0.2.0
-  Downloaded gpu-alloc-types v0.3.1
-  Downloaded calloop-wayland-source v0.3.0
-  Downloaded atspi v0.22.0
-  Downloaded glutin_egl_sys v0.7.1
-  Downloaded which v4.4.2
-  Downloaded xkbcommon-dl v0.4.2
-  Downloaded async-broadcast v0.7.2
-  Downloaded dlib v0.5.3
-  Downloaded downcast-rs v1.2.1
-  Downloaded enumflags2_derive v0.7.12
-  Downloaded memoffset v0.9.1
-  Downloaded xcursor v0.3.12
-  Downloaded aho-corasick v1.1.5
-  Downloaded either v1.19.0
-  Downloaded xdg-home v1.3.0
-  Downloaded bit-set v0.6.0
-  Downloaded egui-winit v0.29.1
-  Downloaded foldhash v0.1.5
-  Downloaded dtoa-short v0.3.5
-  Downloaded tendril v0.4.3
-  Downloaded async-task v4.8.0
-  Downloaded xkeysym v0.2.1
-  Downloaded arboard v3.7.0
-  Downloaded emath v0.29.1
-  Downloaded jobserver v0.1.36
-  Downloaded wgpu-types v22.0.0
-  Downloaded zbus_xml v4.0.0
-  Downloaded zvariant_utils v2.1.0
-  Downloaded fastrand v2.5.0
-  Downloaded cursor-icon v1.2.0
-  Downloaded sha1 v0.10.7
-  Downloaded wayland-client v0.31.15
-  Downloaded zbus_macros v4.4.0
-  Downloaded document-features v0.2.12
-  Downloaded dtoa v1.0.11
-  Downloaded egui_glow v0.29.1
-  Downloaded epaint v0.29.1
-  Downloaded zvariant_derive v4.2.0
-  Downloaded arrayref v0.3.9
-  Downloaded futures-lite v2.7.0
-  Downloaded event-listener-strategy v0.5.4
-  Downloaded zbus_names v3.0.0
-  Downloaded getopts v0.2.24
-  Downloaded futures-io v0.3.34
-  Downloaded siphasher v1.0.6
-  Downloaded egui-wgpu v0.29.1
-  Downloaded wayland-protocols-experimental v20250721.0.1
-  Downloaded wayland-protocols-wlr v0.3.12
-  Downloaded x11-dl v2.21.0
-  Downloaded calloop v0.13.0
-  Downloaded tungstenite v0.26.2
-  Downloaded eframe v0.29.1
-  Downloaded glutin v0.32.3
-  Downloaded toml_parser v1.1.7+spec-1.1.0
-  Downloaded wayland-protocols-plasma v0.3.12
-  Downloaded wayland-protocols v0.32.13
-  Downloaded smol_str v0.2.2
-  Downloaded zvariant v4.2.0
-  Downloaded scopeguard v1.2.0
-  Downloaded ash v0.38.0+1.3.281
-  Downloaded x11rb v0.13.2
-  Downloaded bindgen v0.69.5
-  Downloaded egui v0.29.1
-  Downloaded match_token v0.1.0
-  Downloaded wayland-csd-frame v0.3.0
-  Downloaded wgpu-core v22.1.0
-  Downloaded ordered-stream v0.2.1
-  Downloaded static_assertions v1.1.0
-  Downloaded winit v0.30.13
-  Downloaded epaint_default_fonts v0.29.1
-  Downloaded wayland-sys v0.31.11
-  Downloaded zbus-lockstep-macros v0.4.4
-  Downloaded rustc-hash v1.1.0
-  Downloaded lock_api v0.4.14
-  Downloaded markup5ever v0.14.1
-  Downloaded phf_macros v0.11.3
-  Downloaded string_cache v0.8.9
-  Downloaded unicode-xid v0.2.6
-  Downloaded webpki-roots v0.26.11
-  Downloaded polling v3.12.0
-  Downloaded type-map v0.5.1
-  Downloaded thread_local v1.1.10
-  Downloaded sha2 v0.10.9
-  Downloaded servo_arc v0.4.3
-  Downloaded web-time v1.1.0
-  Downloaded nu-ansi-term v0.50.3
-  Downloaded parking_lot v0.12.5
-  Downloaded shlex v1.3.0
-  Downloaded smithay-clipboard v0.7.3
-  Downloaded spirv v0.3.0+sdk-1.3.268.0
-  Downloaded wayland-protocols-misc v0.3.12
-  Downloaded libloading v0.8.9
-  Downloaded rand_chacha v0.9.0
-  Downloaded scoped-tls v1.0.1
-  Downloaded minimal-lexical v0.2.1
-  Downloaded immutable-chunkmap v2.1.8
-  Downloaded prettyplease v0.2.37
-  Downloaded tracing-log v0.2.0
-  Downloaded utf-8 v0.7.6
-  Downloaded khronos-egl v6.0.0
-  Downloaded memmap2 v0.9.12
-  Downloaded rand_core v0.6.4
-  Downloaded rand_core v0.9.5
-  Downloaded rquickjs-macro v0.9.0
-  Downloaded litrs v1.1.0
-  Downloaded thiserror-impl v1.0.69
-  Downloaded wayland-scanner v0.31.11
-  Downloaded selectors v0.26.0
-  Downloaded thiserror v1.0.69
-  Downloaded raw-window-handle v0.6.2
-  Downloaded rquickjs v0.9.0
-  Downloaded sharded-slab v0.1.7
-  Downloaded sctk-adwaita v0.10.1
-  Downloaded rand v0.9.5
-  Downloaded html5ever v0.29.1
-  Downloaded nom v7.1.3
-  Downloaded toml_edit v0.25.22+spec-1.1.0
-  Downloaded webbrowser v1.2.9
-  Downloaded rand v0.8.8
-  Downloaded typenum v1.20.1
-  Downloaded xml-rs v0.8.29
-  Downloaded wayland-backend v0.3.17
-  Downloaded png v0.18.1
-  Downloaded rquickjs-core v0.9.0
-  Downloaded unicode-segmentation v1.14.0
-  Downloaded smithay-client-toolkit v0.20.0
+  Downloaded ego-tree v0.10.0
+  Downloaded errno v0.3.15
+  Downloaded fdeflate v0.3.7
+  Downloaded gpu-descriptor v0.3.2
   Downloaded itertools v0.12.1
-  Downloaded quick-xml v0.30.0
-  Downloaded smithay-client-toolkit v0.19.2
-  Downloaded zbus v4.4.0
-  Downloaded regex v1.13.2
-  Downloaded wgpu v22.1.0
-  Downloaded moxcms v0.8.2
-  Downloaded winnow v1.0.5
-  Downloaded quick-xml v0.41.0
-  Downloaded tracing-subscriber v0.3.24
-  Downloaded ttf-parser v0.25.1
-  Downloaded unicode-width v0.2.3
-  Downloaded tiny-skia v0.11.4
-  Downloaded syn v2.0.119
-  Downloaded unicode-width v0.1.14
+  Downloaded servo_arc v0.4.3
+  Downloaded dtoa-short v0.3.5
+  Downloaded enumflags2_derive v0.7.12
+  Downloaded either v1.19.0
+  Downloaded crossbeam-utils v0.8.23
+  Downloaded derive_more v0.99.20
+  Downloaded glow v0.13.1
+  Downloaded hex v0.4.3
+  Downloaded libloading v0.8.9
+  Downloaded event-listener v5.4.2
+  Downloaded regex-automata v0.4.19
+  Downloaded event-listener-strategy v0.5.4
+  Downloaded bindgen v0.69.5
+  Downloaded eframe v0.29.1
   Downloaded wgpu-hal v22.0.0
-  Downloaded image v0.25.10
+  Downloaded arboard v3.7.0
+  Downloaded epaint v0.29.1
+  Downloaded accesskit_consumer v0.24.3
+  Downloaded smithay-client-toolkit v0.19.2
+  Downloaded wayland-backend v0.3.17
+  Downloaded epaint_default_fonts v0.29.1
+  Downloaded home v0.5.12
+  Downloaded async-fs v2.3.0
+  Downloaded wayland-csd-frame v0.3.0
+  Downloaded wgpu-types v22.0.0
+  Downloaded equivalent v1.0.3
+  Downloaded atspi-common v0.6.0
+  Downloaded dlib v0.5.3
+  Downloaded dtoa v1.0.11
+  Downloaded getopts v0.2.24
+  Downloaded owned_ttf_parser v0.25.3
+  Downloaded wayland-scanner v0.31.11
+  Downloaded gpu-alloc v0.6.2
+  Downloaded html5ever v0.29.1
+  Downloaded tungstenite v0.26.2
+  Downloaded bit-vec v0.7.0
+  Downloaded downcast-rs v1.2.1
+  Downloaded fnv v1.0.7
+  Downloaded glob v0.3.4
+  Downloaded hashbrown v0.15.5
+  Downloaded immutable-chunkmap v2.1.8
+  Downloaded phf_shared v0.11.3
+  Downloaded unicode-width v0.1.14
+  Downloaded unicode-width v0.2.3
+  Downloaded wayland-protocols v0.32.13
+  Downloaded futf v0.1.5
+  Downloaded async-lock v3.5.0
+  Downloaded blocking v1.7.0
+  Downloaded concurrent-queue v2.5.0
+  Downloaded fastrand v2.5.0
+  Downloaded khronos-egl v6.0.0
+  Downloaded thread_local v1.1.10
+  Downloaded which v4.4.2
+  Downloaded xkeysym v0.2.1
+  Downloaded crypto-common v0.1.7
+  Downloaded tiny-skia-path v0.11.4
+  Downloaded egui v0.29.1
+  Downloaded wayland-sys v0.31.11
+  Downloaded parking_lot_core v0.9.12
+  Downloaded markup5ever v0.14.1
+  Downloaded miniz_oxide v0.8.9
+  Downloaded minimal-lexical v0.2.1
+  Downloaded sharded-slab v0.1.7
+  Downloaded webpki-roots v0.26.11
+  Downloaded xml-rs v0.8.29
+  Downloaded hashbrown v0.17.2
+  Downloaded mac v0.1.1
   Downloaded nix v0.29.0
+  Downloaded nohash-hasher v0.2.0
+  Downloaded phf v0.11.3
+  Downloaded ppv-lite86 v0.2.21
+  Downloaded spirv v0.3.0+sdk-1.3.268.0
+  Downloaded tracing-subscriber v0.3.24
+  Downloaded wayland-protocols-experimental v20250721.0.1
+  Downloaded wayland-protocols-misc v0.3.12
+  Downloaded wayland-protocols-plasma v0.3.12
+  Downloaded webbrowser v1.2.9
+  Downloaded x11rb v0.13.2
+  Downloaded xkbcommon-dl v0.4.2
+  Downloaded litrs v1.1.0
+  Downloaded regex v1.13.2
+  Downloaded relative-path v1.9.3
+  Downloaded tiny-skia v0.11.4
+  Downloaded toml_parser v1.1.7+spec-1.1.0
+  Downloaded wayland-cursor v0.31.14
+  Downloaded xdg-home v1.3.0
+  Downloaded zbus_names v3.0.0
+  Downloaded egui-wgpu v0.29.1
+  Downloaded jobserver v0.1.36
+  Downloaded rand v0.9.5
+  Downloaded rand_core v0.9.5
+  Downloaded shlex v1.3.0
+  Downloaded thiserror v1.0.69
+  Downloaded tokio-tungstenite v0.26.2
+  Downloaded toml_edit v0.25.22+spec-1.1.0
+  Downloaded zbus-lockstep-macros v0.4.4
+  Downloaded zvariant v4.2.0
+  Downloaded indexmap v2.15.0
+  Downloaded new_debug_unreachable v1.0.6
+  Downloaded prettyplease v0.2.37
+  Downloaded pxfm v0.2.5
+  Downloaded quick-xml v0.30.0
+  Downloaded rustc-hash v1.1.0
+  Downloaded winnow v1.0.5
+  Downloaded lazy_static v1.5.1
+  Downloaded zbus v4.4.0
+  Downloaded zvariant_derive v4.2.0
+  Downloaded zvariant_utils v2.1.0
+  Downloaded hexf-parse v0.2.1
+  Downloaded lazycell v1.3.0
+  Downloaded wayland-client v0.31.15
+  Downloaded wgpu-core v22.1.0
+  Downloaded wgpu v22.1.0
+  Downloaded match_token v0.1.0
+  Downloaded nu-ansi-term v0.50.3
+  Downloaded zbus-lockstep v0.4.4
+  Downloaded scopeguard v1.2.0
+  Downloaded serde_repr v0.1.21
+  Downloaded unicode-segmentation v1.14.0
+  Downloaded md5 v0.7.0
+  Downloaded renderdoc-sys v1.1.0
+  Downloaded ident_case v1.0.1
+  Downloaded zbus_macros v4.4.0
+  Downloaded web-time v1.1.0
+  Downloaded rand_chacha v0.3.1
+  Downloaded siphasher v1.0.6
+  Downloaded x11rb-protocol v0.13.2
+  Downloaded xcursor v0.3.12
+  Downloaded wayland-protocols-wlr v0.3.12
+  Downloaded unicode-xid v0.2.6
+  Downloaded gpu-descriptor-types v0.2.0
+  Downloaded matchers v0.2.0
+  Downloaded memoffset v0.9.1
+  Downloaded khronos_api v3.1.0
+  Downloaded image v0.25.10
+  Downloaded sha1 v0.10.7
+  Downloaded toml_datetime v1.1.3+spec-1.1.0
+  Downloaded ordered-stream v0.2.1
+  Downloaded precomputed-hash v0.1.1
+  Downloaded scoped-tls v1.0.1
+  Downloaded phf_generator v0.11.3
+  Downloaded profiling v1.0.18
+  Downloaded phf_macros v0.11.3
+  Downloaded x11-dl v2.21.0
+  Downloaded parking v2.2.1
+  Downloaded phf_codegen v0.11.3
+  Downloaded piper v0.2.5
+  Downloaded strict-num v0.1.1
+  Downloaded rand_chacha v0.9.0
+  Downloaded rquickjs v0.9.0
+  Downloaded selectors v0.26.0
+  Downloaded tracing-log v0.2.0
+  Downloaded polling v3.12.0
+  Downloaded sha2 v0.10.9
+  Downloaded smithay-clipboard v0.7.3
+  Downloaded lock_api v0.4.14
+  Downloaded rand_core v0.6.4
+  Downloaded raw-window-handle v0.6.2
+  Downloaded string_cache v0.8.9
+  Downloaded tendril v0.4.3
+  Downloaded thiserror-impl v1.0.69
+  Downloaded memmap2 v0.9.12
+  Downloaded parking_lot v0.12.5
+  Downloaded rand v0.8.8
+  Downloaded rquickjs-macro v0.9.0
+  Downloaded scraper v0.22.0
+  Downloaded sctk-adwaita v0.10.1
+  Downloaded png v0.18.1
+  Downloaded typenum v1.20.1
+  Downloaded rquickjs-core v0.9.0
+  Downloaded moxcms v0.8.2
+  Downloaded nom v7.1.3
+  Downloaded quick-xml v0.41.0
+  Downloaded syn v2.0.119
+  Downloaded smol_str v0.2.2
   Downloaded regex-syntax v0.8.12
+  Downloaded static_assertions v1.1.0
+  Downloaded zbus_xml v4.0.0
   Downloaded rustix v0.38.44
   Downloaded rustix v1.1.7
-  Downloaded x11rb-protocol v0.13.2
+  Downloaded winit v0.30.13
   Downloaded naga v22.1.0
-  Downloaded khronos_api v3.1.0
-  Downloaded regex-automata v0.4.19
   Downloaded rquickjs-sys v0.9.0
-  Downloaded pxfm v0.2.5
+  Downloaded smithay-client-toolkit v0.20.0
   Downloaded linux-raw-sys v0.4.15
   Downloaded linux-raw-sys v0.12.1
+  Downloaded ttf-parser v0.25.1
+  Downloaded proc-macro-crate v3.5.0
    Compiling cfg-if v1.0.5
    Compiling libc v0.2.192
    Compiling memchr v2.8.4
@@ -321,12 +321,12 @@ warning: workspace (manifest) generated 7 warnings
    Compiling once_cell v1.21.4
    Compiling serde_core v1.0.230
    Compiling tracing-core v0.1.37
-   Compiling itoa v1.0.19
    Compiling futures-core v0.3.34
+   Compiling itoa v1.0.19
    Compiling tracing v0.1.45
    Compiling slab v0.4.12
-   Compiling bytes v1.12.2
    Compiling futures-io v0.3.34
+   Compiling bytes v1.12.2
    Compiling stable_deref_trait v1.2.1
    Compiling zerofrom v0.1.8
    Compiling futures-sink v0.3.34
@@ -335,6 +335,7 @@ warning: workspace (manifest) generated 7 warnings
    Compiling futures-macro v0.3.34
    Compiling atomic-waker v1.1.2
    Compiling futures-task v0.3.34
+   Compiling zerovec v0.11.9
    Compiling getrandom v0.2.17
    Compiling getrandom v0.4.4
    Compiling mio v1.2.6
@@ -343,7 +344,6 @@ warning: workspace (manifest) generated 7 warnings
    Compiling serde v1.0.230
    Compiling tokio v1.55.1
    Compiling serde_json v1.0.158
-   Compiling zerovec v0.11.9
    Compiling percent-encoding v2.3.2
    Compiling tinystr v0.8.5
    Compiling num-traits v0.2.19
@@ -359,23 +359,23 @@ warning: workspace (manifest) generated 7 warnings
    Compiling icu_provider v2.4.0
    Compiling adler2 v2.0.1
    Compiling crc32fast v1.5.6
-   Compiling icu_normalizer_data v2.4.0
    Compiling icu_properties_data v2.4.0
+   Compiling icu_normalizer_data v2.4.0
    Compiling zeroize v1.9.2
-   Compiling icu_properties v2.4.0
-   Compiling rustls-pki-types v1.16.0
    Compiling icu_normalizer v2.4.0
+   Compiling rustls-pki-types v1.16.0
+   Compiling icu_properties v2.4.0
    Compiling anyhow v1.0.105
    Compiling miniz_oxide v0.9.1
    Compiling http v1.6.0
-   Compiling idna_adapter v1.2.2
    Compiling flate2 v1.2.0
+   Compiling idna_adapter v1.2.2
    Compiling form_urlencoded v1.2.3
-   Compiling iana-time-zone v0.1.65
    Compiling untrusted v0.9.0
-   Compiling chrono v0.4.46
-   Compiling thiserror v2.0.30
+   Compiling iana-time-zone v0.1.65
    Compiling ring v0.17.14
+   Compiling thiserror v2.0.30
+   Compiling chrono v0.4.46
    Compiling idna v1.1.0
    Compiling url v2.5.9
    Compiling rustls-webpki v0.103.17
@@ -384,10 +384,10 @@ warning: workspace (manifest) generated 7 warnings
    Compiling subtle v2.6.1
    Compiling zerocopy v0.8.66
    Compiling sync_wrapper v1.0.3
-   Compiling rustls v0.23.49
-   Compiling try-lock v0.2.5
    Compiling tower-service v0.3.3
+   Compiling try-lock v0.2.5
    Compiling want v0.3.2
+   Compiling rustls v0.23.49
    Compiling webpki-roots v1.0.12
    Compiling compression-core v0.4.34
    Compiling compression-codecs v0.4.52
@@ -396,21 +396,21 @@ warning: workspace (manifest) generated 7 warnings
    Compiling tower-layer v0.3.3
    Compiling ipnet v2.12.3
    Compiling base64 v0.23.1
-   Compiling tower v0.5.3
    Compiling hyper-util v0.1.23
+   Compiling tower v0.5.3
    Compiling async-compression v0.4.58
    Compiling http-body-util v0.1.5
    Compiling tokio-util v0.7.20
    Compiling ryu v1.0.24
    Compiling serde_urlencoded v0.7.1
    Compiling tokio-rustls v0.26.6
-   Compiling hyper-rustls v0.27.11
    Compiling tower-http v0.6.11
+   Compiling hyper-rustls v0.27.11
    Compiling uuid v1.30.1
    Compiling base64 v0.22.1
-   Compiling ruvio-models v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-models)
-   Compiling reqwest v0.12.28
    Compiling ahash v0.8.17
+   Compiling reqwest v0.12.28
+   Compiling ruvio-models v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-models)
    Compiling syn v2.0.119
    Compiling generic-array v0.14.7
    Compiling ruvio-config v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-config)
@@ -422,17 +422,17 @@ warning: workspace (manifest) generated 7 warnings
    Compiling fallible-streaming-iterator v0.1.9
    Compiling cpufeatures v0.2.17
    Compiling libloading v0.8.9
-   Compiling rusqlite v0.31.0
    Compiling ruvio-net v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-net)
+   Compiling rusqlite v0.31.0
    Compiling crypto-common v0.1.7
    Compiling block-buffer v0.10.4
-   Compiling digest v0.10.7
    Compiling ppv-lite86 v0.2.21
+   Compiling digest v0.10.7
    Compiling sha1 v0.10.7
    Compiling ruvio-storage v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-storage)
    Compiling rustix v1.1.7
    Compiling aho-corasick v1.1.5
-   Compiling linux-raw-sys v0.12.1
+   Compiling regex-syntax v0.8.12
 warning: type `Manifest` is more private than the item `load_manifest`
    --> crates/ruvio-storage/src/migration.rs:626:1
     |
@@ -461,32 +461,32 @@ note: but type `Manifest` is only usable at visibility `pub(self)`
 622 | struct Manifest {
     | ^^^^^^^^^^^^^^^
 
-   Compiling regex-syntax v0.8.12
+   Compiling linux-raw-sys v0.12.1
    Compiling regex-automata v0.4.19
 warning: `ruvio-storage` (lib) generated 2 warnings
-   Compiling parking v2.2.1
-   Compiling hashbrown v0.17.2
    Compiling winnow v1.0.5
    Compiling equivalent v1.0.3
-   Compiling indexmap v2.15.0
-   Compiling utf-8 v0.7.6
-   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling parking v2.2.1
+   Compiling hashbrown v0.17.2
    Compiling toml_parser v1.1.7+spec-1.1.0
-   Compiling getrandom v0.3.4
-   Compiling event-listener v5.4.2
+   Compiling indexmap v2.15.0
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling utf-8 v0.7.6
    Compiling toml_edit v0.25.22+spec-1.1.0
+   Compiling getrandom v0.3.4
    Compiling regex v1.13.2
    Compiling proc-macro-crate v3.5.0
+   Compiling event-listener v5.4.2
    Compiling event-listener-strategy v0.5.4
-   Compiling siphasher v1.0.6
    Compiling rand_core v0.9.5
-   Compiling phf_shared v0.11.3
+   Compiling siphasher v1.0.6
    Compiling rand_chacha v0.9.0
+   Compiling phf_shared v0.11.3
    Compiling rand_core v0.6.4
-   Compiling data-encoding v2.12.0
    Compiling rand v0.9.5
-   Compiling rand v0.8.8
+   Compiling data-encoding v2.12.0
    Compiling tungstenite v0.26.2
+   Compiling rand v0.8.8
    Compiling async-lock v3.5.0
    Compiling dlib v0.5.3
    Compiling webpki-roots v0.26.11
@@ -503,6 +503,7 @@ warning: `ruvio-storage` (lib) generated 2 warnings
    Compiling parking_lot v0.12.5
    Compiling ruvio-supabase v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-supabase)
    Compiling ruvio-addons v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-addons)
+   Compiling clang-sys v1.9.1
 warning: unused import: `bail`
  --> crates/ruvio-addons/src/manifest.rs:5:22
   |
@@ -511,24 +512,23 @@ warning: unused import: `bail`
   |
   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-   Compiling clang-sys v1.9.1
-   Compiling scoped-tls v1.0.1
-   Compiling rustix v0.38.44
    Compiling downcast-rs v1.2.1
+   Compiling rustix v0.38.44
    Compiling prettyplease v0.2.37
+   Compiling scoped-tls v1.0.1
    Compiling quick-xml v0.41.0
-   Compiling minimal-lexical v0.2.1
-   Compiling wayland-client v0.31.15
    Compiling either v1.19.0
    Compiling linux-raw-sys v0.4.15
+   Compiling wayland-client v0.31.15
+   Compiling minimal-lexical v0.2.1
    Compiling lazy_static v1.5.1
-warning: `ruvio-addons` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-addons` to apply 1 suggestion)
    Compiling wayland-scanner v0.31.11
+warning: `ruvio-addons` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-addons` to apply 1 suggestion)
    Compiling nom v7.1.3
    Compiling ruvio-player v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-player)
+   Compiling home v0.5.12
    Compiling crossbeam-utils v0.8.23
    Compiling bindgen v0.69.5
-   Compiling home v0.5.12
    Compiling which v4.4.2
    Compiling cexpr v0.6.0
    Compiling itertools v0.12.1
@@ -538,8 +538,8 @@ warning: `ruvio-addons` (lib) generated 1 warning (run `cargo fix --lib -p ruvio
    Compiling shlex v1.3.0
    Compiling rustc-hash v1.1.0
    Compiling enumflags2_derive v0.7.12
-   Compiling fastrand v2.5.0
    Compiling new_debug_unreachable v1.0.6
+   Compiling fastrand v2.5.0
    Compiling enumflags2 v0.7.12
    Compiling concurrent-queue v2.5.0
    Compiling zvariant_derive v4.2.0
@@ -547,22 +547,22 @@ warning: `ruvio-addons` (lib) generated 1 warning (run `cargo fix --lib -p ruvio
    Compiling phf_macros v0.11.3
    Compiling sha2 v0.10.9
    Compiling bytemuck_derive v1.12.1
-   Compiling static_assertions v1.1.0
    Compiling endi v1.1.1
+   Compiling static_assertions v1.1.0
    Compiling phf v0.11.3
    Compiling zvariant v4.2.0
    Compiling futures-lite v2.7.0
    Compiling string_cache_codegen v0.5.4
    Compiling bytemuck v1.25.2
    Compiling memoffset v0.9.1
-   Compiling precomputed-hash v0.1.1
    Compiling mac v0.1.1
+   Compiling precomputed-hash v0.1.1
    Compiling futf v0.1.5
    Compiling markup5ever v0.14.1
    Compiling wayland-protocols v0.32.13
-   Compiling dtoa v1.0.11
    Compiling thiserror v1.0.69
    Compiling async-task v4.8.0
+   Compiling dtoa v1.0.11
    Compiling dtoa-short v0.3.5
    Compiling zbus_names v3.0.0
    Compiling tendril v0.4.3
@@ -573,31 +573,31 @@ warning: `ruvio-addons` (lib) generated 1 warning (run `cargo fix --lib -p ruvio
    Compiling nix v0.29.0
    Compiling thiserror-impl v1.0.69
    Compiling cssparser-macros v0.6.1
-   Compiling rquickjs-sys v0.9.0
    Compiling quick-xml v0.30.0
+   Compiling rquickjs-sys v0.9.0
    Compiling async-io v2.7.0
-   Compiling byteorder v1.5.1
-   Compiling relative-path v1.9.3
    Compiling unicode-segmentation v1.14.0
    Compiling khronos_api v3.1.0
+   Compiling byteorder v1.5.1
+   Compiling relative-path v1.9.3
+   Compiling fxhash v0.2.1
    Compiling convert_case v0.6.0
    Compiling zbus_xml v4.0.0
-   Compiling fxhash v0.2.1
    Compiling rand_chacha v0.3.1
    Compiling cssparser v0.34.0
    Compiling blocking v1.7.0
-   Compiling derive_more v0.99.20
    Compiling match_token v0.1.0
+   Compiling derive_more v0.99.20
    Compiling servo_arc v0.4.3
-   Compiling fnv v1.0.7
-   Compiling unicode-width v0.2.3
-   Compiling arrayvec v0.7.9
    Compiling ttf-parser v0.25.1
    Compiling ident_case v1.0.1
-   Compiling html5ever v0.29.1
+   Compiling unicode-width v0.2.3
+   Compiling fnv v1.0.7
+   Compiling arrayvec v0.7.9
    Compiling getopts v0.2.24
-   Compiling async-fs v2.3.0
+   Compiling html5ever v0.29.1
    Compiling owned_ttf_parser v0.25.3
+   Compiling async-fs v2.3.0
    Compiling zbus-lockstep v0.4.4
    Compiling async-executor v1.14.1
    Compiling zbus_macros v4.4.0
@@ -605,35 +605,34 @@ warning: `ruvio-addons` (lib) generated 1 warning (run `cargo fix --lib -p ruvio
    Compiling xdg-home v1.3.0
    Compiling ordered-stream v0.2.1
    Compiling serde_repr v0.1.21
-   Compiling cursor-icon v1.2.0
-   Compiling ab_glyph_rasterizer v0.1.10
    Compiling xml-rs v0.8.29
    Compiling hex v0.4.3
-   Compiling rquickjs-core v0.9.0
-   Compiling xcursor v0.3.12
    Compiling ego-tree v0.10.0
+   Compiling xcursor v0.3.12
    Compiling xkeysym v0.2.1
-   Compiling zbus v4.4.0
-   Compiling scraper v0.22.0
-   Compiling rquickjs-macro v0.9.0
-   Compiling wayland-cursor v0.31.14
-   Compiling gl_generator v0.14.0
+   Compiling cursor-icon v1.2.0
+   Compiling ab_glyph_rasterizer v0.1.10
    Compiling ab_glyph v0.2.33
    Compiling wayland-csd-frame v0.3.0
+   Compiling wayland-cursor v0.31.14
+   Compiling scraper v0.22.0
+   Compiling zbus v4.4.0
+   Compiling rquickjs-core v0.9.0
+   Compiling rquickjs-macro v0.9.0
+   Compiling gl_generator v0.14.0
    Compiling zbus-lockstep-macros v0.4.4
-   Compiling rquickjs v0.9.0
    Compiling wayland-protocols-wlr v0.3.12
    Compiling x11-dl v2.21.0
    Compiling memmap2 v0.9.12
    Compiling md5 v0.7.0
-   Compiling arrayref v0.3.9
-   Compiling smithay-client-toolkit v0.19.2
-   Compiling strict-num v0.1.1
-   Compiling accesskit v0.16.3
-   Compiling tiny-skia-path v0.11.4
    Compiling calloop v0.13.0
    Compiling atspi-common v0.6.0
-   Compiling calloop-wayland-source v0.3.0
+   Compiling strict-num v0.1.1
+   Compiling rquickjs v0.9.0
+   Compiling accesskit v0.16.3
+   Compiling arrayref v0.3.9
+   Compiling smithay-client-toolkit v0.19.2
+   Compiling tiny-skia-path v0.11.4
    Compiling ruvio-plugins v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-plugins)
 warning: unused imports: `HashMap` and `VecDeque`
   --> crates/ruvio-plugins/src/dom.rs:15:24
@@ -643,6 +642,7 @@ warning: unused imports: `HashMap` and `VecDeque`
    |
    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
+   Compiling calloop-wayland-source v0.3.0
 warning: method `register` is never used
   --> crates/ruvio-plugins/src/dom.rs:76:12
    |
@@ -683,6 +683,7 @@ help: consistently use `'_`
 236 |     fn prev_element_sibling(el: ElementRef<'_>) -> Option<ElementRef<'_>> {
     |                                           ++++
 
+warning: `ruvio-plugins` (lib) generated 4 warnings (run `cargo fix --lib -p ruvio-plugins` to apply 3 suggestions)
    Compiling ruvio-usenet v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-usenet)
 warning: variable does not need to be mutable
    --> crates/ruvio-usenet/src/protocol.rs:399:13
@@ -694,7 +695,6 @@ warning: variable does not need to be mutable
     |
     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
 
-warning: `ruvio-plugins` (lib) generated 4 warnings (run `cargo fix --lib -p ruvio-plugins` to apply 3 suggestions)
    Compiling sharded-slab v0.1.7
 warning: constant `SEARCH_PARAMS` is never used
    --> crates/ruvio-usenet/src/protocol.rs:324:7
@@ -727,8 +727,8 @@ warning: field `text` is never read
 102 |     text: &'a [u8],
     |     ^^^^
 
-   Compiling ruvio-profiles v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-profiles)
    Compiling ruvio-auth v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-auth)
+   Compiling ruvio-profiles v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-profiles)
 warning: unused imports: `DeviceLinkExchangeResponse` and `DeviceLinkStartResponse`
   --> crates/ruvio-auth/src/lib.rs:34:19
    |
@@ -743,6 +743,7 @@ warning: unused import: `std::future::Future`
 578 |         pub use std::future::Future;
     |                 ^^^^^^^^^^^^^^^^^^^
 
+   Compiling gethostname v1.1.0
 warning: type alias `BoxFuture` is never used
    --> crates/ruvio-auth/src/lib.rs:579:18
     |
@@ -751,39 +752,38 @@ warning: type alias `BoxFuture` is never used
     |
     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
 
-warning: `ruvio-auth` (lib) generated 3 warnings (run `cargo fix --lib -p ruvio-auth` to apply 2 suggestions)
-   Compiling gethostname v1.1.0
    Compiling matchers v0.2.0
    Compiling ruvio-metadata v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-metadata)
    Compiling tracing-log v0.2.0
-warning: `ruvio-usenet` (lib) generated 5 warnings (run `cargo fix --lib -p ruvio-usenet` to apply 1 suggestion)
    Compiling thread_local v1.1.10
+warning: `ruvio-auth` (lib) generated 3 warnings (run `cargo fix --lib -p ruvio-auth` to apply 2 suggestions)
+   Compiling as-raw-xcb-connection v1.0.1
    Compiling nu-ansi-term v0.50.3
    Compiling x11rb-protocol v0.13.2
-   Compiling as-raw-xcb-connection v1.0.1
-   Compiling atspi-proxies v0.6.0
    Compiling tracing-subscriber v0.3.24
+   Compiling atspi-proxies v0.6.0
+warning: `ruvio-usenet` (lib) generated 5 warnings (run `cargo fix --lib -p ruvio-usenet` to apply 1 suggestion)
    Compiling tiny-skia v0.11.4
    Compiling immutable-chunkmap v2.1.8
    Compiling emath v0.29.1
    Compiling winit v0.30.13
    Compiling raw-window-handle v0.6.2
    Compiling ecolor v0.29.1
-   Compiling sctk-adwaita v0.10.1
    Compiling accesskit_consumer v0.24.3
+   Compiling sctk-adwaita v0.10.1
    Compiling atspi-connection v0.6.0
    Compiling glutin_glx_sys v0.6.1
    Compiling glutin_egl_sys v0.7.1
    Compiling xkbcommon-dl v0.4.2
    Compiling wayland-protocols-plasma v0.3.12
    Compiling calloop v0.14.5
-   Compiling epaint_default_fonts v0.29.1
    Compiling dpi v0.1.2
    Compiling smol_str v0.2.2
    Compiling nohash-hasher v0.2.0
    Compiling smithay-client-toolkit v0.20.0
-   Compiling epaint v0.29.1
+   Compiling epaint_default_fonts v0.29.1
    Compiling calloop-wayland-source v0.4.2
+   Compiling epaint v0.29.1
    Compiling atspi v0.22.0
    Compiling accesskit_atspi_common v0.9.3
    Compiling ruvio-app v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-app)
@@ -808,8 +808,8 @@ warning: unused import: `StoreResult`
    |                                                                         ^^^^^^^^^^^
 
 warning: `ruvio-app` (lib) generated 3 warnings (run `cargo fix --lib -p ruvio-app` to apply 3 suggestions)
-   Compiling wayland-protocols-experimental v20250721.0.1
    Compiling wayland-protocols-misc v0.3.12
+   Compiling wayland-protocols-experimental v20250721.0.1
    Compiling glutin v0.32.3
    Compiling egui v0.29.1
    Compiling accesskit_unix v0.12.3
@@ -834,8 +834,8 @@ warning: `ruvio-p2p` (lib) generated 2 warnings (run `cargo fix --lib -p ruvio-p
    Compiling miniz_oxide v0.8.9
    Compiling fdeflate v0.3.7
    Compiling pxfm v0.2.5
-   Compiling moxcms v0.8.2
    Compiling accesskit_winit v0.22.4
+   Compiling moxcms v0.8.2
    Compiling png v0.18.1
    Compiling arboard v3.7.0
    Compiling smithay-clipboard v0.7.3
@@ -862,6 +862,7 @@ warning: unused imports: `Deserialize` and `Serialize`
    |
    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
+   Compiling ruvio-tracking v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-tracking)
 warning: variable does not need to be mutable
    --> crates/ruvio-downloads/src/lib.rs:195:17
     |
@@ -872,9 +873,6 @@ warning: variable does not need to be mutable
     |
     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
 
-warning: `ruvio-downloads` (lib) generated 2 warnings (run `cargo fix --lib -p ruvio-downloads` to apply 2 suggestions)
-   Compiling ruvio-tracking v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-tracking)
-   Compiling ruvio-audiosync v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-audiosync)
 warning: unused import: `anyhow`
  --> crates/ruvio-tracking/src/simkl.rs:5:14
   |
@@ -883,6 +881,8 @@ warning: unused import: `anyhow`
   |
   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
+warning: `ruvio-downloads` (lib) generated 2 warnings (run `cargo fix --lib -p ruvio-downloads` to apply 2 suggestions)
+   Compiling ruvio-audiosync v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-audiosync)
 warning: unused import: `anyhow`
   --> crates/ruvio-audiosync/src/vad.rs:10:14
    |
@@ -893,7 +893,17 @@ warning: unused import: `anyhow`
 
 warning: `ruvio-audiosync` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-audiosync` to apply 1 suggestion)
    Compiling ruvio-party v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-party)
+   Compiling ruvio-updater v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-updater)
    Compiling ruvio-trailer v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-trailer)
+   Compiling ruvio-debrid v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-debrid)
+warning: unused import: `build_magnet`
+  --> crates/ruvio-debrid/src/providers.rs:10:13
+   |
+10 | use super::{build_magnet, select_torrent_file, DebridApi, DebridFile, ResolvedDebridLink};
+   |             ^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
 warning: type `ManifestBestVariant` is more private than the item `parse_hls_manifest_body`
    --> crates/ruvio-trailer/src/lib.rs:697:1
     |
@@ -907,19 +917,8 @@ note: but type `ManifestBestVariant` is only usable at visibility `pub(crate)`
     | ^^^^^^^^^^^^^^^^^^^^^^^^^^
     = note: `#[warn(private_interfaces)]` on by default
 
-   Compiling ruvio-updater v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-updater)
-warning: `ruvio-trailer` (lib) generated 1 warning
-   Compiling ruvio-debrid v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-debrid)
-warning: unused import: `build_magnet`
-  --> crates/ruvio-debrid/src/providers.rs:10:13
-   |
-10 | use super::{build_magnet, select_torrent_file, DebridApi, DebridFile, ResolvedDebridLink};
-   |             ^^^^^^^^^^^^
-   |
-   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
-
-   Compiling ruvio-servers v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-servers)
 warning: `ruvio-tracking` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-tracking` to apply 1 suggestion)
+   Compiling ruvio-servers v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-servers)
 warning: unused import: `bail`
   --> crates/ruvio-servers/src/silo.rs:11:22
    |
@@ -928,6 +927,7 @@ warning: unused import: `bail`
    |
    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
+warning: `ruvio-trailer` (lib) generated 1 warning
 warning: fields `id` and `name` are never read
    --> crates/ruvio-debrid/src/providers.rs:133:5
     |
@@ -958,8 +958,8 @@ warning: method `path` is never used
 warning: `ruvio-servers` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-servers` to apply 1 suggestion)
 warning: `ruvio-downloads` (lib test) generated 2 warnings (2 duplicates)
 warning: `ruvio-library` (test "import_repositories") generated 1 warning
-warning: `ruvio-audiosync` (lib test) generated 1 warning (1 duplicate)
 warning: `ruvio-app` (lib test) generated 3 warnings (3 duplicates)
+warning: `ruvio-audiosync` (lib test) generated 1 warning (1 duplicate)
 warning: unused imports: `SubtitleCue`, `cues_to_ass`, and `cues_to_srt`
     --> crates/ruvio-subtitles/src/lib.rs:1093:13
      |
@@ -970,9 +970,9 @@ warning: unused imports: `SubtitleCue`, `cues_to_ass`, and `cues_to_srt`
      |
      = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-warning: `ruvio-tracking` (lib test) generated 1 warning (1 duplicate)
-warning: `ruvio-plugins` (lib test) generated 4 warnings (4 duplicates)
 warning: `ruvio-usenet` (lib test) generated 5 warnings (5 duplicates)
+warning: `ruvio-plugins` (lib test) generated 4 warnings (4 duplicates)
+warning: `ruvio-tracking` (lib test) generated 1 warning (1 duplicate)
 warning: `ruvio-subtitles` (lib test) generated 1 warning (run `cargo fix --lib -p ruvio-subtitles --tests` to apply 1 suggestion)
 warning: `ruvio-auth` (lib test) generated 3 warnings (3 duplicates)
 warning: `ruvio-trailer` (lib test) generated 1 warning (1 duplicate)
@@ -987,8 +987,8 @@ warning: unused import: `to_series_watched_item`
 
 warning: `ruvio-addons` (lib test) generated 1 warning (1 duplicate)
 warning: `ruvio-debrid` (lib test) generated 2 warnings (2 duplicates)
-warning: `ruvio-servers` (lib test) generated 1 warning (1 duplicate)
 warning: `ruvio-storage` (lib test) generated 2 warnings (2 duplicates)
+warning: `ruvio-servers` (lib test) generated 1 warning (1 duplicate)
 warning: `ruvio-library` (lib test) generated 1 warning (run `cargo fix --lib -p ruvio-library --tests` to apply 1 suggestion)
 warning: unused dependency `thiserror`
   --> crates/ruvio-config/Cargo.toml:13:1
@@ -1067,12 +1067,12 @@ warning: unused dependency `async-trait`
    = note: `cargo::unused_dependencies` is set to `warn` by default
 help: consider removing the dependency on `async-trait`
 warning: `ruvio-trailer` (manifest) generated 1 warning
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 51s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 52s
      Running unittests src/lib.rs (target/debug/build/ruvio-addons/112185b98acf23a2/out/ruvio_addons-112185b98acf23a2)
 
 running 10 tests
-test manifest::tests::resolve_relative_logo ... ok
 test manifest::tests::catalog_urls ... ok
+test manifest::tests::resolve_relative_logo ... ok
 test manifest::tests::transport_urls ... ok
 test manifest::tests::manifest_defaults_and_resources ... ok
 test meta_parser::tests::embedded_stream_addon_nonprimitive_throws ... ok
@@ -1102,8 +1102,8 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
      Running unittests src/lib.rs (target/debug/build/ruvio-app/cefefe080d6def2c/out/ruvio_app-cefefe080d6def2c)
 
 running 4 tests
-[2m2027-01-01T03:33:56.518812Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
-[2m2027-01-01T03:33:56.518814Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0mdesktop [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
+[2m2027-01-01T03:37:11.143110Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0mdesktop [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
+[2m2027-01-01T03:37:11.143117Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
 test tests::init_logging_is_idempotent ... ok
 test tests::logging_capture_via_local_subscriber ... ok
 test tests::config_overrides_are_injected_at_open ... ok
@@ -1135,11 +1135,11 @@ running 8 tests
 test clock::tests::manual_clock_is_usable_through_dyn ... ok
 test clock::tests::manual_clock_set_and_advance ... ok
 test clock::tests::system_clock_reports_real_epoch_and_monotonic ... ok
-test tests::fallback_rewrites_primary_prefix ... ok
 test tests::feature_policy_from_env_map_distribution ... ok
+test tests::runtime_configs_from_env_map_empty_is_defaults ... ok
+test tests::fallback_rewrites_primary_prefix ... ok
 test tests::runtime_configs_from_env_map_reads_injected_values ... ok
 test tests::private_hosts_are_not_public ... ok
-test tests::runtime_configs_from_env_map_empty_is_defaults ... ok
 
 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
@@ -1172,25 +1172,25 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
      Running tests/dispatch.rs (target/debug/build/ruvio-ffi/d0f4858c3b361f7f/out/dispatch-d0f4858c3b361f7f)
 
 running 12 tests
-[2m2027-01-01T03:33:56.533374Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0mdesktop [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
-[2m2027-01-01T03:33:56.533423Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
-[2m2027-01-01T03:33:56.533438Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
-[2m2027-01-01T03:33:56.533975Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
-test create_with_empty_object_config ... ok
+[2m2027-01-01T03:37:11.157451Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
+[2m2027-01-01T03:37:11.157460Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0mdesktop [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
+[2m2027-01-01T03:37:11.157499Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
+[2m2027-01-01T03:37:11.158317Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
+test auth_session_roundtrip ... ok
 test auth_save_session_rejects_bad_params ... ok
 test invalid_config_json_returns_null_and_sets_error ... ok
-[2m2027-01-01T03:33:56.535162Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
-[2m2027-01-01T03:33:56.535340Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
-test auth_session_roundtrip ... ok
-test invoke_error_paths_return_null_with_last_error ... ok
-test health_ok ... ok
+[2m2027-01-01T03:37:11.159215Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
+[2m2027-01-01T03:37:11.159541Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
+test create_with_empty_object_config ... ok
 test null_destroy_and_free_are_no_ops ... ok
-[2m2027-01-01T03:33:56.536599Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
-[2m2027-01-01T03:33:56.536615Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
+[2m2027-01-01T03:37:11.160523Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
+test invoke_error_paths_return_null_with_last_error ... ok
 test concurrent_invokes_on_one_handle_are_serialized_safely ... ok
+[2m2027-01-01T03:37:11.161166Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
+test health_ok ... ok
 test ping_and_app_info ... ok
-[2m2027-01-01T03:33:56.537447Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
 test version_string ... ok
+[2m2027-01-01T03:37:11.161852Z[0m [32m INFO[0m [2mruvio_app[0m[2m:[0m ruvio app opening [3mplatform[0m[2m=[0m [3mhas_data_dir[0m[2m=[0mfalse [3mdata_backend[0m[2m=[0m"json"
 test profiles_state_shape_on_fresh_app ... ok
 test unknown_and_missing_method_error ... ok
 
@@ -1205,22 +1205,22 @@ test release_dates::tests::zoned_and_local_parsing ... ok
 test watch_progress_repository::tests::acknowledge_push_drops_only_fresh_enough_dirty_keys ... ok
 test watch_progress_repository::tests::dedup_window_decision ... ok
 test watch_progress_repository::tests::progress_apply_external_only_when_fresher ... ok
-test watch_progress_repository::tests::progress_clear_remove_scoping ... ok
 test watch_progress_repository::tests::progress_corrupt_payload_preserved_and_sync_blocked ... ok
 test watch_progress_repository::tests::progress_effective_source_forced_nuvio_pref_untouched ... ok
-test watch_progress_repository::tests::progress_non_active_profile_upsert ... ok
 test watch_progress_repository::tests::progress_completed_upsert_and_cascade ... ok
-test watched::tests::acknowledge_push_mirrors_kotlin_test ... ok
+test watch_progress_repository::tests::progress_non_active_profile_upsert ... ok
 test watch_progress_repository::tests::progress_normalized_94_survives_reload ... ok
+test watch_progress_repository::tests::progress_clear_remove_scoping ... ok
 test watched::tests::payload_size_guard_mirrors_kotlin_test ... ok
+test watched::tests::acknowledge_push_mirrors_kotlin_test ... ok
 test watch_progress_repository::tests::progress_upsert_thresholds_and_completion ... ok
 test watched::tests::source_isolation_and_mirror_flag_mirror_kotlin_tests ... ok
+test watched::tests::snapshot_merge_mirrors_kotlin_tests ... ok
+test watch_progress_repository::tests::unknown_top_level_fields_survive_progress_round_trip ... ok
 test watched::tests::provider_compaction_round_trips ... ok
 test watched::tests::stored_key_parsing ... ok
-test watch_progress_repository::tests::unknown_top_level_fields_survive_progress_round_trip ... FAILED
-test watched::tests::snapshot_merge_mirrors_kotlin_tests ... ok
-test watched_repository::tests::playback_completion_mark_skips_tracker_mirror ... ok
 test watched_repository::tests::stale_token_is_rejected ... ok
+test watched_repository::tests::playback_completion_mark_skips_tracker_mirror ... ok
 test watched_repository::tests::watched_corrupt_payload_preserved_and_sync_blocked ... ok
 test watched_repository::tests::unknown_fields_survive_repository_round_trip ... ok
 test watched_repository::tests::watched_effective_source_forced_nuvio_even_with_imported_credentials ... ok
@@ -1230,28 +1230,13 @@ test watched_repository::tests::watched_fully_series_ignores_specials_unavailabl
 test watched_repository::tests::watched_unmark_first_alias_match ... ok
 test watching_actions::tests::episode_toggle_clears_progress_both_directions ... ok
 test watching_actions::tests::poster_toggle_meta_missing_paths ... ok
-test watching_actions::tests::record_playback_progress_cascades_completion_to_watched ... ok
 test watching_actions::tests::progress_completion_cascade_marks_watched ... ok
+test watching_actions::tests::record_playback_progress_cascades_completion_to_watched ... ok
 test watching_actions::tests::watched_toggles_clear_real_progress_both_directions ... ok
 test watched_repository::tests::watched_oversized_payload_preserved_and_sync_blocked ... ok
 
-failures:
+test result: ok. 35 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
----- watch_progress_repository::tests::unknown_top_level_fields_survive_progress_round_trip stdout ----
-
-thread 'watch_progress_repository::tests::unknown_top_level_fields_survive_progress_round_trip' (10425) panicked at crates/ruvio-library/src/watch_progress_repository.rs:1386:9:
-assertion `left == right` failed
-  left: Null
- right: Bool(true)
-note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
-
-
-failures:
-    watch_progress_repository::tests::unknown_top_level_fields_survive_progress_round_trip
-
-test result: FAILED. 34 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
-
-error: test failed, to rerun pass `-p ruvio-library --lib`
      Running tests/import_repositories.rs (target/debug/build/ruvio-library/d1f11a28b1d6ace7/out/import_repositories-d1f11a28b1d6ace7)
 
 running 3 tests
@@ -1273,36 +1258,36 @@ test library_sort_options_parity ... ok
 test library_sort_items_parity ... ok
 test library_status_changes_parity ... ok
 test library_vertical_projection_parity ... ok
-test progress_fresher_parity ... ok
 test progress_decode_migration_parity ... ok
 test progress_continue_watching_parity ... ok
+test progress_fresher_parity ... ok
 test progress_identity_keys_parity ... ok
-test progress_normalize_completion_parity ... ok
 test progress_identity_upsert_parity ... ok
 test progress_newest_by_key_parity ... ok
+test progress_normalize_completion_parity ... ok
 test progress_reconcile_keys_parity ... ok
+test progress_resume_entry_parity ... ok
 test progress_resolve_for_video_parity ... ok
 test progress_resume_position_parity ... ok
-test progress_resume_entry_parity ... ok
+test progress_seed_guards_parity ... ok
 test watched_aliases_keys_parity ... ok
 test watched_compact_timestamp_parity ... ok
 test watched_extra_key_compaction_parity ... ok
-test progress_seed_guards_parity ... ok
-test progress_store_complete_parity ... ok
-test progress_snapshot_replace_parity ... ok
 test watched_provider_compaction_parity ... ok
-test watching_completion_parity ... ok
+test progress_snapshot_replace_parity ... ok
+test progress_store_complete_parity ... ok
 test watching_aired_parity ... ok
+test watching_completion_parity ... ok
 test watching_days_until_parity ... ok
 test watching_continue_watching_selection_parity ... ok
 test watching_latest_completed_parity ... ok
 test watching_decide_action_parity ... ok
-test watching_next_released_after_parity ... ok
 test watching_parse_local_date_parity ... ok
+test watching_next_released_after_parity ... ok
 test watching_playback_video_id_parity ... ok
 test watching_released_filter_parity ... ok
-test watching_resume_for_series_parity ... ok
 test watching_should_prefer_resume_parity ... ok
+test watching_resume_for_series_parity ... ok
 test with_local_status_truth_table ... ok
 test watching_store_threshold_parity ... ok
 test watching_surface_next_parity ... ok
@@ -1323,9 +1308,9 @@ running 9 tests
 test library::payload_roundtrip_tests::completion_and_store_rules_match_kotlin_boundaries ... ok
 test party::tests::code_normalization ... ok
 test party::tests::shareable_url_rules ... ok
-test stream::tests::magnet_is_not_playable_direct ... ok
 test party::tests::playback_wire_names ... ok
 test library::payload_roundtrip_tests::unknown_fields_survive_member_and_payload_round_trips ... ok
+test stream::tests::magnet_is_not_playable_direct ... ok
 test stream::tests::torrent_scheme_file_idx ... ok
 test tracking::source_tests::progress_effective_source_forced_nuvio_pref_untouched ... ok
 test tracking::source_tests::stored_preference_parses_verbatim_and_is_never_rewritten ... ok
@@ -1336,10 +1321,10 @@ test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
 running 5 tests
 test http_client::redaction_tests::leaves_plain_text_and_clean_urls_unchanged ... ok
-test http_client::redaction_tests::masks_userinfo_password_and_secret_params ... ok
 test tests::cooldown_rules ... ok
-test tests::safe_retry_rules ... ok
+test http_client::redaction_tests::masks_userinfo_password_and_secret_params ... ok
 test tests::retry_after_parsing ... ok
+test tests::safe_retry_rules ... ok
 
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
@@ -1371,8 +1356,8 @@ test skip::tests::classifies_chapters ... ok
 test tests::chapter_normalization ... ok
 test skip::tests::rejects_scene_named_chapters ... ok
 test tests::source_filename_and_playback_filename ... ok
-test tests::subtitle_extras_segment ... ok
 test tests::subtitle_extras_from_stream_gating_and_url_fallback ... ok
+test tests::subtitle_extras_segment ... ok
 test tests::launch_store_caps_at_eight ... ok
 
 test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
@@ -1445,8 +1430,8 @@ test json_store_imports_into_sqlite ... ok
 test nested_and_url_secrets_never_reach_kv ... ok
 test never_imported_legacy_data_blocks_sync ... ok
 test secret_classification_uses_segments ... ok
-test rerun_after_completion_preserves_ruvio_edits ... ok
 test partial_crash_mid_write_then_source_delete_rerun_clean ... ok
+test rerun_after_completion_preserves_ruvio_edits ... ok
 test rerun_after_source_change_picks_up_new_values ... ok
 test source_key_deletion_and_rename_reconcile_without_touching_ruvio_data ... ok
 test unmapped_store_blocks_completeness_g3 ... ok
@@ -1475,22 +1460,22 @@ test format::tests::parses_srt ... ok
 test format::tests::timestamp_kotlin_forms ... ok
 test format::tests::srt_whitespace_blocks_align_and_duration_gate ... ok
 test format::tests::round_trips ... ok
-test format::tests::vtt_metadata_blocks_and_cue_ids ... ok
 test phase1_closure_tests::canonical_subtitle_type_cases ... ok
-test phase1_closure_tests::cues_to_srt_and_ass_cases ... ok
 test phase1_closure_tests::format_timestamp_cases ... ok
-test phase1_closure_tests::subtitle_sidecar_name_cases ... ok
+test phase1_closure_tests::cues_to_srt_and_ass_cases ... ok
+test format::tests::vtt_metadata_blocks_and_cue_ids ... ok
 test phase1_closure_tests::group_by_language_groups ... ok
+test phase1_closure_tests::subtitle_sidecar_name_cases ... ok
 test tests::language_normalization ... ok
 test tests::language_labels_kotlin_semantics ... ok
 test phase1_closure_tests::pick_preferred_subtitle_selection ... ok
-test tests::language_normalization_kotlin_semantics ... ok
 test tests::parse_addon_subtitles_kotlin_semantics ... ok
+test tests::language_normalization_kotlin_semantics ... ok
 test tests::parse_addon_subtitles_non_primitive_aborts ... ok
 test tests::parses_addon_subtitles ... ok
 test tests::subtitle_requests_skip_server_items ... ok
-test tests::video_hash_opensubtitles_vectors ... ok
 test tests::sdh_stripping ... ok
+test tests::video_hash_opensubtitles_vectors ... ok
 test format::tests::ttml_parsing ... ok
 
 test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
@@ -1500,8 +1485,8 @@ test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 running 8 tests
 test downloader_bytes_and_http_error ... ok
 test downloader_to_file_error_leaves_no_file ... ok
-test loader_http_error_isolates_request ... ok
 test loader_malformed_json_and_connect_error_are_empty ... ok
+test loader_http_error_isolates_request ... ok
 test loader_success_flattens_in_request_order ... ok
 test loader_timeout_is_empty_and_others_still_return ... ok
 test downloader_to_file_writes_parents_and_overwrites ... ok
@@ -1544,10 +1529,10 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
      Running tests/gate.rs (target/debug/build/ruvio-sync/f0e5961414ac13f8/out/gate-f0e5961414ac13f8)
 
 running 4 tests
-test incomplete_migration_blocks_pushes_with_typed_error ... ok
 test unimported_legacy_data_blocks_push_without_marker ... ok
-test failed_migration_blocks_pushes ... ok
+test incomplete_migration_blocks_pushes_with_typed_error ... ok
 test marker_in_outgoing_payload_is_refused_before_network ... ok
+test failed_migration_blocks_pushes ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
@@ -1562,8 +1547,8 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
 running 4 tests
 test tests::candidate_sort_order ... ok
-test tests::hls_best_variant ... ok
 test tests::sn_host_replacement ... ok
+test tests::hls_best_variant ... ok
 test tests::extracts_ids ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
@@ -1574,8 +1559,8 @@ running 12 tests
 test format::tests::formats ... ok
 test nav::tests::tab_names_round_trip ... ok
 test nav::tests::route_chrome_rules ... ok
-test state::tests::downloads_prefers_library_tab ... ok
 test state::tests::single_top_dedupes ... ok
+test state::tests::downloads_prefers_library_tab ... ok
 test state::tests::stacks_preserved_across_tabs ... ok
 test theme::tests::amoled_forces_black_background ... ok
 test theme::tests::breakpoints_classify ... ok
@@ -1617,7 +1602,7 @@ test urls::tests::validates_hosts ... ok
 test languages::tests::title_scan_finds_languages ... ok
 test protocol::tests::matches_episode_titles ... ok
 
-test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
 
    Doc-tests ruvio_addons
 
@@ -1781,5 +1766,3 @@ running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-error: 1 target failed:
-    `-p ruvio-library --lib`
