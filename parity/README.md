@@ -103,8 +103,10 @@ Inputs are taken from the Kotlin `commonTest` suites where they exist
 Phase 4 step 4 notes (module `tmdb`):
 
 - `expected.requestedUrls` is the recorded request multiset SORTED:
-  the Kotlin fetchers run concurrently (order nondeterministic);
-  the Rust port requests the same multiset sequentially.
+  the Kotlin fetchers run concurrently (order nondeterministic;
+  the recording list is thread-safe — a plain ArrayList loses
+  concurrent adds); the Rust port requests the same multiset
+  sequentially.
 - Cases use distinct TMDB ids per case: the Kotlin object caches
   persist across cases in one harness run (Rust caches land in
   step 5), so unique ids keep every case a cache-miss on both sides.

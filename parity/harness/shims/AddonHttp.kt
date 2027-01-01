@@ -8,7 +8,14 @@ package com.nuvio.app.features.addons
 
 object ParityHttp {
     var responses: Map<String, String> = emptyMap()
-    val requestedUrls = mutableListOf<String>()
+
+    // Thread-safe recording: the Kotlin TMDB fetchers run their
+    // requests concurrently on Dispatchers.Default, and a plain
+    // ArrayList loses concurrent adds (observed: recorded
+    // requestedUrls nondeterministically missing entries whose
+    // responses were in fact served). CopyOnWriteArrayList keeps
+    // every record and gives safe snapshot iteration.
+    val requestedUrls = java.util.concurrent.CopyOnWriteArrayList<String>()
 
     fun serve(url: String): String {
         requestedUrls.add(url)
