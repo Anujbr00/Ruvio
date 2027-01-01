@@ -213,6 +213,12 @@ pub extern "C" fn ruvio_invoke_async(
     let id = handle_ref.next_request_id.fetch_add(1, Ordering::SeqCst);
     let app = handle_ref.app.clone();
     let in_flight = handle_ref.in_flight.clone();
+    // Raw pointers are not Send; the caller guarantees userdata
+    // stays valid until completion/cancel (documented above), so
+    // ferrying it across threads is sound by contract.
+    struct Userdata(*mut c_void);
+    unsafe impl Send for Userdata {}
+    let userdata = Userdata(userdata);
     let join = handle_ref.runtime.spawn(async move {
         let result = dispatch(app, &request).await;
         let payload = match result {
@@ -224,7 +230,7 @@ pub extern "C" fn ruvio_invoke_async(
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .remove(&id);
         let c_text = CString::new(payload.to_string()).unwrap_or_default();
-        cb(userdata, c_text.as_ptr());
+        cb(userdata.0, c_text.as_ptr());
     });
     handle_ref
         .in_flight
