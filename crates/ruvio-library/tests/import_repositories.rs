@@ -176,8 +176,8 @@ async fn run_scenario(kind: StoreKind) {
     assert!(!repo1.is_watched("tt-other", "movie", None, None), "profile isolation");
     assert!(!repo1.is_watched("tt-provider", "movie", None, None), "provider items isolated (Q3)");
     assert!(repo1.dirty_keys().contains("movie:tt-movie:-1:-1"), "dirty keys intact");
-    let legacy_row = repo1
-        .snapshot()
+    let snap = repo1.snapshot();
+    let legacy_row = snap
         .items
         .iter()
         .find(|i| i.id == "tt-legacy")

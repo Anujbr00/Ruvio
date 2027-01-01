@@ -200,7 +200,7 @@ fn watching_released_filter_parity() {
             .iter()
             .map(|e| e.video_id.clone())
             .collect();
-        let main: Vec<String> = released_main_season_episodes(&episodes, &ctx)
+        let main: Vec<String> = watched::released_main_season_episodes(&episodes, &ctx)
             .iter()
             .map(|e| e.video_id.clone())
             .collect();
