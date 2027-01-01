@@ -11,7 +11,8 @@
 //! (profile isolation + non-active-profile write path) landed in
 //! step 3; CW-preferences + resume-prompt assertions (incl. the
 //! already-migrated-install rerun scenario) landed in step 4;
-//! library assertions grow in step 5.
+//! library assertions (profile isolation, pending-key load
+//! filtering, unknown-field survival) landed in step 5.
 //!
 //! NOT execution-compared — mirrors docs/phase3-design.md §6.1
 //! (fixture shape, flow, provider-payload and legacy-untouched
@@ -26,6 +27,7 @@ use ruvio_config::{Clock, ManualClock};
 use ruvio_library::continue_watching_preferences::{
     continue_watching_preferences_payload_key, ContinueWatchingPreferencesRepository,
 };
+use ruvio_library::library_repository::{library_payload_key, LibraryRepository};
 use ruvio_library::resume_prompt::ResumePromptRepository;
 use ruvio_library::watch_progress_repository::{
     watch_progress_payload_key, PlaybackProgressInput, WatchProgressRepository,
@@ -33,6 +35,7 @@ use ruvio_library::watch_progress_repository::{
 use ruvio_library::watched_repository::{watched_payload_key, WatchedRepository};
 use ruvio_models::{
     ContinueWatchingClickAction, ContinueWatchingSectionStyle, ContinueWatchingSortMode,
+    TrackingListStatus,
 };
 use ruvio_storage::{
     import_legacy_dir, InMemorySecureStore, JsonFileStore, KeyValueStore, RehydratingStore,
@@ -123,6 +126,11 @@ fn cw_repo_for(
 
 fn resume_repo_for(store: Arc<dyn KeyValueStore>, profile_id: i64) -> ResumePromptRepository {
     ResumePromptRepository::new(store, profile_id)
+}
+
+fn library_repo_for(store: Arc<dyn KeyValueStore>, profile_id: i64) -> LibraryRepository {
+    let clock: Arc<dyn Clock> = Arc::new(ManualClock::at_epoch_ms(1_705_000_000_000));
+    LibraryRepository::new(store, clock, profile_id)
 }
 
 // ---------- legacy fixture (SharedPreferences shape: values are JSON strings) ----------
@@ -277,6 +285,55 @@ fn write_rerun_step4_files(dir: &Path) {
     .expect("write resume rerun fixture");
 }
 
+fn library_payload_1() -> serde_json::Value {
+    serde_json::json!({
+        "items": [
+            {"id": "tt-show", "type": "series", "name": "Show", "savedAtEpochMs": 1704600000000i64, "status": "watching", "statusUpdatedAt": 1704500000000i64, "futureItemField": true},
+            {"id": "tt-movie", "type": "movie", "name": "Movie One", "savedAtEpochMs": 1704700000000i64, "status": "completed", "statusUpdatedAt": 1704700000000i64},
+            {"id": "tt-gone", "type": "movie", "name": "Pending Delete", "savedAtEpochMs": 1704400000000i64, "status": "plantowatch", "statusUpdatedAt": 1704400000000i64}
+        ],
+        "deltaCursorEventId": 7,
+        "deltaInitialized": true,
+        "pendingUpsertKeys": [
+            {"content_id": "tt-show", "content_type": "series"},
+            {"content_id": "tt-ghost", "content_type": "movie"}
+        ],
+        "pendingDeleteKeys": [
+            {"content_id": "tt-gone", "content_type": "movie"}
+        ],
+        "snapshotVersion": 1,
+        "futureTopField": "keep-me-library"
+    })
+}
+
+fn library_payload_2() -> serde_json::Value {
+    serde_json::json!({
+        "items": [
+            {"id": "tt-p2-item", "type": "movie", "name": "Profile Two", "savedAtEpochMs": 1704400000000i64, "status": "plantowatch", "statusUpdatedAt": 1704400000000i64}
+        ],
+        "deltaCursorEventId": 3,
+        "deltaInitialized": true,
+        "pendingUpsertKeys": [
+            {"content_id": "tt-p2-item", "content_type": "movie"}
+        ],
+        "snapshotVersion": 1
+    })
+}
+
+/// Step-5 store (main §6.1 scenario): library payloads are JSON
+/// strings under `library_payload_<profileId>` in `nuvio_library`.
+fn write_step5_fixture(dir: &Path) {
+    let library_doc = serde_json::json!({
+        "library_payload_1": library_payload_1().to_string(),
+        "library_payload_2": library_payload_2().to_string(),
+    });
+    std::fs::write(
+        dir.join("nuvio_library.json"),
+        serde_json::to_string_pretty(&library_doc).expect("library fixture json"),
+    )
+    .expect("write library fixture");
+}
+
 fn snapshot_dir(dir: &Path) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     for entry in std::fs::read_dir(dir).expect("read dir") {
@@ -295,6 +352,7 @@ async fn run_scenario(kind: StoreKind) {
     let legacy_dir = tmp.file("legacy");
     write_legacy_fixture(&legacy_dir);
     write_step4_fixture(&legacy_dir);
+    write_step5_fixture(&legacy_dir);
     let legacy_before = snapshot_dir(&legacy_dir);
 
     let secure: Arc<dyn SecureStore> = Arc::new(InMemorySecureStore::default());
@@ -454,6 +512,52 @@ async fn run_scenario(kind: StoreKind) {
     assert!(!resume3.was_in_player().await.expect("resume p3 was"));
     assert_eq!(resume3.last_player_video_id().await.expect("resume p3 id"), None);
 
+    // Library loads through the repository (step 5): imported rows,
+    // completeProfileLoad pending-key filtering, delta bookkeeping,
+    // and profile isolation.
+    let lib1 = library_repo_for(store.clone(), 1);
+    lib1.ensure_loaded().await.expect("load library p1");
+    let lib_token = lib1.token();
+    assert!(lib1.is_saved("tt-show", Some("series")), "imported library row");
+    assert!(lib1.is_saved("tt-movie", Some("movie")));
+    assert!(!lib1.is_saved("tt-gone", Some("movie")), "pending-delete row removed on load");
+    assert!(!lib1.is_saved("tt-p2-item", Some("movie")), "profile isolation");
+    let show = lib1.find("tt-show", "series").expect("library show");
+    assert_eq!(show.status, Some(TrackingListStatus::Watching));
+    assert_eq!(show.status_updated_at_epoch_ms, 1_704_500_000_000);
+    let lib_snap = lib1.snapshot();
+    assert_eq!(lib_snap.delta_cursor_event_id, 7, "delta cursor carried");
+    assert!(lib_snap.delta_initialized);
+    assert_eq!(lib_snap.snapshot_version, 1);
+    assert!(!lib_snap.needs_snapshot());
+    assert_eq!(lib_snap.pending_upsert_keys.len(), 1, "ghost upsert filtered on load");
+    assert_eq!(lib_snap.pending_upsert_keys[0].content_id, "tt-show");
+    assert_eq!(lib_snap.pending_delete_keys.len(), 1);
+    assert_eq!(lib_snap.pending_delete_keys[0].content_id, "tt-gone");
+    assert!(
+        lib_snap.sections.iter().any(|s| s.media_type == "local:status:watching"),
+        "status sections published: {:?}",
+        lib_snap.sections
+    );
+
+    let lib2 = library_repo_for(store.clone(), 2);
+    lib2.ensure_loaded().await.expect("load library p2");
+    assert!(lib2.is_saved("tt-p2-item", Some("movie")));
+    assert!(!lib2.is_saved("tt-show", Some("series")), "profile isolation");
+    assert_eq!(lib2.snapshot().delta_cursor_event_id, 3);
+    let lib3 = library_repo_for(store.clone(), 3);
+    lib3.ensure_loaded().await.expect("load library p3");
+    assert!(lib3.snapshot().items.is_empty() && lib3.is_loaded());
+    assert!(lib3.snapshot().needs_snapshot(), "absent payload needs first snapshot");
+
+    // Profile 2's raw library payload, captured before any profile-1
+    // library edit (byte-identical check after the restart below).
+    let lib_p2_raw_before = store
+        .get(&library_payload_key(2))
+        .await
+        .expect("read library p2 raw")
+        .expect("library p2 payload present");
+
     // Mutate through the repository: mark a new movie, unmark the episode.
     let new_item = ruvio_models::WatchedItem {
         id: "tt-new".to_string(),
@@ -521,6 +625,20 @@ async fn run_scenario(kind: StoreKind) {
     resume1.mark_player_entered("tt-brand-new").await.expect("entered");
     resume2.mark_player_exited_normally().await.expect("exited");
 
+    // Library mutations through the repository (step 5): save a new
+    // row, remove an imported row.
+    let new_lib_item = ruvio_models::LibraryItem {
+        id: "tt-new".to_string(),
+        media_type: "movie".to_string(),
+        name: "New Lib Movie".to_string(),
+        ..Default::default()
+    };
+    lib1.save(&lib_token, &new_lib_item).await.expect("save library item");
+    assert_eq!(
+        lib1.remove(&lib_token, "tt-movie", "movie").await.expect("remove library item"),
+        1
+    );
+
     // Restart: drop handles, reopen the store, reload.
     drop(repo1);
     drop(target);
@@ -577,6 +695,19 @@ async fn run_scenario(kind: StoreKind) {
         "exited-normally removal persisted"
     );
 
+    // Library edits survive the restart; profile 2 untouched.
+    let lib1b = library_repo_for(store2.clone(), 1);
+    lib1b.ensure_loaded().await.expect("reload library p1");
+    assert!(lib1b.is_saved("tt-new", Some("movie")), "library save survived restart");
+    assert!(!lib1b.is_saved("tt-movie", Some("movie")), "library remove survived restart");
+    assert!(lib1b.is_saved("tt-show", Some("series")), "imported library row intact");
+    let lib_p2_raw_after = store2
+        .get(&library_payload_key(2))
+        .await
+        .expect("read library p2 raw after")
+        .expect("library p2 payload present after");
+    assert_eq!(lib_p2_raw_after, lib_p2_raw_before, "profile-1 library edits never touch profile-2 bytes");
+
     // Re-run the importer: repository edits win (manifest dirty protection).
     let report2 = import_legacy_dir(&legacy_dir, target2.as_ref(), secure.as_ref())
         .await
@@ -614,6 +745,10 @@ async fn run_scenario(kind: StoreKind) {
         None,
         "cleared resume id stays deleted (tombstone)"
     );
+    let lib1c = library_repo_for(store2.clone(), 1);
+    lib1c.ensure_loaded().await.expect("library after re-import");
+    assert!(lib1c.is_saved("tt-new", Some("movie")), "library edit wins over re-import");
+    assert!(!lib1c.is_saved("tt-movie", Some("movie")), "library delete stays deleted");
 
     // Provider payload + unknown fields survive decode→persist→reload
     // at field level (read back raw — the one deliberate non-API read).
@@ -665,6 +800,42 @@ async fn run_scenario(kind: StoreKind) {
     assert!(
         !cw_raw.contains("futureCwField"),
         "unknown CW fields dropped on rewrite (Kotlin parity): {cw_raw}"
+    );
+
+    // Library payload: unknown top-level/item fields and delta
+    // bookkeeping survive decode→persist→reload; items persisted
+    // sorted by savedAt desc; pending keys reflect the edits.
+    let library_raw = store2
+        .get(&library_payload_key(1))
+        .await
+        .expect("read library raw")
+        .expect("library payload present");
+    let library_value: serde_json::Value =
+        serde_json::from_str(&library_raw).expect("parse library raw");
+    assert_eq!(library_value["futureTopField"], serde_json::json!("keep-me-library"));
+    assert_eq!(library_value["deltaCursorEventId"], serde_json::json!(7), "delta cursor preserved");
+    assert_eq!(library_value["deltaInitialized"], serde_json::json!(true));
+    assert_eq!(library_value["snapshotVersion"], serde_json::json!(1));
+    let library_items = library_value["items"].as_array().expect("library items");
+    assert_eq!(
+        library_items[0]["id"],
+        serde_json::json!("tt-new"),
+        "items persisted sorted by savedAt desc (newest first)"
+    );
+    let show_item = library_items
+        .iter()
+        .find(|i| i["id"] == "tt-show")
+        .expect("library show item");
+    assert_eq!(show_item["futureItemField"], serde_json::json!(true), "unknown item field");
+    let pending_upserts = library_value["pendingUpsertKeys"].as_array().expect("pending upserts");
+    assert!(
+        pending_upserts.iter().any(|k| k["content_id"] == "tt-new"),
+        "save queued a pending upsert: {pending_upserts:?}"
+    );
+    let pending_deletes = library_value["pendingDeleteKeys"].as_array().expect("pending deletes");
+    assert!(
+        pending_deletes.iter().any(|k| k["content_id"] == "tt-movie"),
+        "remove queued a pending delete: {pending_deletes:?}"
     );
 
     // Legacy sources byte-identical throughout.

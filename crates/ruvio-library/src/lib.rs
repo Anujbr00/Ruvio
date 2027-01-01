@@ -13,7 +13,7 @@
 //! `continue_watching_preferences`, `resume_prompt`,
 //! `watching_actions`) add the persistence layer over
 //! `ruvio_storage::KeyValueStore` + `ruvio_config::Clock`
-//! (steps 2-4); no other I/O happens here.
+//! (steps 2-5); no other I/O happens here.
 //!
 //! Approved divergences from Kotlin (docs/phase3-design.md Appendix A):
 //! - Q3: effective sources are forced (Nuvio progress / Local library)
@@ -25,6 +25,7 @@ pub mod continuity;
 pub mod continue_watching;
 pub mod continue_watching_preferences;
 pub mod display;
+pub mod library_repository;
 pub mod library_rules;
 pub mod policies;
 pub mod progress;

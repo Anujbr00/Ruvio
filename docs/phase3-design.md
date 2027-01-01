@@ -769,6 +769,18 @@ time, report + stop between steps per standing instruction)
    codec, status rules + automation hook, membership lookup,
    pure sort/tab projections (display-settings/repository UI
    state deferred). Parity: `library/` rows.
+   *(Landed step 5: `LibraryRepository` local core with the
+   unreadable-payload rule extended to library — corrupt stored
+   payloads are preserved verbatim, edits return
+   `PayloadUnreadable`, and the sync client refuses library
+   pushes/deletes by inspecting the persisted payload directly.
+   Status automation landed as `run_status_automation_once`
+   (incl. the `statusUpdatedAt + 1ms` tie-break tests on
+   `ManualClock`); §6.1 library import assertions landed in
+   `import_repositories.rs`. Pure display functions were already
+   ported in step 1; step 5 added the missing
+   `local_library_status_sections` projection. Sync pull/push/
+   delta application remains deferred.)*
 6. **Verification close-out.** Full workspace tests, Android
    cross-build, clock-usage grep audit (no direct `now` in new
    code), parity verify workflow green, inventory update.

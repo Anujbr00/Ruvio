@@ -16,7 +16,7 @@ pub const WATCH_PROGRESS_SOURCE_TRAKT_SHOW_PROGRESS: &str = "trakt_show_progress
 pub const WATCH_PROGRESS_SOURCE_SIMKL_PLAYBACK: &str = "simkl_playback";
 pub const WATCH_PROGRESS_SOURCE_MDBLIST_PLAYBACK: &str = "mdblist_playback";
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct LibraryItem {
     pub id: String,
     #[serde(rename = "type")]

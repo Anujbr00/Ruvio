@@ -703,3 +703,115 @@ pub fn decode_library_display_settings(payload: Option<&str>) -> LibraryDisplayS
         None => LibraryDisplaySettingsUiState::default(),
     }
 }
+
+// ---------- Local status sections (LibraryStatusTabs.kt) ----------
+
+/// Kotlin `LOCAL_LIBRARY_STATUS_GROUP` (LibraryStatusTabs.kt).
+pub const LOCAL_LIBRARY_STATUS_GROUP: &str = "local:status";
+
+/// Status iteration order for section grouping: Kotlin
+/// `TrackingListStatus.entries` declaration order.
+pub const TRACKING_LIST_STATUS_ORDER: [TrackingListStatus; 5] = [
+    TrackingListStatus::Watching,
+    TrackingListStatus::PlanToWatch,
+    TrackingListStatus::OnHold,
+    TrackingListStatus::Completed,
+    TrackingListStatus::Dropped,
+];
+
+/// Ports `localLibraryStatusKey(status)`:
+/// `"local:status:{wireValue}"`.
+pub fn local_library_status_key(status: TrackingListStatus) -> String {
+    format!("{}:{}", LOCAL_LIBRARY_STATUS_GROUP, status.wire_value())
+}
+
+/// Ports `isLocalLibraryStatusKey(key)`.
+pub fn is_local_library_status_key(key: &str) -> bool {
+    TRACKING_LIST_STATUS_ORDER
+        .iter()
+        .any(|status| local_library_status_key(*status) == key)
+}
+
+/// Fallback title for `TrackingListStatus.localizedTitle()` (the
+/// Kotlin `localizedStringOrDefault` fallback strings; shells swap
+/// in localized resources).
+pub fn tracking_status_title(status: TrackingListStatus) -> &'static str {
+    match status {
+        TrackingListStatus::Watching => "Watching",
+        TrackingListStatus::PlanToWatch => "Plan to Watch",
+        TrackingListStatus::OnHold => "On Hold",
+        TrackingListStatus::Completed => "Completed",
+        TrackingListStatus::Dropped => "Dropped",
+    }
+}
+
+/// Ports `localLibraryStatusSections(items)`: groups items by
+/// effective status in enum order, omitting empty groups. Input
+/// order is preserved within each group (Kotlin `publish()` sorts
+/// by `savedAtEpochMs` desc first).
+pub fn local_library_status_sections(items: &[LibraryItem]) -> Vec<LibrarySection> {
+    let mut sections = Vec::new();
+    for status in TRACKING_LIST_STATUS_ORDER {
+        let group: Vec<LibraryItem> = items
+            .iter()
+            .filter(|item| item.effective_status() == status)
+            .cloned()
+            .collect();
+        if !group.is_empty() {
+            sections.push(LibrarySection {
+                media_type: local_library_status_key(status),
+                display_title: tracking_status_title(status).to_string(),
+                items: group,
+            });
+        }
+    }
+    sections
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ruvio_models::TrackingListStatus;
+
+    fn item(id: &str, status: Option<TrackingListStatus>) -> LibraryItem {
+        LibraryItem {
+            id: id.to_string(),
+            media_type: "movie".to_string(),
+            name: id.to_string(),
+            status,
+            ..Default::default()
+        }
+    }
+
+    // NOT execution-compared — mirrors LibraryStatusTabs.kt
+    // `localLibraryStatusSections` (enum order, empty omitted,
+    // effective-status grouping for status-less rows).
+    #[test]
+    fn status_sections_group_in_enum_order() {
+        let items = vec![
+            item("done", Some(TrackingListStatus::Completed)),
+            item("watching-1", Some(TrackingListStatus::Watching)),
+            item("unstatused", None),
+            item("watching-2", Some(TrackingListStatus::Watching)),
+        ];
+        let sections = local_library_status_sections(&items);
+        let keys: Vec<&str> = sections.iter().map(|s| s.media_type.as_str()).collect();
+        assert_eq!(
+            keys,
+            [
+                "local:status:watching",
+                "local:status:plantowatch",
+                "local:status:completed"
+            ],
+            "enum order, empty hold/dropped omitted"
+        );
+        assert_eq!(sections[0].display_title, "Watching");
+        let watching_ids: Vec<&str> =
+            sections[0].items.iter().map(|i| i.id.as_str()).collect();
+        assert_eq!(watching_ids, ["watching-1", "watching-2"], "input order kept");
+        assert_eq!(sections[1].items[0].id, "unstatused", "null status groups as plan-to-watch");
+        assert!(is_local_library_status_key("local:status:hold"));
+        assert!(!is_local_library_status_key("local:all"));
+        assert!(!is_local_library_status_key("local:status:bogus"));
+    }
+}

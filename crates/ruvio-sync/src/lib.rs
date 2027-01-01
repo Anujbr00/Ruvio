@@ -100,6 +100,19 @@ fn progress_payload_readable(text: &str) -> bool {
     serde_json::from_str::<StoredWatchProgressPayload>(trimmed).is_ok()
 }
 
+/// Mirror of the library repository's codec decode: blank is
+/// readable (loads as an empty payload); anything that does not
+/// decode as a stored library payload is not. (No oversized
+/// guard in the library codec — corrupt JSON is the only
+/// unreadable shape, same as the repository's load rule.)
+fn library_payload_readable(text: &str) -> bool {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return true;
+    }
+    serde_json::from_str::<StoredLibraryPayload>(trimmed).is_ok()
+}
+
 impl SupabaseSyncClient {
     pub fn new(supabase: SupabaseClient) -> Self {
         Self { supabase, origin_client_id: String::new(), migration_store: None, legacy_data_present: false }
@@ -192,6 +205,37 @@ impl SupabaseSyncClient {
         Ok(())
     }
 
+    /// Step-5 extension of the Part A rule to the library domain:
+    /// refuse library pushes/deletes while the profile's persisted
+    /// library payload is unreadable (corrupt), inspecting the
+    /// store directly — no repository needs to have loaded the
+    /// payload, so the block holds after a restart before any
+    /// repository runs. The predicate mirrors the library
+    /// repository's load rule using the same key definition.
+    /// Absent/blank payloads are readable (the repository treats
+    /// them as empty). Runs after [`Self::gate`] and before any
+    /// network call; nothing is sent on refusal. Scoped to the
+    /// library entry points only: library corruption does not
+    /// block watched/progress pushes.
+    async fn assert_library_payload_readable(&self, profile_id: i64) -> Result<()> {
+        let Some(store) = &self.migration_store else {
+            return Ok(());
+        };
+        let library_key = ruvio_library::library_payload_key(profile_id);
+        if let Some(text) = store.get(&library_key).await.map_err(|e| {
+            anyhow::Error::new(SyncError::MigrationBlocked(e.to_string()))
+        })? {
+            if !library_payload_readable(&text) {
+                return Err(anyhow::Error::new(SyncError::MigrationBlocked(
+                    format!(
+                        "sync blocked: library payload unreadable for profile {profile_id}"
+                    ),
+                )));
+            }
+        }
+        Ok(())
+    }
+
     /// Defense in depth (storage hardening round 3): refuse to send
     /// any payload containing secret-extraction markers. A marker in
     /// an outgoing payload means a secret failed to stitch (missing
@@ -247,6 +291,7 @@ impl SupabaseSyncClient {
 
     pub async fn push_library_items(&self, profile_id: i64, items: &[LibraryItem]) -> Result<()> {
         self.gate().await?;
+        self.assert_library_payload_readable(profile_id).await?;
         let payload: Vec<Value> = items.iter().map(|i| serde_json::to_value(i).unwrap_or(Value::Null)).collect();
         self.rpc_checked("sync_push_library_items", self.with_origin(json!({ "p_profile_id": profile_id, "p_items": payload })))
             .await?;
@@ -255,6 +300,7 @@ impl SupabaseSyncClient {
 
     pub async fn delete_library_items(&self, profile_id: i64, keys: &[String]) -> Result<()> {
         self.gate().await?;
+        self.assert_library_payload_readable(profile_id).await?;
         self.rpc_checked("sync_delete_library_items", self.with_origin(json!({ "p_profile_id": profile_id, "p_keys": keys })))
             .await?;
         Ok(())

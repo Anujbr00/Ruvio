@@ -9,7 +9,8 @@ use std::sync::Arc;
 use ruvio_config::RuntimeConfigs;
 use ruvio_net::HttpCore;
 use ruvio_library::{
-    watch_progress_payload_key, watched_payload_key, MAX_RESTORABLE_WATCHED_PAYLOAD_CHARS,
+    library_payload_key, watch_progress_payload_key, watched_payload_key,
+    MAX_RESTORABLE_WATCHED_PAYLOAD_CHARS,
 };
 use ruvio_storage::{
     write_migration_state, KeyValueStore, MemoryStore, MigrationState,
@@ -250,5 +251,167 @@ async fn readable_payloads_pass_gate_and_corruption_is_profile_scoped() {
     assert!(
         matches!(err.downcast_ref::<SyncError>(), Some(SyncError::MigrationBlocked(msg)) if msg.contains("watched")),
         "{err:?}"
+    );
+}
+
+// ---------- Step 5: unreadable library payload refuses library pushes ----------
+//
+// Same post-restart shape as Part A: the store is seeded raw, no
+// repository ever loads the payload, and a fresh client must
+// refuse library push/delete with nothing sent. The refusal is
+// scoped to the library entry points.
+
+fn marker_item<T>() -> T
+where
+    T: Default + FromMarkerProbe,
+{
+    T::from_marker_probe()
+}
+
+trait FromMarkerProbe {
+    fn from_marker_probe() -> Self;
+}
+
+impl FromMarkerProbe for ruvio_models::LibraryItem {
+    fn from_marker_probe() -> Self {
+        ruvio_models::LibraryItem {
+            extra: std::collections::BTreeMap::from([(
+                "probe".to_string(),
+                serde_json::json!("__ruvio_secret__:endpoint#api_key"),
+            )]),
+            ..Default::default()
+        }
+    }
+}
+
+impl FromMarkerProbe for ruvio_models::WatchedItem {
+    fn from_marker_probe() -> Self {
+        ruvio_models::WatchedItem {
+            extra: std::collections::BTreeMap::from([(
+                "probe".to_string(),
+                serde_json::json!("__ruvio_secret__:endpoint#api_key"),
+            )]),
+            ..Default::default()
+        }
+    }
+}
+
+impl FromMarkerProbe for ruvio_models::WatchProgressEntry {
+    fn from_marker_probe() -> Self {
+        ruvio_models::WatchProgressEntry {
+            extra: std::collections::BTreeMap::from([(
+                "probe".to_string(),
+                serde_json::json!("__ruvio_secret__:endpoint#api_key"),
+            )]),
+            ..Default::default()
+        }
+    }
+}
+
+#[tokio::test]
+async fn corrupt_library_payload_refuses_library_pushes_before_any_load() {
+    let store = Arc::new(MemoryStore::new());
+    write_migration_state(store.as_ref(), &MigrationState::Complete)
+        .await
+        .unwrap();
+    store
+        .put(&library_payload_key(1), "{not json")
+        .await
+        .unwrap();
+    let client = client_with_gate(store);
+
+    for err in [
+        client.push_library_items(1, &[]).await.unwrap_err(),
+        client
+            .delete_library_items(1, &["movie:tt1".to_string()])
+            .await
+            .unwrap_err(),
+    ] {
+        assert!(
+            matches!(err.downcast_ref::<SyncError>(), Some(SyncError::MigrationBlocked(msg)) if msg.contains("library")),
+            "{err:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn corrupt_library_payload_does_not_block_watched_or_progress_pushes() {
+    let store = Arc::new(MemoryStore::new());
+    write_migration_state(store.as_ref(), &MigrationState::Complete)
+        .await
+        .unwrap();
+    store
+        .put(&library_payload_key(1), "{not json")
+        .await
+        .unwrap();
+    let client = client_with_gate(store);
+
+    // Watched/progress entry points are unaffected by library
+    // corruption: the probe passes the gate to the secret-marker
+    // scan, which refuses it before any RPC.
+    let err = client
+        .push_watched(1, &[marker_item::<ruvio_models::WatchedItem>()])
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(err.downcast_ref::<SyncError>(), Some(SyncError::SecretMarkerLeak)),
+        "library corruption must not block watched pushes: {err:?}"
+    );
+    let err = client
+        .push_progress(1, &[marker_item::<ruvio_models::WatchProgressEntry>()])
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(err.downcast_ref::<SyncError>(), Some(SyncError::SecretMarkerLeak)),
+        "library corruption must not block progress pushes: {err:?}"
+    );
+}
+
+#[tokio::test]
+async fn readable_library_payload_passes_gate_and_corruption_is_profile_scoped() {
+    let store = Arc::new(MemoryStore::new());
+    write_migration_state(store.as_ref(), &MigrationState::Complete)
+        .await
+        .unwrap();
+    store.put(&library_payload_key(1), "{}").await.unwrap();
+    store
+        .put(&library_payload_key(2), "{not json")
+        .await
+        .unwrap();
+    let client = client_with_gate(store);
+
+    // Positive control: readable profile-1 payload passes the gate
+    // to the secret-marker scan (probe item refused pre-network).
+    let err = client
+        .push_library_items(1, &[marker_item::<ruvio_models::LibraryItem>()])
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(err.downcast_ref::<SyncError>(), Some(SyncError::SecretMarkerLeak)),
+        "readable profile-1 library payload must pass the gate: {err:?}"
+    );
+    assert!(!err.to_string().contains("__ruvio_secret__"), "{err}");
+
+    // Profile 2's corruption blocks profile 2 only.
+    let err = client.push_library_items(2, &[]).await.unwrap_err();
+    assert!(
+        matches!(err.downcast_ref::<SyncError>(), Some(SyncError::MigrationBlocked(msg)) if msg.contains("library")),
+        "{err:?}"
+    );
+
+    // Blank payload is readable (loads as empty).
+    let store2 = Arc::new(MemoryStore::new());
+    write_migration_state(store2.as_ref(), &MigrationState::Complete)
+        .await
+        .unwrap();
+    store2.put(&library_payload_key(1), "  ").await.unwrap();
+    let client2 = client_with_gate(store2);
+    let err = client2
+        .push_library_items(1, &[marker_item::<ruvio_models::LibraryItem>()])
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(err.downcast_ref::<SyncError>(), Some(SyncError::SecretMarkerLeak)),
+        "blank library payload must pass the gate: {err:?}"
     );
 }
