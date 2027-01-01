@@ -116,7 +116,7 @@ jobs:
               lines = path.read_text(errors="replace").splitlines()
               tail = lines[-60:]
               for line in tail:
-                  clean = line.replace("", " ")[:400]
+                  clean = line.strip()[:400]
                   print(f"::error::{name} tail::{clean}")
           PYEOF
 
