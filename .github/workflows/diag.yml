@@ -1,0 +1,97 @@
+# TEMPORARY diagnostic (remove after Phase 3 step 1 is green).
+# Captures Rust compiler errors + Kotlin parity harness output into
+# diag/errors.txt and bot-commits it, because sandbox log downloads
+# cannot reach results-receiver.actions.githubusercontent.com.
+name: diag-capture
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  diag:
+    name: capture errors
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+      - name: Install native libraries (eframe/winit)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libgtk-3-dev libxkbcommon-dev libwayland-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxcb-shm0-dev libxcb-randr0-dev libgbm-dev libegl-dev libx11-dev libxrandr-dev libxi-dev libxcursor-dev libasound2-dev libudev-dev libdbus-1-dev pkg-config > /dev/null 2>&1 || true
+      - name: Rust check (capture)
+        continue-on-error: true
+        run: |
+          mkdir -p diag
+          {
+            echo "===== CARGO CHECK ====="
+            cargo check --workspace --all-targets --keep-going 2>&1 | grep -E "^(error|warning: unused)" | head -200
+          } > diag/rust.txt 2>&1 || true
+          cat diag/rust.txt
+      - name: Download kotlinc 2.4.10
+        continue-on-error: true
+        run: |
+          curl -fsSL -o /tmp/kotlin.zip https://github.com/JetBrains/kotlin/releases/download/v2.4.10/kotlin-compiler-2.4.10.zip
+          unzip -q /tmp/kotlin.zip -d /tmp
+      - name: Download library jars (pinned to app versions)
+        continue-on-error: true
+        run: |
+          mkdir -p /tmp/jars
+          base=https://repo1.maven.org/maven2
+          curl -fsSL -o /tmp/jars/ser-json.jar      "$base/org/jetbrains/kotlinx/kotlinx-serialization-json-jvm/1.10.0/kotlinx-serialization-json-jvm-1.10.0.jar"
+          curl -fsSL -o /tmp/jars/ser-core.jar      "$base/org/jetbrains/kotlinx/kotlinx-serialization-core-jvm/1.10.0/kotlinx-serialization-core-jvm-1.10.0.jar"
+          curl -fsSL -o /tmp/jars/coroutines.jar    "$base/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.10.2/kotlinx-coroutines-core-jvm-1.10.2.jar"
+      - name: Stage + compile parity harness (capture)
+        continue-on-error: true
+        run: |
+          set +e
+          mkdir -p build/srcA build/srcB build/gen diag
+          S=composeApp/src/commonMain/kotlin/com/nuvio/app/features
+          A=composeApp/src/androidMain/kotlin/com/nuvio/app/features
+          C=composeApp/src/commonMain/kotlin/com/nuvio/app/core
+          cp "$S/player/PlayerLanguagePreferences.kt" "$S/player/PlayerSubtitleCueParser.kt" "$S/player/AddonSubtitleLoader.kt" build/srcA/
+          cp "$A/player/OpenSubtitlesHasher.kt" build/srcA/
+          cp "$S/addons/AddonModels.kt" "$S/addons/AddonTransportUrls.kt" "$S/addons/AddonHttpClient.kt" build/srcA/
+          cp "$S/catalog/CatalogData.kt" build/srcA/
+          cp "$S/streams/StreamModels.kt" "$S/streams/StreamClearKeys.kt" build/srcA/
+          cp "$S/home/HomeCatalogParser.kt" "$S/home/HomeModels.kt" build/srcA/
+          cp "$S/details/MetaDetailsParser.kt" "$S/details/MetaDetailsModels.kt" "$S/details/RuntimeFormat.kt" "$S/details/SeriesSeasonSupport.kt" build/srcA/
+          cp "$C/time/EpisodeReleaseDateParser.kt" "$C/time/EpisodeReleaseDatePlatform.kt" build/srcA/
+          cp "$S/watching/domain/WatchingModels.kt" "$S/watching/domain/WatchingPolicies.kt" "$S/watching/domain/SeriesContinuity.kt" build/srcA/
+          cp "$S/watching/sync/ProgressSyncAdapter.kt" build/srcA/
+          cp "$S/watchprogress/WatchProgressModels.kt" "$S/watchprogress/WatchProgressRules.kt" "$S/watchprogress/WatchProgressIdentity.kt" build/srcA/
+          cp "$S/watched/WatchedModels.kt" "$S/watched/StoredWatchedPayload.kt" build/srcA/
+          cp "$S/library/LibraryModels.kt" "$S/library/LibraryStatusRules.kt" "$S/library/LibrarySyncReconciler.kt" "$S/library/LibraryDisplaySettings.kt" build/srcA/
+          cp "$S/library/sync/LibrarySyncAdapter.kt" build/srcA/
+          cp "$S/tracking/TrackingSources.kt" build/srcA/
+          cp probe/harness/shims/*.kt parity/harness/shims/*.kt parity/harness/ParityMain.kt build/srcA/
+          mv build/srcA/DeviceLanguage.kt build/srcB/
+          mv build/srcA/Phase3PlatformActual.kt build/srcB/
+          {
+            echo "===== KOTLINC ====="
+            SER_PLUGIN=$(find /tmp/kotlinc/lib -name 'kotlinx-serialization-compiler-plugin*.jar' | head -n 1)
+            COMMON_SOURCES=$(ls build/srcA/*.kt | paste -sd,)
+            /tmp/kotlinc/bin/kotlinc \
+              -cp /tmp/jars/ser-json.jar:/tmp/jars/ser-core.jar:/tmp/jars/coroutines.jar \
+              -Xplugin="$SER_PLUGIN" \
+              -opt-in=kotlin.io.encoding.ExperimentalEncodingApi \
+              -Xmulti-platform \
+              -Xexpect-actual-classes \
+              -Xcommon-sources="$COMMON_SOURCES" \
+              build/srcA/*.kt build/srcB/*.kt -include-runtime -d build/parity.jar 2>&1 | grep -E "error:|warning: .*shadows|exception" | head -150
+            echo "===== HARNESS RUN ====="
+            java -cp build/parity.jar:/tmp/jars/ser-json.jar:/tmp/jars/ser-core.jar:/tmp/jars/coroutines.jar \
+              parityharness.ParityMainKt parity/fixtures build/gen 2>&1 | head -60
+          } > diag/kotlin.txt 2>&1 || true
+          cat diag/kotlin.txt
+      - name: Publish diag output
+        if: always()
+        run: |
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          git add diag
+          if ! git diff --cached --quiet; then
+            git commit -q -m "TEMP diag capture (Phase 3 step 1) [skip ci]"
+            git push -q origin "HEAD:refs/heads/${{ github.ref_name }}"
+          fi
