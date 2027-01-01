@@ -612,7 +612,17 @@ the phase branch only.
    `clearAll(activeProfile)`), wired in `ruvio-app` (no
    singletons). Kotlin cache/projection tests mirrored
    (12 + 7) + settings callback test. Totals 473/0/0
-   (CI-read).
+   (CI-read). *Post-acceptance checks (2027-01-01):* short-
+   discriminator audit — Kotlin always wrote the FQCN, queued
+   edits are typed values, and the sole Rust writer
+   (`encode_pending_edits`) emits FQCN since `2b36cbb`; the
+   decoder additionally accepts the short forms via serde
+   `alias` so payloads written by pre-fix Rust dev builds
+   (step-6 window) cannot trip the §3.3 gate. Concurrent
+   save-vs-`clearAll` race test added (gated store:
+   `clearAll` serializes behind the in-flight save, stale
+   payload removed, late stale-generation save rejected).
+   Totals 475/0/0 (CI-read).
 9. *Optional, per Q5/Q6:* `AddonEventDispatcher` and/or
    `TmdbCollectionSourceResolver`.
 
