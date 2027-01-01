@@ -94,42 +94,37 @@ jobs:
           arch: x86_64
           profile: Nexus 6
           script: |
-            APP_APK=androidApp/build/outputs/apk/full/debug/androidApp-full-debug.apk
+            APP_APK=$(find androidApp/build/outputs/apk -name '*.apk' ! -name '*androidTest*' | head -1)
             TEST_APK=$(find androidApp/build/outputs -name '*androidTest*.apk' | head -1)
-            echo "::group::APK presence"
+            echo "APP_APK=$APP_APK"
+            echo "TEST_APK=$TEST_APK"
+            test -n "$APP_APK"
+            test -n "$TEST_APK"
             ls -l "$APP_APK" "$TEST_APK"
-            echo "::endgroup::"
-            echo "::group::adb devices"
             adb devices
             adb wait-for-device
-            echo "::endgroup::"
-            echo "::group::install app apk"
-            adb install -r "$APP_APK"
-            echo "::endgroup::"
-            echo "::group::install test apk"
-            adb install -r "$TEST_APK"
-            echo "::endgroup::"
-            echo "::group::instrument RuvioFfiSmokeTest"
+            adb install -r "$APP_APK" > /tmp/install-app.log 2>&1 || { cat /tmp/install-app.log; exit 1; }
+            cat /tmp/install-app.log
+            adb install -r "$TEST_APK" > /tmp/install-test.log 2>&1 || { cat /tmp/install-test.log; exit 1; }
+            cat /tmp/install-test.log
             adb shell am instrument -w -r -e class com.nuvio.android.RuvioFfiSmokeTest com.nuvio.app.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/instrument.log
-            echo "::endgroup::"
             grep -q "^OK" /tmp/instrument.log || exit 1
 
       - name: Dump failure diagnostics as annotations
         if: failure()
         run: |
           python3 - <<'PYEOF'
-          import pathlib
-          for name in ("/tmp/instrument.log", "/tmp/gradle.log"):
+          import pathlib, subprocess
+          def emit(tag, text, limit):
+              lines = [ln for ln in text.splitlines() if ln.strip()]
+              for ln in lines[-limit:]:
+                  clean = ln.replace("%", "%25")[:300]
+                  print(f"::error::{tag} | {clean}")
+          found = subprocess.run(["find", "androidApp/build/outputs", "-name", "*.apk"], capture_output=True, text=True)
+          emit("apk-find", found.stdout if found.stdout.strip() else "(no apks found)", 8)
+          for name, limit in (("/tmp/instrument.log", 20), ("/tmp/install-test.log", 6), ("/tmp/install-app.log", 6), ("/tmp/gradle.log", 8)):
               path = pathlib.Path(name)
-              if not path.exists():
-                  print(f"::error::{name}: missing")
-                  continue
-              lines = path.read_text(errors="replace").splitlines()
-              interesting = [ln for ln in lines if any(k in ln for k in ("FAILURES", "FAILURE", "Error", "error", "Exception", "INSTRUMENTATION_FAILED", "INSTRUMENTATION_ERROR", "OK ("))]
-              tail = (interesting + [ln for ln in lines if ln.strip()])[-40:]
-              for line in tail:
-                  clean = line.strip()[:400]
-                  print(f"::error::{name} tail::{clean}")
+              emit(name, path.read_text(errors="replace") if path.exists() else "(missing)", limit)
           PYEOF
 
       - name: Upload APKs for manual phone testing
@@ -137,9 +132,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ruvio-ffi-smoke-apks
-          path: |
-            androidApp/build/outputs/apk/full/debug/androidApp-full-debug.apk
-            androidApp/build/outputs/apk/androidTest/full/debug/androidApp-full-debug-androidTest.apk
+          path: androidApp/build/outputs/**/*.apk
             jniLibs
           if-no-files-found: warn
           retention-days: 7
