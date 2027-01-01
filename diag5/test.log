@@ -51,245 +51,245 @@ warning: unused field `rust-version` in `workspace.package`
 help: consider removing the field `workspace.package.rust-version`
 warning: workspace (manifest) generated 7 warnings
  Downloading crates ...
-  Downloaded byteorder v1.5.1
   Downloaded ab_glyph v0.2.33
-  Downloaded ab_glyph_rasterizer v0.1.10
-  Downloaded cssparser v0.34.0
-  Downloaded gpu-alloc v0.6.2
-  Downloaded accesskit_consumer v0.24.3
-  Downloaded fnv v1.0.7
-  Downloaded gpu-descriptor v0.3.2
   Downloaded accesskit_unix v0.12.3
-  Downloaded accesskit_atspi_common v0.9.3
-  Downloaded errno v0.3.15
-  Downloaded bytemuck v1.25.2
-  Downloaded dpi v0.1.2
-  Downloaded bytemuck_derive v1.12.1
-  Downloaded async-lock v3.5.0
-  Downloaded khronos-egl v6.0.0
-  Downloaded jobserver v0.1.36
-  Downloaded blocking v1.7.0
+  Downloaded ab_glyph_rasterizer v0.1.10
+  Downloaded accesskit_consumer v0.24.3
   Downloaded accesskit v0.16.3
-  Downloaded wayland-protocols-wlr v0.3.12
-  Downloaded immutable-chunkmap v2.1.8
-  Downloaded calloop-wayland-source v0.3.0
-  Downloaded glow v0.13.1
-  Downloaded wayland-client v0.31.15
-  Downloaded atspi-proxies v0.6.0
-  Downloaded indexmap v2.15.0
-  Downloaded itertools v0.12.1
-  Downloaded dtoa-short v0.3.5
-  Downloaded egui-wgpu v0.29.1
-  Downloaded png v0.18.1
-  Downloaded owned_ttf_parser v0.25.3
-  Downloaded libloading v0.8.9
-  Downloaded bit-vec v0.7.0
-  Downloaded derive_more v0.99.20
-  Downloaded crossbeam-utils v0.8.23
-  Downloaded calloop v0.14.5
-  Downloaded matchers v0.2.0
-  Downloaded concurrent-queue v2.5.0
-  Downloaded precomputed-hash v0.1.1
-  Downloaded foldhash v0.1.5
-  Downloaded cfg_aliases v0.1.1
-  Downloaded convert_case v0.6.0
-  Downloaded atspi-common v0.6.0
-  Downloaded as-raw-xcb-connection v1.0.1
-  Downloaded document-features v0.2.12
-  Downloaded either v1.19.0
-  Downloaded mac v0.1.1
-  Downloaded memoffset v0.9.1
-  Downloaded regex v1.13.2
-  Downloaded smol_str v0.2.2
-  Downloaded downcast-rs v1.2.1
-  Downloaded glutin_egl_sys v0.7.1
-  Downloaded lock_api v0.4.14
-  Downloaded phf_macros v0.11.3
-  Downloaded rquickjs-macro v0.9.0
-  Downloaded shlex v1.3.0
-  Downloaded enumflags2_derive v0.7.12
-  Downloaded hexf-parse v0.2.1
-  Downloaded bit-set v0.6.0
-  Downloaded eframe v0.29.1
-  Downloaded nu-ansi-term v0.50.3
-  Downloaded renderdoc-sys v1.1.0
-  Downloaded relative-path v1.9.3
-  Downloaded litrs v1.1.0
-  Downloaded ordered-stream v0.2.1
-  Downloaded smithay-clipboard v0.7.3
-  Downloaded match_token v0.1.0
-  Downloaded phf_shared v0.11.3
-  Downloaded dlib v0.5.3
-  Downloaded parking_lot v0.12.5
-  Downloaded minimal-lexical v0.2.1
-  Downloaded termcolor v1.4.1
-  Downloaded lazy_static v1.5.1
-  Downloaded scoped-tls v1.0.1
-  Downloaded serde_repr v0.1.21
-  Downloaded scopeguard v1.2.0
-  Downloaded syn v2.0.119
-  Downloaded arrayref v0.3.9
-  Downloaded cssparser-macros v0.6.1
-  Downloaded gethostname v1.1.0
-  Downloaded glutin_glx_sys v0.6.1
-  Downloaded gpu-descriptor-types v0.2.0
-  Downloaded home v0.5.12
-  Downloaded phf_codegen v0.11.3
-  Downloaded phf_generator v0.11.3
-  Downloaded raw-window-handle v0.6.2
-  Downloaded string_cache v0.8.9
-  Downloaded toml_datetime v1.1.3+spec-1.1.0
-  Downloaded tracing-log v0.2.0
-  Downloaded rand_chacha v0.3.1
-  Downloaded string_cache_codegen v0.5.4
-  Downloaded thiserror v1.0.69
-  Downloaded piper v0.2.5
-  Downloaded selectors v0.26.0
-  Downloaded parking_lot_core v0.9.12
-  Downloaded quick-xml v0.41.0
-  Downloaded toml_parser v1.1.7+spec-1.1.0
-  Downloaded memmap2 v0.9.12
-  Downloaded prettyplease v0.2.37
-  Downloaded markup5ever v0.14.1
-  Downloaded tracing-subscriber v0.3.24
-  Downloaded atspi-connection v0.6.0
-  Downloaded calloop-wayland-source v0.4.2
-  Downloaded hex v0.4.3
-  Downloaded rquickjs-core v0.9.0
-  Downloaded scraper v0.22.0
-  Downloaded toml_edit v0.25.22+spec-1.1.0
-  Downloaded cexpr v0.6.0
-  Downloaded endi v1.1.1
-  Downloaded equivalent v1.0.3
-  Downloaded gpu-alloc-types v0.3.1
-  Downloaded ident_case v1.0.1
+  Downloaded accesskit_atspi_common v0.9.3
+  Downloaded blocking v1.7.0
   Downloaded byteorder-lite v0.1.0
-  Downloaded futf v0.1.5
-  Downloaded async-fs v2.3.0
-  Downloaded ecolor v0.29.1
+  Downloaded bit-set v0.6.0
+  Downloaded bytemuck_derive v1.12.1
+  Downloaded byteorder v1.5.1
+  Downloaded unicode-xid v0.2.6
+  Downloaded cfg_aliases v0.1.1
+  Downloaded downcast-rs v1.2.1
+  Downloaded gpu-alloc-types v0.3.1
+  Downloaded glutin_glx_sys v0.6.1
+  Downloaded cursor-icon v1.2.0
+  Downloaded dpi v0.1.2
+  Downloaded dtoa-short v0.3.5
   Downloaded event-listener-strategy v0.5.4
+  Downloaded arrayref v0.3.9
+  Downloaded glutin-winit v0.5.0
+  Downloaded dlib v0.5.3
+  Downloaded fxhash v0.2.1
+  Downloaded gpu-descriptor v0.3.2
+  Downloaded hex v0.4.3
+  Downloaded gpu-descriptor-types v0.2.0
+  Downloaded as-raw-xcb-connection v1.0.1
+  Downloaded calloop-wayland-source v0.4.2
+  Downloaded enumflags2_derive v0.7.12
+  Downloaded calloop-wayland-source v0.3.0
+  Downloaded fnv v1.0.7
+  Downloaded glutin_egl_sys v0.7.1
+  Downloaded ident_case v1.0.1
+  Downloaded atspi-proxies v0.6.0
+  Downloaded hexf-parse v0.2.1
+  Downloaded bit-vec v0.7.0
+  Downloaded codespan-reporting v0.11.1
+  Downloaded futf v0.1.5
+  Downloaded document-features v0.2.12
+  Downloaded endi v1.1.1
+  Downloaded atspi-connection v0.6.0
+  Downloaded ecolor v0.29.1
+  Downloaded wayland-cursor v0.31.14
+  Downloaded equivalent v1.0.3
+  Downloaded gethostname v1.1.0
+  Downloaded home v0.5.12
+  Downloaded cexpr v0.6.0
+  Downloaded concurrent-queue v2.5.0
+  Downloaded cssparser-macros v0.6.1
+  Downloaded either v1.19.0
+  Downloaded errno v0.3.15
+  Downloaded getopts v0.2.24
+  Downloaded async-fs v2.3.0
+  Downloaded egui-wgpu v0.29.1
+  Downloaded fdeflate v0.3.7
+  Downloaded foldhash v0.1.5
+  Downloaded gl_generator v0.14.0
+  Downloaded glob v0.3.4
+  Downloaded async-broadcast v0.7.2
+  Downloaded thread_local v1.1.10
+  Downloaded async-executor v1.14.1
+  Downloaded convert_case v0.6.0
+  Downloaded enumflags2 v0.7.12
+  Downloaded dtoa v1.0.11
+  Downloaded ego-tree v0.10.0
+  Downloaded emath v0.29.1
   Downloaded atspi v0.22.0
+  Downloaded bytemuck v1.25.2
   Downloaded fastrand v2.5.0
   Downloaded futures-lite v2.7.0
-  Downloaded getopts v0.2.24
+  Downloaded type-map v0.5.1
+  Downloaded web-time v1.1.0
   Downloaded accesskit_winit v0.22.4
-  Downloaded async-executor v1.14.1
+  Downloaded async-channel v2.5.0
   Downloaded async-task v4.8.0
   Downloaded clang-sys v1.9.1
-  Downloaded egui_glow v0.29.1
-  Downloaded async-broadcast v0.7.2
-  Downloaded cursor-icon v1.2.0
-  Downloaded ego-tree v0.10.0
-  Downloaded enumflags2 v0.7.12
-  Downloaded glob v0.3.4
-  Downloaded glutin-winit v0.5.0
-  Downloaded smithay-client-toolkit v0.19.2
-  Downloaded dtoa v1.0.11
-  Downloaded fdeflate v0.3.7
-  Downloaded wayland-cursor v0.31.14
-  Downloaded zbus_macros v4.4.0
-  Downloaded egui-winit v0.29.1
-  Downloaded fxhash v0.2.1
-  Downloaded wayland-scanner v0.31.11
-  Downloaded which v4.4.2
-  Downloaded x11-dl v2.21.0
-  Downloaded async-io v2.7.0
-  Downloaded emath v0.29.1
-  Downloaded glow v0.14.2
-  Downloaded wgpu-types v22.0.0
-  Downloaded arrayvec v0.7.9
-  Downloaded html5ever v0.29.1
-  Downloaded xcursor v0.3.12
-  Downloaded arboard v3.7.0
-  Downloaded event-listener v5.4.2
-  Downloaded glutin v0.32.3
-  Downloaded hashbrown v0.17.2
-  Downloaded unicode-segmentation v1.14.0
-  Downloaded aho-corasick v1.1.5
-  Downloaded hashbrown v0.15.5
-  Downloaded egui v0.29.1
-  Downloaded epaint v0.29.1
-  Downloaded gl_generator v0.14.0
-  Downloaded quick-xml v0.30.0
-  Downloaded thiserror-impl v1.0.69
-  Downloaded wayland-backend v0.3.17
-  Downloaded web-time v1.1.0
-  Downloaded ash v0.38.0+1.3.281
-  Downloaded wayland-csd-frame v0.3.0
-  Downloaded x11rb v0.13.2
-  Downloaded rustc-hash v1.1.0
-  Downloaded type-map v0.5.1
-  Downloaded xkeysym v0.2.1
-  Downloaded zvariant_derive v4.2.0
-  Downloaded parking v2.2.1
-  Downloaded proc-macro-crate v3.5.0
-  Downloaded profiling v1.0.18
-  Downloaded zbus-lockstep v0.4.4
-  Downloaded zbus v4.4.0
-  Downloaded nohash-hasher v0.2.0
-  Downloaded siphasher v1.0.6
-  Downloaded new_debug_unreachable v1.0.6
-  Downloaded sha2 v0.10.9
-  Downloaded spirv v0.3.0+sdk-1.3.268.0
-  Downloaded sharded-slab v0.1.7
-  Downloaded lazycell v1.3.0
-  Downloaded md5 v0.7.0
-  Downloaded polling v3.12.0
-  Downloaded zvariant_utils v2.1.0
-  Downloaded codespan-reporting v0.11.1
-  Downloaded phf v0.11.3
-  Downloaded rquickjs v0.9.0
-  Downloaded static_assertions v1.1.0
-  Downloaded unicode-width v0.2.3
-  Downloaded image v0.25.10
-  Downloaded servo_arc v0.4.3
-  Downloaded tendril v0.4.3
-  Downloaded winnow v1.0.5
-  Downloaded calloop v0.13.0
-  Downloaded wayland-protocols v0.32.13
-  Downloaded tiny-skia-path v0.11.4
-  Downloaded bindgen v0.69.5
-  Downloaded async-channel v2.5.0
-  Downloaded nom v7.1.3
-  Downloaded rand v0.8.8
-  Downloaded strict-num v0.1.1
-  Downloaded wayland-protocols-experimental v20250721.0.1
-  Downloaded miniz_oxide v0.8.9
-  Downloaded thread_local v1.1.10
+  Downloaded crossbeam-utils v0.8.23
   Downloaded wayland-protocols-misc v0.3.12
-  Downloaded winit v0.30.13
-  Downloaded wgpu-core v22.1.0
-  Downloaded wayland-sys v0.31.11
-  Downloaded zbus-lockstep-macros v0.4.4
-  Downloaded webbrowser v1.2.9
-  Downloaded zvariant v4.2.0
-  Downloaded wayland-protocols-plasma v0.3.12
-  Downloaded sctk-adwaita v0.10.1
-  Downloaded zbus_names v3.0.0
-  Downloaded epaint_default_fonts v0.29.1
-  Downloaded wgpu-hal v22.0.0
-  Downloaded xkbcommon-dl v0.4.2
-  Downloaded unicode-xid v0.2.6
-  Downloaded zbus_xml v4.0.0
+  Downloaded egui_glow v0.29.1
   Downloaded xdg-home v1.3.0
+  Downloaded xkbcommon-dl v0.4.2
+  Downloaded egui-winit v0.29.1
+  Downloaded async-lock v3.5.0
+  Downloaded event-listener v5.4.2
+  Downloaded arboard v3.7.0
+  Downloaded arrayvec v0.7.9
+  Downloaded calloop v0.13.0
+  Downloaded gpu-alloc v0.6.2
+  Downloaded tendril v0.4.3
+  Downloaded toml_datetime v1.1.3+spec-1.1.0
+  Downloaded cssparser v0.34.0
+  Downloaded derive_more v0.99.20
+  Downloaded tracing-log v0.2.0
+  Downloaded wayland-protocols-wlr v0.3.12
+  Downloaded async-io v2.7.0
+  Downloaded glutin v0.32.3
+  Downloaded matchers v0.2.0
+  Downloaded termcolor v1.4.1
+  Downloaded calloop v0.14.5
+  Downloaded html5ever v0.29.1
+  Downloaded toml_parser v1.1.7+spec-1.1.0
+  Downloaded wayland-csd-frame v0.3.0
+  Downloaded wayland-protocols-experimental v20250721.0.1
+  Downloaded wayland-protocols-plasma v0.3.12
+  Downloaded atspi-common v0.6.0
+  Downloaded epaint v0.29.1
+  Downloaded thiserror v1.0.69
+  Downloaded which v4.4.2
+  Downloaded wayland-backend v0.3.17
+  Downloaded webbrowser v1.2.9
+  Downloaded eframe v0.29.1
+  Downloaded toml_edit v0.25.22+spec-1.1.0
+  Downloaded tiny-skia-path v0.11.4
+  Downloaded wayland-sys v0.31.11
+  Downloaded glow v0.13.1
+  Downloaded hashbrown v0.17.2
+  Downloaded wayland-client v0.31.15
+  Downloaded bindgen v0.69.5
+  Downloaded glow v0.14.2
+  Downloaded hashbrown v0.15.5
+  Downloaded wayland-scanner v0.31.11
+  Downloaded aho-corasick v1.1.5
+  Downloaded winnow v1.0.5
   Downloaded wgpu v22.1.0
-  Downloaded rand_core v0.6.4
-  Downloaded xml-rs v0.8.29
-  Downloaded smithay-client-toolkit v0.20.0
-  Downloaded moxcms v0.8.2
-  Downloaded tiny-skia v0.11.4
   Downloaded ttf-parser v0.25.1
-  Downloaded khronos_api v3.1.0
-  Downloaded regex-syntax v0.8.12
+  Downloaded lazycell v1.3.0
+  Downloaded wgpu-core v22.1.0
+  Downloaded thiserror-impl v1.0.69
+  Downloaded unicode-segmentation v1.14.0
+  Downloaded unicode-width v0.2.3
+  Downloaded egui v0.29.1
+  Downloaded image v0.25.10
+  Downloaded lazy_static v1.5.1
+  Downloaded mac v0.1.1
+  Downloaded tracing-subscriber v0.3.24
+  Downloaded x11rb v0.13.2
+  Downloaded ash v0.38.0+1.3.281
+  Downloaded match_token v0.1.0
+  Downloaded x11-dl v2.21.0
+  Downloaded xcursor v0.3.12
+  Downloaded tiny-skia v0.11.4
+  Downloaded immutable-chunkmap v2.1.8
+  Downloaded libloading v0.8.9
+  Downloaded xkeysym v0.2.1
+  Downloaded wgpu-types v22.0.0
+  Downloaded epaint_default_fonts v0.29.1
+  Downloaded owned_ttf_parser v0.25.3
+  Downloaded parking v2.2.1
+  Downloaded unicode-width v0.1.14
+  Downloaded wayland-protocols v0.32.13
+  Downloaded new_debug_unreachable v1.0.6
+  Downloaded profiling v1.0.18
+  Downloaded wgpu-hal v22.0.0
+  Downloaded winit v0.30.13
+  Downloaded x11rb-protocol v0.13.2
+  Downloaded phf_generator v0.11.3
+  Downloaded phf_shared v0.11.3
+  Downloaded smol_str v0.2.2
+  Downloaded siphasher v1.0.6
+  Downloaded rustc-hash v1.1.0
+  Downloaded zbus_names v3.0.0
+  Downloaded proc-macro-crate v3.5.0
+  Downloaded rand_chacha v0.3.1
+  Downloaded serde_repr v0.1.21
+  Downloaded memoffset v0.9.1
+  Downloaded zvariant_derive v4.2.0
+  Downloaded nohash-hasher v0.2.0
+  Downloaded zvariant_utils v2.1.0
+  Downloaded zbus_xml v4.0.0
+  Downloaded zbus-lockstep-macros v0.4.4
+  Downloaded strict-num v0.1.1
+  Downloaded precomputed-hash v0.1.1
+  Downloaded md5 v0.7.0
+  Downloaded scoped-tls v1.0.1
+  Downloaded scopeguard v1.2.0
+  Downloaded lock_api v0.4.14
+  Downloaded string_cache v0.8.9
+  Downloaded string_cache_codegen v0.5.4
+  Downloaded nu-ansi-term v0.50.3
+  Downloaded phf_codegen v0.11.3
+  Downloaded phf_macros v0.11.3
+  Downloaded raw-window-handle v0.6.2
+  Downloaded renderdoc-sys v1.1.0
+  Downloaded spirv v0.3.0+sdk-1.3.268.0
+  Downloaded khronos-egl v6.0.0
+  Downloaded smithay-clipboard v0.7.3
+  Downloaded jobserver v0.1.36
+  Downloaded servo_arc v0.4.3
+  Downloaded sha2 v0.10.9
+  Downloaded static_assertions v1.1.0
+  Downloaded zbus_macros v4.4.0
+  Downloaded piper v0.2.5
+  Downloaded phf v0.11.3
+  Downloaded shlex v1.3.0
+  Downloaded zbus-lockstep v0.4.4
+  Downloaded relative-path v1.9.3
+  Downloaded rquickjs v0.9.0
+  Downloaded scraper v0.22.0
+  Downloaded ordered-stream v0.2.1
+  Downloaded rand_core v0.6.4
+  Downloaded parking_lot_core v0.9.12
+  Downloaded markup5ever v0.14.1
+  Downloaded memmap2 v0.9.12
+  Downloaded parking_lot v0.12.5
+  Downloaded rquickjs-macro v0.9.0
+  Downloaded litrs v1.1.0
+  Downloaded polling v3.12.0
+  Downloaded sctk-adwaita v0.10.1
+  Downloaded selectors v0.26.0
+  Downloaded sharded-slab v0.1.7
+  Downloaded prettyplease v0.2.37
+  Downloaded xml-rs v0.8.29
+  Downloaded miniz_oxide v0.8.9
+  Downloaded zvariant v4.2.0
+  Downloaded rand v0.8.8
+  Downloaded minimal-lexical v0.2.1
+  Downloaded nom v7.1.3
+  Downloaded smithay-client-toolkit v0.19.2
+  Downloaded rquickjs-core v0.9.0
+  Downloaded indexmap v2.15.0
+  Downloaded itertools v0.12.1
+  Downloaded png v0.18.1
+  Downloaded smithay-client-toolkit v0.20.0
+  Downloaded quick-xml v0.30.0
+  Downloaded regex v1.13.2
+  Downloaded zbus v4.4.0
+  Downloaded moxcms v0.8.2
+  Downloaded quick-xml v0.41.0
   Downloaded nix v0.29.0
+  Downloaded syn v2.0.119
+  Downloaded regex-syntax v0.8.12
   Downloaded rustix v0.38.44
   Downloaded rustix v1.1.7
-  Downloaded x11rb-protocol v0.13.2
-  Downloaded regex-automata v0.4.19
-  Downloaded unicode-width v0.1.14
   Downloaded naga v22.1.0
-  Downloaded pxfm v0.2.5
+  Downloaded khronos_api v3.1.0
+  Downloaded regex-automata v0.4.19
   Downloaded rquickjs-sys v0.9.0
+  Downloaded pxfm v0.2.5
   Downloaded linux-raw-sys v0.4.15
   Downloaded linux-raw-sys v0.12.1
    Compiling cfg-if v1.0.5
@@ -297,8 +297,8 @@ warning: workspace (manifest) generated 7 warnings
    Compiling memchr v2.8.4
    Compiling bitflags v2.13.4
    Compiling log v0.4.35
-   Compiling pin-project-lite v0.2.19
    Compiling smallvec v1.16.8
+   Compiling pin-project-lite v0.2.19
    Compiling once_cell v1.21.4
    Compiling serde_core v1.0.230
    Compiling tracing-core v0.1.37
@@ -313,25 +313,25 @@ warning: workspace (manifest) generated 7 warnings
    Compiling futures-sink v0.3.34
    Compiling yoke v0.8.4
    Compiling zmij v1.0.23
-   Compiling futures-task v0.3.34
    Compiling atomic-waker v1.1.2
-   Compiling futures-util v0.3.34
+   Compiling futures-task v0.3.34
    Compiling zerovec v0.11.9
+   Compiling futures-util v0.3.34
    Compiling getrandom v0.2.17
-   Compiling socket2 v0.6.7
-   Compiling getrandom v0.4.4
-   Compiling serde v1.0.230
    Compiling mio v1.2.6
-   Compiling serde_json v1.0.158
+   Compiling socket2 v0.6.7
+   Compiling serde v1.0.230
+   Compiling getrandom v0.4.4
    Compiling tokio v1.55.1
+   Compiling serde_json v1.0.158
    Compiling percent-encoding v2.3.2
    Compiling tinystr v0.8.5
    Compiling num-traits v0.2.19
    Compiling utf_types v1.0.0
    Compiling litemap v0.8.3
    Compiling writeable v0.6.4
-   Compiling utf8_iter v1.1.0
    Compiling icu_locale_core v2.4.0
+   Compiling utf8_iter v1.1.0
    Compiling zerotrie v0.2.5
    Compiling potential_utf v0.1.6
    Compiling simd-adler32 v0.3.10
@@ -348,13 +348,13 @@ warning: workspace (manifest) generated 7 warnings
    Compiling anyhow v1.0.105
    Compiling miniz_oxide v0.9.1
    Compiling http v1.6.0
-   Compiling flate2 v1.2.0
    Compiling idna_adapter v1.2.2
+   Compiling flate2 v1.2.0
    Compiling form_urlencoded v1.2.3
    Compiling untrusted v0.9.0
    Compiling iana-time-zone v0.1.65
-   Compiling ring v0.17.14
    Compiling chrono v0.4.46
+   Compiling ring v0.17.14
    Compiling thiserror v2.0.30
    Compiling idna v1.1.0
    Compiling url v2.5.9
@@ -370,14 +370,14 @@ warning: workspace (manifest) generated 7 warnings
    Compiling want v0.3.2
    Compiling webpki-roots v1.0.12
    Compiling compression-core v0.4.34
-   Compiling compression-codecs v0.4.52
    Compiling hyper v1.13.1
+   Compiling compression-codecs v0.4.52
    Compiling futures-channel v0.3.34
-   Compiling ipnet v2.12.3
    Compiling base64 v0.23.1
    Compiling tower-layer v0.3.3
-   Compiling tower v0.5.3
+   Compiling ipnet v2.12.3
    Compiling hyper-util v0.1.23
+   Compiling tower v0.5.3
    Compiling async-compression v0.4.58
    Compiling http-body-util v0.1.5
    Compiling tokio-util v0.7.20
@@ -388,39 +388,28 @@ warning: workspace (manifest) generated 7 warnings
    Compiling tower-http v0.6.11
    Compiling uuid v1.30.1
    Compiling base64 v0.22.1
-   Compiling ruvio-models v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-models)
-error[E0428]: the name `default_true` is defined multiple times
-  --> crates/ruvio-models/src/watching.rs:98:1
-   |
-11 | fn default_true() -> bool {
-   | ------------------------- previous definition of the value `default_true` here
-...
-98 | fn default_true() -> bool {
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^ `default_true` redefined here
-   |
-   = note: `default_true` must be defined only once in the value namespace of this module
-
    Compiling reqwest v0.12.28
+   Compiling ruvio-models v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-models)
    Compiling ahash v0.8.17
    Compiling syn v2.0.119
 warning: variant `STREAMING_STYLE` should have an upper camel case name
-   --> crates/ruvio-models/src/watching.rs:222:5
+   --> crates/ruvio-models/src/watching.rs:218:5
     |
-222 |     STREAMING_STYLE,
+218 |     STREAMING_STYLE,
     |     ^^^^^^^^^^^^^^^ help: convert the identifier to upper camel case: `StreamingStyle`
     |
     = note: `#[warn(non_camel_case_types)]` (part of `#[warn(nonstandard_style)]`) on by default
 
 warning: variant `SPLIT_UPCOMING` should have an upper camel case name
-   --> crates/ruvio-models/src/watching.rs:223:5
+   --> crates/ruvio-models/src/watching.rs:219:5
     |
-223 |     SPLIT_UPCOMING,
+219 |     SPLIT_UPCOMING,
     |     ^^^^^^^^^^^^^^ help: convert the identifier to upper camel case: `SplitUpcoming`
 
 warning: variant `DETAILS_FOR_UPCOMING` should have an upper camel case name
-   --> crates/ruvio-models/src/watching.rs:233:5
+   --> crates/ruvio-models/src/watching.rs:229:5
     |
-233 |     DETAILS_FOR_UPCOMING,
+229 |     DETAILS_FOR_UPCOMING,
     |     ^^^^^^^^^^^^^^^^^^^^ help: convert the identifier to upper camel case: `DetailsForUpcoming`
 
 warning: ambiguous glob re-exports
@@ -454,9 +443,713 @@ warning: ambiguous glob re-exports
 
    Compiling ruvio-config v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-config)
    Compiling hashbrown v0.14.5
-For more information about this error, try `rustc --explain E0428`.
+   Compiling typenum v1.20.1
+   Compiling hashlink v0.9.1
+   Compiling libsqlite3-sys v0.28.0
+   Compiling fallible-iterator v0.3.0
 warning: `ruvio-models` (lib) generated 6 warnings
-error: could not compile `ruvio-models` (lib) due to 1 previous error; 6 warnings emitted
+   Compiling generic-array v0.14.7
+   Compiling fallible-streaming-iterator v0.1.9
+   Compiling cpufeatures v0.2.17
+   Compiling rusqlite v0.31.0
+   Compiling libloading v0.8.9
+   Compiling ruvio-net v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-net)
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling ppv-lite86 v0.2.21
+   Compiling digest v0.10.7
+   Compiling sha1 v0.10.7
+   Compiling rustix v1.1.7
+   Compiling aho-corasick v1.1.5
+   Compiling ruvio-storage v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-storage)
+   Compiling linux-raw-sys v0.12.1
+warning: type `Manifest` is more private than the item `load_manifest`
+   --> crates/ruvio-storage/src/migration.rs:631:1
+    |
+631 | pub(crate) async fn load_manifest(target: &dyn KeyValueStore) -> crate::StoreResult<Manifest> {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ function `load_manifest` is reachable at visibility `pub(crate)`
+    |
+note: but type `Manifest` is only usable at visibility `pub(self)`
+   --> crates/ruvio-storage/src/migration.rs:627:1
+    |
+627 | struct Manifest {
+    | ^^^^^^^^^^^^^^^
+    = note: `#[warn(private_interfaces)]` on by default
+
+warning: type `Manifest` is more private than the item `save_manifest`
+   --> crates/ruvio-storage/src/migration.rs:641:1
+    |
+641 | / pub(crate) async fn save_manifest(
+642 | |     target: &dyn KeyValueStore,
+643 | |     manifest: &Manifest,
+644 | | ) -> crate::StoreResult<()> {
+    | |___________________________^ function `save_manifest` is reachable at visibility `pub(crate)`
+    |
+note: but type `Manifest` is only usable at visibility `pub(self)`
+   --> crates/ruvio-storage/src/migration.rs:627:1
+    |
+627 | struct Manifest {
+    | ^^^^^^^^^^^^^^^
+
+   Compiling regex-syntax v0.8.12
+   Compiling equivalent v1.0.3
+   Compiling parking v2.2.1
+   Compiling hashbrown v0.17.2
+warning: `ruvio-storage` (lib) generated 2 warnings
+   Compiling regex-automata v0.4.19
+   Compiling winnow v1.0.5
+   Compiling indexmap v2.15.0
+   Compiling toml_parser v1.1.7+spec-1.1.0
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling utf-8 v0.7.6
+   Compiling toml_edit v0.25.22+spec-1.1.0
+   Compiling event-listener v5.4.2
+   Compiling event-listener-strategy v0.5.4
+   Compiling getrandom v0.3.4
+   Compiling proc-macro-crate v3.5.0
+   Compiling rand_core v0.9.5
+   Compiling siphasher v1.0.6
+   Compiling regex v1.13.2
+   Compiling rand_chacha v0.9.0
+   Compiling rand v0.9.5
+   Compiling phf_shared v0.11.3
+   Compiling data-encoding v2.12.0
+   Compiling rand_core v0.6.4
+   Compiling rand v0.8.8
+   Compiling tungstenite v0.26.2
+   Compiling async-lock v3.5.0
+   Compiling dlib v0.5.3
+   Compiling webpki-roots v0.26.11
+   Compiling wayland-sys v0.31.11
+   Compiling parking_lot_core v0.9.12
+   Compiling tokio-tungstenite v0.26.2
+   Compiling phf_generator v0.11.3
+   Compiling cfg_aliases v0.2.2
+   Compiling scopeguard v1.2.0
+   Compiling lock_api v0.4.14
+   Compiling polling v3.12.0
+   Compiling wayland-backend v0.3.17
+   Compiling glob v0.3.4
+   Compiling parking_lot v0.12.5
+   Compiling ruvio-supabase v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-supabase)
+   Compiling clang-sys v1.9.1
+   Compiling ruvio-addons v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-addons)
+   Compiling prettyplease v0.2.37
+   Compiling scoped-tls v1.0.1
+warning: unused import: `bail`
+ --> crates/ruvio-addons/src/manifest.rs:5:22
+  |
+5 | use anyhow::{anyhow, bail, Result};
+  |                      ^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling downcast-rs v1.2.1
+   Compiling rustix v0.38.44
+   Compiling quick-xml v0.41.0
+   Compiling wayland-client v0.31.15
+   Compiling minimal-lexical v0.2.1
+   Compiling lazy_static v1.5.1
+   Compiling either v1.19.0
+warning: `ruvio-addons` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-addons` to apply 1 suggestion)
+   Compiling linux-raw-sys v0.4.15
+   Compiling wayland-scanner v0.31.11
+   Compiling nom v7.1.3
+   Compiling ruvio-player v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-player)
+   Compiling home v0.5.12
+   Compiling crossbeam-utils v0.8.23
+   Compiling bindgen v0.69.5
+   Compiling which v4.4.2
+   Compiling cexpr v0.6.0
+   Compiling itertools v0.12.1
+   Compiling phf_codegen v0.11.3
+   Compiling zvariant_utils v2.1.0
+   Compiling lazycell v1.3.0
+   Compiling shlex v1.3.0
+   Compiling rustc-hash v1.1.0
+   Compiling enumflags2_derive v0.7.12
+   Compiling fastrand v2.5.0
+   Compiling new_debug_unreachable v1.0.6
+   Compiling enumflags2 v0.7.12
+   Compiling concurrent-queue v2.5.0
+   Compiling zvariant_derive v4.2.0
+   Compiling ruvio-subtitles v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-subtitles)
+   Compiling phf_macros v0.11.3
+   Compiling sha2 v0.10.9
+   Compiling bytemuck_derive v1.12.1
+   Compiling static_assertions v1.1.0
+   Compiling endi v1.1.1
+   Compiling zvariant v4.2.0
+   Compiling phf v0.11.3
+   Compiling futures-lite v2.7.0
+   Compiling bytemuck v1.25.2
+   Compiling string_cache_codegen v0.5.4
+   Compiling memoffset v0.9.1
+   Compiling precomputed-hash v0.1.1
+   Compiling mac v0.1.1
+   Compiling futf v0.1.5
+   Compiling markup5ever v0.14.1
+   Compiling wayland-protocols v0.32.13
+   Compiling dtoa v1.0.11
+   Compiling thiserror v1.0.69
+   Compiling async-task v4.8.0
+   Compiling zbus_names v3.0.0
+   Compiling dtoa-short v0.3.5
+   Compiling tendril v0.4.3
+   Compiling string_cache v0.8.9
+   Compiling async-channel v2.5.0
+   Compiling piper v0.2.5
+   Compiling selectors v0.26.0
+   Compiling nix v0.29.0
+   Compiling thiserror-impl v1.0.69
+   Compiling rquickjs-sys v0.9.0
+   Compiling cssparser-macros v0.6.1
+   Compiling quick-xml v0.30.0
+   Compiling async-io v2.7.0
+   Compiling khronos_api v3.1.0
+   Compiling byteorder v1.5.1
+   Compiling relative-path v1.9.3
+   Compiling unicode-segmentation v1.14.0
+   Compiling fxhash v0.2.1
+   Compiling zbus_xml v4.0.0
+   Compiling convert_case v0.6.0
+   Compiling rand_chacha v0.3.1
+   Compiling cssparser v0.34.0
+   Compiling blocking v1.7.0
+   Compiling derive_more v0.99.20
+   Compiling match_token v0.1.0
+   Compiling servo_arc v0.4.3
+   Compiling fnv v1.0.7
+   Compiling unicode-width v0.2.3
+   Compiling arrayvec v0.7.9
+   Compiling ident_case v1.0.1
+   Compiling ttf-parser v0.25.1
+   Compiling getopts v0.2.24
+   Compiling html5ever v0.29.1
+   Compiling async-fs v2.3.0
+   Compiling owned_ttf_parser v0.25.3
+   Compiling zbus-lockstep v0.4.4
+   Compiling async-executor v1.14.1
+   Compiling zbus_macros v4.4.0
+   Compiling async-broadcast v0.7.2
+   Compiling xdg-home v1.3.0
+   Compiling ordered-stream v0.2.1
+   Compiling serde_repr v0.1.21
+   Compiling ego-tree v0.10.0
+   Compiling xcursor v0.3.12
+   Compiling xkeysym v0.2.1
+   Compiling cursor-icon v1.2.0
+   Compiling ab_glyph_rasterizer v0.1.10
+   Compiling xml-rs v0.8.29
+   Compiling hex v0.4.3
+   Compiling gl_generator v0.14.0
+   Compiling zbus v4.4.0
+   Compiling ab_glyph v0.2.33
+   Compiling wayland-csd-frame v0.3.0
+   Compiling wayland-cursor v0.31.14
+   Compiling scraper v0.22.0
+   Compiling rquickjs-core v0.9.0
+   Compiling zbus-lockstep-macros v0.4.4
+   Compiling wayland-protocols-wlr v0.3.12
+   Compiling rquickjs-macro v0.9.0
+   Compiling x11-dl v2.21.0
+   Compiling memmap2 v0.9.12
+   Compiling md5 v0.7.0
+   Compiling atspi-common v0.6.0
+   Compiling calloop v0.13.0
+   Compiling arrayref v0.3.9
+   Compiling smithay-client-toolkit v0.19.2
+   Compiling strict-num v0.1.1
+   Compiling accesskit v0.16.3
+   Compiling tiny-skia-path v0.11.4
+   Compiling rquickjs v0.9.0
+   Compiling ruvio-plugins v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-plugins)
+warning: unused imports: `HashMap` and `VecDeque`
+  --> crates/ruvio-plugins/src/dom.rs:15:24
+   |
+15 | use std::collections::{HashMap, VecDeque};
+   |                        ^^^^^^^  ^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling calloop-wayland-source v0.3.0
+warning: method `register` is never used
+  --> crates/ruvio-plugins/src/dom.rs:76:12
+   |
+39 |     impl DomBridge {
+   |     -------------- method in this implementation
+...
+76 |         fn register(&mut self, doc_id: &str, kind: &str, el: ElementRef) -> String {
+   |            ^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+   --> crates/ruvio-plugins/src/dom.rs:226:33
+    |
+226 |     fn next_element_sibling(el: ElementRef) -> Option<ElementRef<'_>> {
+    |                                 ^^^^^^^^^^                       ^^ the same lifetime is elided here
+    |                                 |
+    |                                 the lifetime is hidden here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+    = note: `#[warn(mismatched_lifetime_syntaxes)]` on by default
+help: consistently use `'_`
+    |
+226 |     fn next_element_sibling(el: ElementRef<'_>) -> Option<ElementRef<'_>> {
+    |                                           ++++
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+   --> crates/ruvio-plugins/src/dom.rs:236:33
+    |
+236 |     fn prev_element_sibling(el: ElementRef) -> Option<ElementRef<'_>> {
+    |                                 ^^^^^^^^^^                       ^^ the same lifetime is elided here
+    |                                 |
+    |                                 the lifetime is hidden here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+help: consistently use `'_`
+    |
+236 |     fn prev_element_sibling(el: ElementRef<'_>) -> Option<ElementRef<'_>> {
+    |                                           ++++
+
+warning: `ruvio-plugins` (lib) generated 4 warnings (run `cargo fix --lib -p ruvio-plugins` to apply 3 suggestions)
+   Compiling ruvio-usenet v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-usenet)
+   Compiling sharded-slab v0.1.7
+   Compiling ruvio-profiles v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-profiles)
+warning: variable does not need to be mutable
+   --> crates/ruvio-usenet/src/protocol.rs:399:13
+    |
+399 |     let mut set_param = |url: &mut url::Url, k: &str, v: &str| {
+    |         ----^^^^^^^^^
+    |         |
+    |         help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling ruvio-auth v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-auth)
+warning: unused imports: `DeviceLinkExchangeResponse` and `DeviceLinkStartResponse`
+  --> crates/ruvio-auth/src/lib.rs:34:19
+   |
+34 | use device_link::{DeviceLinkStartResponse, DeviceLinkExchangeResponse};
+   |                   ^^^^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `std::future::Future`
+   --> crates/ruvio-auth/src/lib.rs:578:17
+    |
+578 |         pub use std::future::Future;
+    |                 ^^^^^^^^^^^^^^^^^^^
+
+warning: constant `SEARCH_PARAMS` is never used
+   --> crates/ruvio-usenet/src/protocol.rs:324:7
+    |
+324 | const SEARCH_PARAMS: [&str; 6] = ["imdbid", "tvdbid", "tmdbid", "q", "year", "season"];
+    |       ^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: struct `SessionTrace` is never constructed
+   --> crates/ruvio-usenet/src/sidecar.rs:188:8
+    |
+188 | struct SessionTrace {
+    |        ^^^^^^^^^^^^
+
+warning: associated function `append_text` is never used
+  --> crates/ruvio-usenet/src/xml.rs:46:8
+   |
+23 | impl UsenetXmlElement {
+   | --------------------- associated function in this implementation
+...
+46 |     fn append_text(el: &UsenetXmlElement, out: &mut String) {
+   |        ^^^^^^^^^^^
+
+warning: field `text` is never read
+   --> crates/ruvio-usenet/src/xml.rs:102:5
+    |
+101 | struct Reader<'a> {
+    |        ------ field in this struct
+102 |     text: &'a [u8],
+    |     ^^^^
+
+   Compiling matchers v0.2.0
+   Compiling gethostname v1.1.0
+   Compiling ruvio-metadata v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-metadata)
+warning: type alias `BoxFuture` is never used
+   --> crates/ruvio-auth/src/lib.rs:579:18
+    |
+579 |         pub type BoxFuture<'a, T> = std::pin::Pin<Box<dyn std::future::Future<Output = T> + Send + 'a>>;
+    |                  ^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling tracing-log v0.2.0
+   Compiling thread_local v1.1.10
+   Compiling as-raw-xcb-connection v1.0.1
+warning: `ruvio-auth` (lib) generated 3 warnings (run `cargo fix --lib -p ruvio-auth` to apply 2 suggestions)
+   Compiling nu-ansi-term v0.50.3
+   Compiling x11rb-protocol v0.13.2
+   Compiling atspi-proxies v0.6.0
+   Compiling tracing-subscriber v0.3.24
+warning: `ruvio-usenet` (lib) generated 5 warnings (run `cargo fix --lib -p ruvio-usenet` to apply 1 suggestion)
+   Compiling tiny-skia v0.11.4
+   Compiling immutable-chunkmap v2.1.8
+   Compiling emath v0.29.1
+   Compiling winit v0.30.13
+   Compiling ruvio-library v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-library)
+error: `ContinueWatchingClickAction` is ambiguous
+  --> crates/ruvio-library/src/continue_watching_preferences.rs:28:5
+   |
+28 |     ContinueWatchingClickAction, ContinueWatchingSectionStyle, ContinueWatchingSortMode,
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
+   |
+   = note: ambiguous because of multiple glob imports of a name in the same module
+note: `ContinueWatchingClickAction` could refer to the enum defined here
+  --> crates/ruvio-models/src/lib.rs:28:9
+   |
+28 | pub use library::*;
+   |         ^^^^^^^
+   = help: consider updating this dependency to resolve this error
+   = help: if updating the dependency does not resolve the problem report the problem to the author of the relevant crate
+note: `ContinueWatchingClickAction` could also refer to the enum defined here
+  --> crates/ruvio-models/src/lib.rs:37:9
+   |
+37 | pub use watching::*;
+   |         ^^^^^^^^
+   = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+   = note: for more information, see issue #114095 <https://github.com/rust-lang/rust/issues/114095>
+   = note: `#[deny(ambiguous_glob_imports)]` (part of `#[deny(future_incompatible)]`) on by default
+
+error: `ContinueWatchingSectionStyle` is ambiguous
+  --> crates/ruvio-library/src/continue_watching_preferences.rs:28:34
+   |
+28 |     ContinueWatchingClickAction, ContinueWatchingSectionStyle, ContinueWatchingSortMode,
+   |                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
+   |
+   = note: ambiguous because of multiple glob imports of a name in the same module
+note: `ContinueWatchingSectionStyle` could refer to the enum defined here
+  --> crates/ruvio-models/src/lib.rs:28:9
+   |
+28 | pub use library::*;
+   |         ^^^^^^^
+   = help: consider updating this dependency to resolve this error
+   = help: if updating the dependency does not resolve the problem report the problem to the author of the relevant crate
+note: `ContinueWatchingSectionStyle` could also refer to the enum defined here
+  --> crates/ruvio-models/src/lib.rs:37:9
+   |
+37 | pub use watching::*;
+   |         ^^^^^^^^
+   = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+   = note: for more information, see issue #114095 <https://github.com/rust-lang/rust/issues/114095>
+
+error: `ContinueWatchingSortMode` is ambiguous
+  --> crates/ruvio-library/src/continue_watching_preferences.rs:28:64
+   |
+28 |     ContinueWatchingClickAction, ContinueWatchingSectionStyle, ContinueWatchingSortMode,
+   |                                                                ^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
+   |
+   = note: ambiguous because of multiple glob imports of a name in the same module
+note: `ContinueWatchingSortMode` could refer to the enum defined here
+  --> crates/ruvio-models/src/lib.rs:28:9
+   |
+28 | pub use library::*;
+   |         ^^^^^^^
+   = help: consider updating this dependency to resolve this error
+   = help: if updating the dependency does not resolve the problem report the problem to the author of the relevant crate
+note: `ContinueWatchingSortMode` could also refer to the enum defined here
+  --> crates/ruvio-models/src/lib.rs:37:9
+   |
+37 | pub use watching::*;
+   |         ^^^^^^^^
+   = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+   = note: for more information, see issue #114095 <https://github.com/rust-lang/rust/issues/114095>
+
+error: `ContinueWatchingSectionStyle` is ambiguous
+  --> crates/ruvio-library/src/continue_watching_preferences.rs:64:16
+   |
+64 |     pub style: ContinueWatchingSectionStyle,
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
+   |
+   = note: ambiguous because of multiple glob imports of a name in the same module
+note: `ContinueWatchingSectionStyle` could refer to the enum defined here
+  --> crates/ruvio-models/src/lib.rs:28:9
+   |
+28 | pub use library::*;
+   |         ^^^^^^^
+   = help: consider updating this dependency to resolve this error
+   = help: if updating the dependency does not resolve the problem report the problem to the author of the relevant crate
+note: `ContinueWatchingSectionStyle` could also refer to the enum defined here
+  --> crates/ruvio-models/src/lib.rs:37:9
+   |
+37 | pub use watching::*;
+   |         ^^^^^^^^
+   = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+   = note: for more information, see issue #114095 <https://github.com/rust-lang/rust/issues/114095>
+
+error: `ContinueWatchingSortMode` is ambiguous
+  --> crates/ruvio-library/src/continue_watching_preferences.rs:72:20
+   |
+72 |     pub sort_mode: ContinueWatchingSortMode,
+   |                    ^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
+   |
+   = note: ambiguous because of multiple glob imports of a name in the same module
+note: `ContinueWatchingSortMode` could refer to the enum defined here
+  --> crates/ruvio-models/src/lib.rs:28:9
+   |
+28 | pub use library::*;
+   |         ^^^^^^^
+   = help: consider updating this dependency to resolve this error
+   = help: if updating the dependency does not resolve the problem report the problem to the author of the relevant crate
+note: `ContinueWatchingSortMode` could also refer to the enum defined here
+  --> crates/ruvio-models/src/lib.rs:37:9
+   |
+37 | pub use watching::*;
+   |         ^^^^^^^^
+   = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+   = note: for more information, see issue #114095 <https://github.com/rust-lang/rust/issues/114095>
+
+error: `ContinueWatchingClickAction` is ambiguous
+  --> crates/ruvio-library/src/continue_watching_preferences.rs:73:23
+   |
+73 |     pub click_action: ContinueWatchingClickAction,
+   |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
+   |
+   = note: ambiguous because of multiple glob imports of a name in the same module
+note: `ContinueWatchingClickAction` could refer to the enum defined here
+  --> crates/ruvio-models/src/lib.rs:28:9
+   |
+28 | pub use library::*;
+   |         ^^^^^^^
+   = help: consider updating this dependency to resolve this error
+   = help: if updating the dependency does not resolve the problem report the problem to the author of the relevant crate
+note: `ContinueWatchingClickAction` could also refer to the enum defined here
+  --> crates/ruvio-models/src/lib.rs:37:9
+   |
+37 | pub use watching::*;
+   |         ^^^^^^^^
+   = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+   = note: for more information, see issue #114095 <https://github.com/rust-lang/rust/issues/114095>
+
+error: `ContinueWatchingSectionStyle` is ambiguous
+  --> crates/ruvio-library/src/continue_watching_preferences.rs:80:20
+   |
+80 |             style: ContinueWatchingSectionStyle::default(),
+   |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
+   |
+   = note: ambiguous because of multiple glob imports of a name in the same module
+note: `ContinueWatchingSectionStyle` could refer to the enum defined here
+  --> crates/ruvio-models/src/lib.rs:28:9
+   |
+28 | pub use library::*;
+   |         ^^^^^^^
+   = help: consider updating this dependency to resolve this error
+   = help: if updating the dependency does not resolve the problem report the problem to the author of the relevant crate
+note: `ContinueWatchingSectionStyle` could also refer to the enum defined here
+  --> crates/ruvio-models/src/lib.rs:37:9
+   |
+37 | pub use watching::*;
+   |         ^^^^^^^^
+   = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+   = note: for more information, see issue #114095 <https://github.com/rust-lang/rust/issues/114095>
+
+error: `ContinueWatchingSortMode` is ambiguous
+  --> crates/ruvio-library/src/continue_watching_preferences.rs:88:24
+   |
+88 |             sort_mode: ContinueWatchingSortMode::default(),
+   |                        ^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
+   |
+   = note: ambiguous because of multiple glob imports of a name in the same module
+note: `ContinueWatchingSortMode` could refer to the enum defined here
+  --> crates/ruvio-models/src/lib.rs:28:9
+   |
+28 | pub use library::*;
+   |         ^^^^^^^
+   = help: consider updating this dependency to resolve this error
+   = help: if updating the dependency does not resolve the problem report the problem to the author of the relevant crate
+note: `ContinueWatchingSortMode` could also refer to the enum defined here
+  --> crates/ruvio-models/src/lib.rs:37:9
+   |
+37 | pub use watching::*;
+   |         ^^^^^^^^
+   = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+   = note: for more information, see issue #114095 <https://github.com/rust-lang/rust/issues/114095>
+
+error: `ContinueWatchingClickAction` is ambiguous
+  --> crates/ruvio-library/src/continue_watching_preferences.rs:89:27
+   |
+89 |             click_action: ContinueWatchingClickAction::default(),
+   |                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
+   |
+   = note: ambiguous because of multiple glob imports of a name in the same module
+note: `ContinueWatchingClickAction` could refer to the enum defined here
+  --> crates/ruvio-models/src/lib.rs:28:9
+   |
+28 | pub use library::*;
+   |         ^^^^^^^
+   = help: consider updating this dependency to resolve this error
+   = help: if updating the dependency does not resolve the problem report the problem to the author of the relevant crate
+note: `ContinueWatchingClickAction` could also refer to the enum defined here
+  --> crates/ruvio-models/src/lib.rs:37:9
+   |
+37 | pub use watching::*;
+   |         ^^^^^^^^
+   = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+   = note: for more information, see issue #114095 <https://github.com/rust-lang/rust/issues/114095>
+
+error: `ContinueWatchingSectionStyle` is ambiguous
+   --> crates/ruvio-library/src/continue_watching_preferences.rs:348:16
+    |
+348 |         style: ContinueWatchingSectionStyle,
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
+    |
+    = note: ambiguous because of multiple glob imports of a name in the same module
+note: `ContinueWatchingSectionStyle` could refer to the enum defined here
+   --> crates/ruvio-models/src/lib.rs:28:9
+    |
+ 28 | pub use library::*;
+    |         ^^^^^^^
+    = help: consider updating this dependency to resolve this error
+    = help: if updating the dependency does not resolve the problem report the problem to the author of the relevant crate
+note: `ContinueWatchingSectionStyle` could also refer to the enum defined here
+   --> crates/ruvio-models/src/lib.rs:37:9
+    |
+ 37 | pub use watching::*;
+    |         ^^^^^^^^
+    = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+    = note: for more information, see issue #114095 <https://github.com/rust-lang/rust/issues/114095>
+
+error: `ContinueWatchingSortMode` is ambiguous
+   --> crates/ruvio-library/src/continue_watching_preferences.rs:410:15
+    |
+410 |         mode: ContinueWatchingSortMode,
+    |               ^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
+    |
+    = note: ambiguous because of multiple glob imports of a name in the same module
+note: `ContinueWatchingSortMode` could refer to the enum defined here
+   --> crates/ruvio-models/src/lib.rs:28:9
+    |
+ 28 | pub use library::*;
+    |         ^^^^^^^
+    = help: consider updating this dependency to resolve this error
+    = help: if updating the dependency does not resolve the problem report the problem to the author of the relevant crate
+note: `ContinueWatchingSortMode` could also refer to the enum defined here
+   --> crates/ruvio-models/src/lib.rs:37:9
+    |
+ 37 | pub use watching::*;
+    |         ^^^^^^^^
+    = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+    = note: for more information, see issue #114095 <https://github.com/rust-lang/rust/issues/114095>
+
+error: `ContinueWatchingClickAction` is ambiguous
+   --> crates/ruvio-library/src/continue_watching_preferences.rs:424:17
+    |
+424 |         action: ContinueWatchingClickAction,
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
+    |
+    = note: ambiguous because of multiple glob imports of a name in the same module
+note: `ContinueWatchingClickAction` could refer to the enum defined here
+   --> crates/ruvio-models/src/lib.rs:28:9
+    |
+ 28 | pub use library::*;
+    |         ^^^^^^^
+    = help: consider updating this dependency to resolve this error
+    = help: if updating the dependency does not resolve the problem report the problem to the author of the relevant crate
+note: `ContinueWatchingClickAction` could also refer to the enum defined here
+   --> crates/ruvio-models/src/lib.rs:37:9
+    |
+ 37 | pub use watching::*;
+    |         ^^^^^^^^
+    = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+    = note: for more information, see issue #114095 <https://github.com/rust-lang/rust/issues/114095>
+
+error: `ContinueWatchingSectionStyle` is ambiguous
+   --> crates/ruvio-library/src/continue_watching_preferences.rs:500:16
+    |
+500 |         style: ContinueWatchingSectionStyle,
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ ambiguous name
+    |
+    = note: ambiguous because of multiple glob imports of a name in the same module
+note: `ContinueWatchingSectionStyle` could refer to the enum defined here
+   --> crates/ruvio-models/src/lib.rs:28:9
+    |
+ 28 | pub use library::*;
+    |         ^^^^^^^
+    = help: consider updating this dependency to resolve this error
+    = help: if updating the dependency does not resolve the problem report the problem to the author of the relevant crate
+note: `ContinueWatchingSectionStyle` could also refer to the enum defined here
+   --> crates/ruvio-models/src/lib.rs:37:9
+    |
+ 37 | pub use watching::*;
+    |         ^^^^^^^^
+    = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+    = note: for more information, see issue #114095 <https://github.com/rust-lang/rust/issues/114095>
+
+error[E0599]: no variant, associated function, or constant named `default` found for enum `ruvio_models::library::ContinueWatchingSectionStyle` in the current scope
+  --> crates/ruvio-library/src/continue_watching_preferences.rs:80:50
+   |
+80 |             style: ContinueWatchingSectionStyle::default(),
+   |                                                  ^^^^^^^ variant, associated function, or constant not found in `ruvio_models::library::ContinueWatchingSectionStyle`
+
+error[E0599]: no variant, associated function, or constant named `default` found for enum `ruvio_models::library::ContinueWatchingSortMode` in the current scope
+  --> crates/ruvio-library/src/continue_watching_preferences.rs:88:50
+   |
+88 |             sort_mode: ContinueWatchingSortMode::default(),
+   |                                                  ^^^^^^^ variant, associated function, or constant not found in `ruvio_models::library::ContinueWatchingSortMode`
+   |
+help: there is a variant with a similar name
+   |
+88 -             sort_mode: ContinueWatchingSortMode::default(),
+88 +             sort_mode: ContinueWatchingSortMode::Default,
+   |
+
+error[E0599]: no variant, associated function, or constant named `default` found for enum `ruvio_models::library::ContinueWatchingClickAction` in the current scope
+  --> crates/ruvio-library/src/continue_watching_preferences.rs:89:56
+   |
+89 |             click_action: ContinueWatchingClickAction::default(),
+   |                                                        ^^^^^^^ variant, associated function, or constant not found in `ruvio_models::library::ContinueWatchingClickAction`
+
+error[E0308]: mismatched types
+   --> crates/ruvio-library/src/continue_watching_preferences.rs:115:16
+    |
+115 |         style: stored.style,
+    |                ^^^^^^^^^^^^ expected `ContinueWatchingSectionStyle`, found a different `ContinueWatchingSectionStyle`
+
+error[E0308]: mismatched types
+   --> crates/ruvio-library/src/continue_watching_preferences.rs:125:20
+    |
+125 |         sort_mode: stored.sort_mode,
+    |                    ^^^^^^^^^^^^^^^^ expected `ContinueWatchingSortMode`, found a different `ContinueWatchingSortMode`
+
+error[E0308]: mismatched types
+   --> crates/ruvio-library/src/continue_watching_preferences.rs:126:23
+    |
+126 |         click_action: stored.click_action,
+    |                       ^^^^^^^^^^^^^^^^^^^ expected `ContinueWatchingClickAction`, found a different `ContinueWatchingClickAction`
+
+error[E0308]: mismatched types
+   --> crates/ruvio-library/src/continue_watching_preferences.rs:135:16
+    |
+135 |         style: snapshot.style,
+    |                ^^^^^^^^^^^^^^ expected `ContinueWatchingSectionStyle`, found a different `ContinueWatchingSectionStyle`
+
+error[E0308]: mismatched types
+   --> crates/ruvio-library/src/continue_watching_preferences.rs:143:20
+    |
+143 |         sort_mode: snapshot.sort_mode,
+    |                    ^^^^^^^^^^^^^^^^^^ expected `ContinueWatchingSortMode`, found a different `ContinueWatchingSortMode`
+
+error[E0308]: mismatched types
+   --> crates/ruvio-library/src/continue_watching_preferences.rs:144:23
+    |
+144 |         click_action: snapshot.click_action,
+    |                       ^^^^^^^^^^^^^^^^^^^^^ expected `ContinueWatchingClickAction`, found a different `ContinueWatchingClickAction`
+
+   Compiling raw-window-handle v0.6.2
+   Compiling sctk-adwaita v0.10.1
+Some errors have detailed explanations: E0308, E0599.
+For more information about an error, try `rustc --explain E0308`.
+error: could not compile `ruvio-library` (lib) due to 35 previous errors
 warning: build failed, waiting for other jobs to finish...
 warning: unused dependency `thiserror`
   --> crates/ruvio-config/Cargo.toml:13:1
@@ -483,3 +1176,28 @@ warning: unused dependency `uuid`
    |
 help: consider removing the dependency on `uuid`
 warning: `ruvio-models` (manifest) generated 2 warnings
+warning: unused dependency `regex`
+  --> crates/ruvio-player/Cargo.toml:13:1
+   |
+13 | regex.workspace = true
+   | ^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `regex`
+warning: unused dependency `ruvio-net`
+  --> crates/ruvio-player/Cargo.toml:15:1
+   |
+15 | ruvio-net = { path = "../ruvio-net" }
+   | ^^^^^^^^^
+   |
+help: consider removing the dependency on `ruvio-net`
+warning: `ruvio-player` (manifest) generated 2 warnings
+warning: unused dependency `ruvio-models`
+  --> crates/ruvio-plugins/Cargo.toml:27:1
+   |
+27 | ruvio-models = { path = "../ruvio-models" }
+   | ^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `ruvio-models`
+warning: `ruvio-plugins` (manifest) generated 1 warning
