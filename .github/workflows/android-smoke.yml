@@ -96,7 +96,7 @@ jobs:
           # newlines and runs each line in a fresh `sh -c` — cd/variables do
           # NOT persist across lines. Keep this a SINGLE line.
           script: |
-            cd "${GITHUB_WORKSPACE:-$PWD}" && APP_APK=androidApp/build/outputs/apk/full/debug/androidApp-full-debug.apk && TEST_APK=androidApp/build/outputs/apk/androidTest/full/debug/androidApp-full-debug-androidTest.apk && { echo "cwd=$(pwd)"; echo "APP_APK=$APP_APK"; echo "TEST_APK=$TEST_APK"; ls -l "$APP_APK" "$TEST_APK"; adb devices; } > /tmp/script.log 2>&1 && adb wait-for-device >> /tmp/script.log 2>&1 && adb install -r "$APP_APK" > /tmp/install-app.log 2>&1 && adb install -r "$TEST_APK" > /tmp/install-test.log 2>&1 && adb shell am instrument -w -r -e class com.nuvio.android.RuvioFfiSmokeTest com.nuvio.app.test/androidx.test.runner.AndroidJUnitRunner > /tmp/instrument.log 2>&1 && grep -q "^OK" /tmp/instrument.log
+            cd "${GITHUB_WORKSPACE:-$PWD}" && APP_APK=androidApp/build/outputs/apk/full/debug/androidApp-full-debug.apk && TEST_APK=androidApp/build/outputs/apk/androidTest/full/debug/androidApp-full-debug-androidTest.apk && { echo "cwd=$(pwd)"; echo "APP_APK=$APP_APK"; echo "TEST_APK=$TEST_APK"; ls -l "$APP_APK" "$TEST_APK"; adb devices; } > /tmp/script.log 2>&1 && adb wait-for-device >> /tmp/script.log 2>&1 && adb install -r "$APP_APK" > /tmp/install-app.log 2>&1 && adb install -r "$TEST_APK" > /tmp/install-test.log 2>&1 && TEST_PKG=$(adb shell pm list packages | tr -d '\r' | sed -n 's/^package://p' | grep '[.]test$' | head -1) && echo "TEST_PKG=$TEST_PKG" >> /tmp/script.log && test -n "$TEST_PKG" && adb shell am instrument -w -r -e class com.nuvio.android.RuvioFfiSmokeTest $TEST_PKG/androidx.test.runner.AndroidJUnitRunner > /tmp/instrument.log 2>&1 && grep -q "^OK" /tmp/instrument.log
 
       - name: Dump failure diagnostics as annotations
         if: failure()
@@ -110,7 +110,7 @@ jobs:
                   print(f"::error::{tag} | {clean}")
           found = subprocess.run(["find", "androidApp/build/outputs", "-name", "*.apk"], capture_output=True, text=True)
           emit("apk-find", found.stdout if found.stdout.strip() else "(no apks found)", 4)
-          for name, limit in (("/tmp/script.log", 14), ("/tmp/instrument.log", 15), ("/tmp/install-test.log", 4), ("/tmp/install-app.log", 4), ("/tmp/gradle.log", 3)):
+          for name, limit in (("/tmp/script.log", 10), ("/tmp/instrument.log", 30), ("/tmp/install-test.log", 3), ("/tmp/install-app.log", 3), ("/tmp/gradle.log", 2)):
               path = pathlib.Path(name)
               emit(name, path.read_text(errors="replace") if path.exists() else "(missing)", limit)
           PYEOF
