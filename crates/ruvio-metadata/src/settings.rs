@@ -857,7 +857,7 @@ mod tests {
 
         ruvio_storage::clear_tmdb_api_key(s.secure.as_ref(), 1).await.unwrap();
 
-        let repo1 = repo(&s.kv, &s.secure);
+        let repo1 = make_repo(&s.kv, &s.secure);
         assert_eq!(repo1.personal_api_key().await.unwrap(), "");
         assert_eq!(repo1.effective_api_key().await.unwrap(), BUNDLED);
         let repo2 = TmdbSettingsRepository::new(
