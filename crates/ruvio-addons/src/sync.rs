@@ -59,24 +59,45 @@ impl AddonRow {
 /// (a short `"Install"` discriminator fails Kotlin decode with
 /// "Serializer for subclass 'Install' is not found"). This is
 /// the format of stored pending-edits payloads.
+///
+/// Decode also accepts the short variant names via `alias`:
+/// the only writer that ever emitted them was pre-fix Rust
+/// (`2ed2e48`..`2b36cbb` dev builds), whose persisted pending
+/// payloads would otherwise trip the §3.3 unreadable gate.
+/// Encoding always emits the FQCN (Kotlin-compatible);
+/// queued edits are typed values and never carry a
+/// discriminator until persisted through
+/// [`encode_pending_edits`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub enum AddonEdit {
-    #[serde(rename = "com.nuvio.app.features.addons.AddonEdit.Install")]
+    #[serde(
+        rename = "com.nuvio.app.features.addons.AddonEdit.Install",
+        alias = "Install"
+    )]
     Install {
         url: String,
         name: String,
     },
-    #[serde(rename = "com.nuvio.app.features.addons.AddonEdit.Remove")]
+    #[serde(
+        rename = "com.nuvio.app.features.addons.AddonEdit.Remove",
+        alias = "Remove"
+    )]
     Remove {
         url: String,
     },
-    #[serde(rename = "com.nuvio.app.features.addons.AddonEdit.SetEnabled")]
+    #[serde(
+        rename = "com.nuvio.app.features.addons.AddonEdit.SetEnabled",
+        alias = "SetEnabled"
+    )]
     SetEnabled {
         url: String,
         enabled: bool,
     },
-    #[serde(rename = "com.nuvio.app.features.addons.AddonEdit.Move")]
+    #[serde(
+        rename = "com.nuvio.app.features.addons.AddonEdit.Move",
+        alias = "Move"
+    )]
     Move {
         url: String,
         anchor: String,
@@ -408,6 +429,58 @@ mod tests {
             "schema-incomplete payload is unreadable, not empty"
         );
         assert_eq!(None, encode_pending_edits(&account, &[]));
+    }
+
+    /// Encoder always emits the Kotlin FQCN discriminator
+    /// (never the short form); decoder accepts the short form
+    /// written by pre-fix Rust dev builds (step-6 window) so
+    /// those persisted payloads do not trip the §3.3 gate.
+    #[test]
+    fn pending_edits_encode_fqcn_and_decode_short_alias() {
+        let account = AddonAccount {
+            user_id: "u1".into(),
+            server: "https://api.example".into(),
+        };
+        let edits = vec![
+            AddonEdit::Install {
+                url: "https://a/manifest.json".into(),
+                name: "A".into(),
+            },
+            AddonEdit::Remove {
+                url: "https://b/manifest.json".into(),
+            },
+            AddonEdit::SetEnabled {
+                url: "https://c/manifest.json".into(),
+                enabled: false,
+            },
+            AddonEdit::Move {
+                url: "https://d/manifest.json".into(),
+                anchor: "https://e/manifest.json".into(),
+                after: true,
+            },
+        ];
+        let payload = encode_pending_edits(&account, &edits).expect("payload");
+        for fqcn in [
+            "com.nuvio.app.features.addons.AddonEdit.Install",
+            "com.nuvio.app.features.addons.AddonEdit.Remove",
+            "com.nuvio.app.features.addons.AddonEdit.SetEnabled",
+            "com.nuvio.app.features.addons.AddonEdit.Move",
+        ] {
+            assert!(payload.contains(fqcn), "missing {fqcn} in {payload}");
+        }
+        assert!(
+            !payload.contains("\"type\":\"Install\"")
+                && !payload.contains("\"type\":\"Remove\"")
+                && !payload.contains("\"type\":\"SetEnabled\"")
+                && !payload.contains("\"type\":\"Move\""),
+            "encoder must never emit the short discriminator: {payload}"
+        );
+
+        let short_form = r#"{"account":{"userId":"u1","server":"https://api.example"},"edits":[{"type":"Install","url":"https://a/manifest.json","name":"A"},{"type":"Remove","url":"https://b/manifest.json"},{"type":"SetEnabled","url":"https://c/manifest.json","enabled":false},{"type":"Move","url":"https://d/manifest.json","anchor":"https://e/manifest.json","after":true}]}"#;
+        assert_eq!(
+            decode_pending_edits(short_form, &account),
+            PendingDecode::Edits(edits)
+        );
     }
 
     #[test]

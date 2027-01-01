@@ -781,6 +781,137 @@ mod tests {
             .is_none());
     }
 
+    /// Store whose next `put` blocks until released, so a test
+    /// can hold a save in flight (cache lock held, inside the
+    /// storage write) while `clearAll` runs.
+    struct GatedStore {
+        inner: MemoryStore,
+        gate: std::sync::Mutex<Option<tokio::sync::oneshot::Receiver<()>>>,
+        entered: std::sync::Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
+    }
+
+    impl GatedStore {
+        fn new() -> Self {
+            Self {
+                inner: MemoryStore::new(),
+                gate: std::sync::Mutex::new(None),
+                entered: std::sync::Mutex::new(None),
+            }
+        }
+
+        fn arm(
+            &self,
+            release: tokio::sync::oneshot::Receiver<()>,
+            entered: tokio::sync::oneshot::Sender<()>,
+        ) {
+            *self.gate.lock().unwrap() = Some(release);
+            *self.entered.lock().unwrap() = Some(entered);
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl KeyValueStore for GatedStore {
+        async fn get(&self, key: &str) -> StoreResult<Option<String>> {
+            self.inner.get(key).await
+        }
+        async fn put(&self, key: &str, value: &str) -> StoreResult<()> {
+            if let Some(release) = self.gate.lock().unwrap().take() {
+                if let Some(entered) = self.entered.lock().unwrap().take() {
+                    let _ = entered.send(());
+                }
+                let _ = release.await;
+            }
+            self.inner.put(key, value).await
+        }
+        async fn remove(&self, key: &str) -> StoreResult<()> {
+            self.inner.remove(key).await
+        }
+        async fn clear(&self) -> StoreResult<()> {
+            self.inner.clear().await
+        }
+        async fn keys(&self) -> StoreResult<Vec<String>> {
+            self.inner.keys().await
+        }
+    }
+
+    /// Post-acceptance check (step 8 review): a save started
+    /// before `clearAll` and finishing after it must not leave
+    /// stale data behind. The save holds the cache lock inside
+    /// its (gated) storage write while `clearAll` is invoked;
+    /// `clearAll` serializes behind it, then removes the
+    /// just-written payload and bumps the generation — and a
+    /// late save carrying the pre-clear generation is rejected
+    /// outright, writing nothing.
+    #[tokio::test]
+    async fn save_in_flight_during_clear_all_leaves_no_stale_data() {
+        use std::time::Duration;
+
+        let store = Arc::new(GatedStore::new());
+        let cache = Arc::new(ContinueWatchingEnrichmentCache::new(store.clone()));
+        let (release_tx, release_rx) = tokio::sync::oneshot::channel();
+        let (entered_tx, entered_rx) = tokio::sync::oneshot::channel();
+        store.arm(release_rx, entered_tx);
+
+        let generation0 = cache.generation();
+        let save_handle = {
+            let cache = cache.clone();
+            tokio::spawn(async move {
+                cache
+                    .save_snapshots(
+                        1,
+                        WatchProgressSource::Simkl,
+                        generation0,
+                        vec![item("stale")],
+                        vec![],
+                        false,
+                    )
+                    .await
+            })
+        };
+        // The save is inside its storage write, holding the lock.
+        entered_rx.await.unwrap();
+
+        let clear_handle = {
+            let cache = cache.clone();
+            tokio::spawn(async move { cache.clear_all(1).await })
+        };
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert_eq!(
+            cache.generation(),
+            generation0,
+            "clearAll must serialize behind the in-flight save"
+        );
+
+        release_tx.send(()).unwrap();
+        assert!(save_handle.await.unwrap().unwrap());
+        clear_handle.await.unwrap().unwrap();
+
+        let key = cw_enrichment_storage_key(1, WatchProgressSource::Simkl);
+        assert!(
+            store.inner.get(&key).await.unwrap().is_none(),
+            "stale payload must not survive clearAll"
+        );
+        assert!(cache
+            .get_next_up_snapshot(1, WatchProgressSource::Simkl)
+            .await
+            .is_empty());
+
+        // A save carrying the pre-clear generation, finishing
+        // after clearAll, is rejected and writes nothing.
+        assert!(!cache
+            .save_snapshots(
+                1,
+                WatchProgressSource::Simkl,
+                generation0,
+                vec![item("stale")],
+                vec![],
+                false
+            )
+            .await
+            .unwrap());
+        assert!(store.inner.get(&key).await.unwrap().is_none());
+    }
+
     trait SingleName {
         fn single_name(&self) -> &str;
     }
