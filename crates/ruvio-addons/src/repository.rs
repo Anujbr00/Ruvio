@@ -555,10 +555,7 @@ impl<H: HttpClient + 'static> AddonRepository<H> {
 
     /// Kotlin `initialize` → `loadLocalAddons`.
     pub async fn initialize(&self) -> Result<()> {
-        let refresh_urls = {
-            let mut inner = self.lock_inner();
-            self.load_local_addons_locked(&mut inner).await?
-        };
+        let refresh_urls = self.load_local_addons().await?;
         self.spawn_refreshes(&refresh_urls, false);
         Ok(())
     }
@@ -566,51 +563,64 @@ impl<H: HttpClient + 'static> AddonRepository<H> {
     /// Kotlin `onProfileChanged`.
     pub async fn on_profile_changed(&self, profile_id: i64) -> Result<()> {
         let effective = self.resolve_effective_profile_id(profile_id);
-        let mut inner = self.lock_inner();
-        self.select_sync_locked(&mut inner, effective).await
+        self.select_sync(effective).await
     }
 
     /// Kotlin `clearLocalState` → `reset(AddonSync(1, null))`.
     pub async fn clear_local_state(&self) {
-        let mut inner = self.lock_inner();
-        self.reset_locked(&mut inner, 1, None).await;
+        self.reset(1, None).await;
     }
 
-    async fn load_local_addons_locked(&self, inner: &mut Inner) -> Result<Vec<String>> {
+    /// Kotlin `loadLocalAddons`, phased so no state guard is
+    /// held across a storage await (spawned pull futures must
+    /// stay `Send`; Kotlin's synchronized block is atomic
+    /// instead — the apply phase re-checks currency and drops
+    /// stale loads, matching its observable outcomes).
+    async fn load_local_addons(&self) -> Result<Vec<String>> {
         let profile_id =
             self.resolve_effective_profile_id(self.profile_provider.active_profile_id());
-        self.select_sync_locked(inner, profile_id).await?;
-        if inner.initialized {
+        self.select_sync(profile_id).await?;
+        let (initialized, effective_profile, generation) = {
+            let inner = self.lock_inner();
+            (
+                inner.initialized,
+                inner.target.profile_id,
+                inner.target.generation,
+            )
+        };
+        if initialized {
             // Re-derive the pending block from the stored
             // bytes so an external repair clears it without a
             // restart (and corruption still blocks).
-            self.reload_pending_locked(inner).await;
+            self.reload_pending().await;
             return Ok(Vec::new());
         }
-        let effective_profile = inner.target.profile_id;
         let stored_urls = match self.storage.load_installed_urls(effective_profile).await {
-            Ok(urls) => {
-                inner.unreadable.urls = false;
-                urls
-            }
+            Ok(urls) => urls,
             Err(_) => {
                 // §3.3: preserve bytes, report, refuse edits.
-                inner.unreadable.urls = true;
-                return Err(unreadable_error(inner.unreadable.reason()));
+                let mut inner = self.lock_inner();
+                if inner.target.generation == generation {
+                    inner.unreadable.urls = true;
+                }
+                return Err(unreadable_error("installed_manifest_urls"));
             }
         };
         let stored_urls = dedupe_manifest_urls(&stored_urls);
-        let enabled_pairs =
-            match self.storage.load_enabled_states(effective_profile).await {
-                Ok(pairs) => {
-                    inner.unreadable.enabled = false;
-                    pairs
-                }
-                Err(_) => {
+        let enabled_pairs = match self
+            .storage
+            .load_enabled_states(effective_profile)
+            .await
+        {
+            Ok(pairs) => pairs,
+            Err(_) => {
+                let mut inner = self.lock_inner();
+                if inner.target.generation == generation {
                     inner.unreadable.enabled = true;
-                    return Err(unreadable_error(inner.unreadable.reason()));
                 }
-            };
+                return Err(unreadable_error("installed_manifest_enabled_states"));
+            }
+        };
         let enabled: HashMap<String, bool> = enabled_pairs
             .into_iter()
             .map(|(url, enabled)| (ensure_manifest_suffix(&url), enabled))
@@ -624,94 +634,95 @@ impl<H: HttpClient + 'static> AddonRepository<H> {
                 sort_order: 0,
             })
             .collect();
-        Ok(Self::apply_rows_locked(inner, rows))
+        // Apply phase: drop the load if a reset/profile switch
+        // superseded it, or another load already applied.
+        let mut inner = self.lock_inner();
+        if inner.target.generation != generation || inner.initialized {
+            return Ok(Vec::new());
+        }
+        inner.unreadable.urls = false;
+        inner.unreadable.enabled = false;
+        Ok(Self::apply_rows_locked(&mut inner, rows))
     }
 
-    async fn select_sync_locked(&self, inner: &mut Inner, profile_id: i64) -> Result<()> {
+    async fn select_sync(&self, profile_id: i64) -> Result<()> {
         let account = self.account_provider.current_account();
-        if inner.target.profile_id != profile_id || inner.target.account != account {
-            self.reset_locked(inner, profile_id, account).await;
+        let needs_reset = {
+            let inner = self.lock_inner();
+            inner.target.profile_id != profile_id || inner.target.account != account
+        };
+        if needs_reset {
+            self.reset(profile_id, account).await;
         }
         Ok(())
     }
 
     /// Kotlin `reset`: cancel children + refresh jobs, swap the
     /// sync target (loading its pending edits), clear state.
-    async fn reset_locked(
-        &self,
-        inner: &mut Inner,
-        profile_id: i64,
-        account: Option<AddonAccount>,
-    ) {
-        if let Some(job) = inner.push_job.take() {
-            job.abort();
+    async fn reset(&self, profile_id: i64, account: Option<AddonAccount>) {
+        {
+            let mut inner = self.lock_inner();
+            if let Some(job) = inner.push_job.take() {
+                job.abort();
+            }
+            self.cancel_all_refresh_jobs_locked(&mut inner);
+            let generation = inner.next_generation;
+            inner.next_generation += 1;
+            inner.target = SyncTarget {
+                generation,
+                profile_id,
+                account: account.clone(),
+            };
+            inner.pending = Vec::new();
+            inner.unreadable.pending = false;
+            inner.initialized = false;
+            inner.addons.clear();
+            inner.pending_tracking_consent = None;
         }
-        self.cancel_all_refresh_jobs_locked(inner);
-        let generation = inner.next_generation;
-        inner.next_generation += 1;
-        inner.target = SyncTarget {
-            generation,
-            profile_id,
-            account: account.clone(),
-        };
-        inner.pending = Vec::new();
-        inner.unreadable.pending = false;
-        self.load_pending_into_locked(inner, profile_id, &account)
-            .await;
-        inner.initialized = false;
-        inner.addons.clear();
-        inner.pending_tracking_consent = None;
+        self.load_pending_into(profile_id, &account).await;
         self.notify_loaded();
     }
 
-    /// (Re)load the pending-edits payload for `account`,
-    /// setting `inner.pending` and the §3.3 pending block:
-    /// undecodable bytes (or a failed read) block edits/push
-    /// and are preserved untouched; a readable payload for
-    /// another account is dropped silently (Kotlin parity,
-    /// not blocked).
-    async fn load_pending_into_locked(
-        &self,
-        inner: &mut Inner,
-        profile_id: i64,
-        account: &Option<AddonAccount>,
-    ) {
-        let Some(account) = account else {
-            inner.pending = Vec::new();
-            inner.unreadable.pending = false;
-            return;
+    /// Load the pending-edits payload for `account` and store
+    /// the outcome (pending list + §3.3 pending block), unless
+    /// the sync target changed meanwhile. Undecodable bytes
+    /// (or a failed read) block edits/push and are preserved
+    /// untouched; a readable payload for another account is
+    /// dropped silently (Kotlin parity, not blocked).
+    async fn load_pending_into(&self, profile_id: i64, account: &Option<AddonAccount>) {
+        let generation = {
+            let inner = self.lock_inner();
+            if inner.target.profile_id != profile_id || inner.target.account != *account {
+                return;
+            }
+            inner.target.generation
         };
-        match self.storage.load_pending_edits(profile_id).await {
-            Ok(Some(payload)) => match decode_pending_edits(&payload, account) {
-                PendingDecode::Edits(edits) => {
-                    inner.pending = edits;
-                    inner.unreadable.pending = false;
-                }
-                PendingDecode::ForeignAccount => {
-                    inner.pending = Vec::new();
-                    inner.unreadable.pending = false;
-                }
-                PendingDecode::Unreadable => {
-                    inner.pending = Vec::new();
-                    inner.unreadable.pending = true;
-                }
+        let (pending, blocked) = match account {
+            None => (Vec::new(), false),
+            Some(account) => match self.storage.load_pending_edits(profile_id).await {
+                Ok(Some(payload)) => match decode_pending_edits(&payload, account) {
+                    PendingDecode::Edits(edits) => (edits, false),
+                    PendingDecode::ForeignAccount => (Vec::new(), false),
+                    PendingDecode::Unreadable => (Vec::new(), true),
+                },
+                Ok(None) => (Vec::new(), false),
+                Err(_) => (Vec::new(), true),
             },
-            Ok(None) => {
-                inner.pending = Vec::new();
-                inner.unreadable.pending = false;
-            }
-            Err(_) => {
-                inner.pending = Vec::new();
-                inner.unreadable.pending = true;
-            }
+        };
+        let mut inner = self.lock_inner();
+        if inner.target.generation != generation {
+            return;
         }
+        inner.pending = pending;
+        inner.unreadable.pending = blocked;
     }
 
-    async fn reload_pending_locked(&self, inner: &mut Inner) {
-        let profile_id = inner.target.profile_id;
-        let account = inner.target.account.clone();
-        self.load_pending_into_locked(inner, profile_id, &account)
-            .await;
+    async fn reload_pending(&self) {
+        let (profile_id, account) = {
+            let inner = self.lock_inner();
+            (inner.target.profile_id, inner.target.account.clone())
+        };
+        self.load_pending_into(profile_id, &account).await;
     }
 
     /// Kotlin `applyRows`: distinct by manifestUrl, keep loaded
@@ -820,6 +831,11 @@ impl<H: HttpClient + 'static> AddonRepository<H> {
     }
 
     /// Kotlin `edited`: persist, enqueue (account-bound), schedule push.
+    /// Kotlin `edited`, called with the state lock held (as in
+    /// Kotlin's synchronized block): persists, enqueues and
+    /// schedules. Futures through here are not `Send` (guard
+    /// held across storage awaits) — never spawn them; the
+    /// sync cycle uses the snapshot paths instead.
     async fn edited_locked(&self, inner: &mut Inner, edit: AddonEdit) -> Result<()> {
         // Defense in depth (§3.3): never persist over blocked
         // bytes, even if a caller skipped its entry check.
@@ -871,17 +887,15 @@ impl<H: HttpClient + 'static> AddonRepository<H> {
 
     /// Kotlin `pullFromServer`.
     pub async fn pull_from_server(&self, profile_id: i64) -> Result<()> {
-        let (target, refresh_urls) = {
-            let mut inner = self.lock_inner();
-            if profile_id != self.profile_provider.active_profile_id() {
-                return Ok(());
-            }
-            let urls = self.load_local_addons_locked(&mut inner).await?;
-            (inner.target.clone(), urls)
-        };
+        if profile_id != self.profile_provider.active_profile_id() {
+            return Ok(());
+        }
+        let refresh_urls = self.load_local_addons().await?;
+        let target = self.lock_inner().target.clone();
         self.spawn_refreshes(&refresh_urls, false);
         self.sync_addons(&target, false).await
     }
+
 
     /// Kotlin `syncAddons(target, pendingOnly)`.
     ///
