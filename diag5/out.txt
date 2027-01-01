@@ -1,11 +1,9 @@
-head: fe8cae29170e9ffdaaed1b94a9e6e7d4253dd02b
+head: ff402e811fd40171acad6e88b2899c9ba768a647
 ===== CHECK =====
 check exit: 0
 ===== TEST workspace =====
-test exit: 101
-error: test failed, to rerun pass `-p ruvio-library --lib`
-error: 1 target failed:
-TOTALS passed=308 failed=1 ignored=0
+test exit: 0
+TOTALS passed=309 failed=0 ignored=0
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
@@ -17,17 +15,4 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 --- failures ---
-failures:
-failures:
-    continue_watching_preferences::tests::cw_preferences_apply_from_sync_subset
 --- panics ---
-
-thread 'continue_watching_preferences::tests::cw_preferences_apply_from_sync_subset' (10417) panicked at crates/ruvio-library/src/continue_watching_preferences.rs:759:9:
-assertion failed: !snap.show_premieres_in_cw
-note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
-
-
-failures:
-    continue_watching_preferences::tests::cw_preferences_apply_from_sync_subset
-
-test result: FAILED. 46 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
