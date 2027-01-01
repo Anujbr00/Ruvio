@@ -2542,47 +2542,52 @@ impl<H: HttpClient> TmdbClient<H> {
         // that (design §3.6). Every branch fires even when the
         // details fetch fails — the `details?` below is after.
         let include_image_language = tmdb_image_languages(&normalized_language);
+        // Owned endpoint/query strings: the join! futures borrow
+        // them across the whole join, so they cannot be
+        // format!/q1 temporaries.
+        let details_endpoint = format!("{media_type}/{numeric_id}");
+        let language_query = q1("language", &normalized_language);
+        let credits_endpoint_tv = format!("tv/{numeric_id}/aggregate_credits");
+        let credits_endpoint_movie = format!("movie/{numeric_id}/credits");
+        let images_endpoint = format!("{media_type}/{numeric_id}/images");
+        let images_query = q1("include_image_language", &include_image_language);
+        let age_endpoint_tv = format!("tv/{numeric_id}/content_ratings");
+        let age_endpoint_movie = format!("movie/{numeric_id}/release_dates");
         let details_fut = self.fetch_json::<TmdbDetailsResponse>(
-            &format!("{media_type}/{numeric_id}"),
-            &q1("language", &normalized_language),
+            &details_endpoint,
+            &language_query,
         );
         let credits_fut = async {
             if media_type == "tv" {
                 self.fetch_json::<TmdbAggregateCreditsResponse>(
-                    &format!("tv/{numeric_id}/aggregate_credits"),
-                    &q1("language", &normalized_language),
+                    &credits_endpoint_tv,
+                    &language_query,
                 )
                 .await
                 .map(|r| r.to_standard())
             } else {
                 self.fetch_json::<TmdbCreditsResponse>(
-                    &format!("movie/{numeric_id}/credits"),
-                    &q1("language", &normalized_language),
+                    &credits_endpoint_movie,
+                    &language_query,
                 )
                 .await
             }
         };
         let images_fut = self.fetch_json::<TmdbImagesResponse>(
-            &format!("{media_type}/{numeric_id}/images"),
-            &q1("include_image_language", &include_image_language),
+            &images_endpoint,
+            &images_query,
         );
         let age_fut = async {
             if media_type == "tv" {
-                self.fetch_json::<TmdbTvContentRatingsResponse>(
-                    &format!("tv/{numeric_id}/content_ratings"),
-                    &[],
-                )
-                .await
-                .map(|r| select_tv_age_rating(&r.results, &normalized_language))
-                .flatten()
+                self.fetch_json::<TmdbTvContentRatingsResponse>(&age_endpoint_tv, &[])
+                    .await
+                    .map(|r| select_tv_age_rating(&r.results, &normalized_language))
+                    .flatten()
             } else {
-                self.fetch_json::<TmdbMovieReleaseDatesResponse>(
-                    &format!("movie/{numeric_id}/release_dates"),
-                    &[],
-                )
-                .await
-                .map(|r| select_movie_age_rating(&r.results, &normalized_language))
-                .flatten()
+                self.fetch_json::<TmdbMovieReleaseDatesResponse>(&age_endpoint_movie, &[])
+                    .await
+                    .map(|r| select_movie_age_rating(&r.results, &normalized_language))
+                    .flatten()
             }
         };
         let more_like_this_fut = async {
@@ -2856,14 +2861,14 @@ impl<H: HttpClient> TmdbClient<H> {
 
         // Kotlin fetches person + combined credits concurrently
         // (coroutineScope asyncs, L96-113).
+        let person_endpoint = format!("person/{person_id}");
+        let credits_endpoint = format!("person/{person_id}/combined_credits");
+        let language_query = q1("language", &language);
         let (person, credits) = tokio::join!(
-            self.fetch_json::<TmdbPersonResponse>(
-                &format!("person/{person_id}"),
-                &q1("language", &language),
-            ),
+            self.fetch_json::<TmdbPersonResponse>(&person_endpoint, &language_query),
             self.fetch_json::<TmdbPersonCombinedCreditsResponse>(
-                &format!("person/{person_id}/combined_credits"),
-                &q1("language", &language),
+                &credits_endpoint,
+                &language_query,
             )
         );
 
