@@ -92,21 +92,11 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: Nexus 6
+          # NOTE: reactivecircus/android-emulator-runner splits `script` on
+          # newlines and runs each line in a fresh `sh -c` — cd/variables do
+          # NOT persist across lines. Keep this a SINGLE line.
           script: |
-            { echo "cwd=$(pwd)"; } > /tmp/script.log 2>&1
-            cd "${GITHUB_WORKSPACE:-$PWD}" || { echo "cd failed" >> /tmp/script.log; exit 1; }
-            echo "cwd-after=$(pwd)" >> /tmp/script.log
-            APP_APK=androidApp/build/outputs/apk/full/debug/androidApp-full-debug.apk
-            TEST_APK=androidApp/build/outputs/apk/androidTest/full/debug/androidApp-full-debug-androidTest.apk
-            { echo "APP_APK=$APP_APK"; echo "TEST_APK=$TEST_APK"; ls -l androidApp/build/outputs/apk/full/debug androidApp/build/outputs/apk/androidTest/full/debug; find androidApp/build/outputs -name "*.apk"; } >> /tmp/script.log 2>&1
-            test -f "$APP_APK" || { echo "APP_APK missing" >> /tmp/script.log; exit 1; }
-            test -f "$TEST_APK" || { echo "TEST_APK missing" >> /tmp/script.log; exit 1; }
-            adb devices >> /tmp/script.log 2>&1 || echo "adb devices failed" >> /tmp/script.log
-            adb wait-for-device >> /tmp/script.log 2>&1 || { echo "wait-for-device failed" >> /tmp/script.log; exit 1; }
-            adb install -r "$APP_APK" > /tmp/install-app.log 2>&1 || { cat /tmp/install-app.log >> /tmp/script.log; exit 1; }
-            adb install -r "$TEST_APK" > /tmp/install-test.log 2>&1 || { cat /tmp/install-test.log >> /tmp/script.log; exit 1; }
-            adb shell am instrument -w -r -e class com.nuvio.android.RuvioFfiSmokeTest com.nuvio.app.test/androidx.test.runner.AndroidJUnitRunner > /tmp/instrument.log 2>&1
-            grep -q "^OK" /tmp/instrument.log || exit 1
+            cd "${GITHUB_WORKSPACE:-$PWD}" && APP_APK=androidApp/build/outputs/apk/full/debug/androidApp-full-debug.apk && TEST_APK=androidApp/build/outputs/apk/androidTest/full/debug/androidApp-full-debug-androidTest.apk && { echo "cwd=$(pwd)"; echo "APP_APK=$APP_APK"; echo "TEST_APK=$TEST_APK"; ls -l "$APP_APK" "$TEST_APK"; adb devices; } > /tmp/script.log 2>&1 && adb wait-for-device >> /tmp/script.log 2>&1 && adb install -r "$APP_APK" > /tmp/install-app.log 2>&1 && adb install -r "$TEST_APK" > /tmp/install-test.log 2>&1 && adb shell am instrument -w -r -e class com.nuvio.android.RuvioFfiSmokeTest com.nuvio.app.test/androidx.test.runner.AndroidJUnitRunner > /tmp/instrument.log 2>&1 && grep -q "^OK" /tmp/instrument.log
 
       - name: Dump failure diagnostics as annotations
         if: failure()
