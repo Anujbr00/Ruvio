@@ -674,6 +674,14 @@ applicable), totals read from CI, push to the phase branch.
    (CI note: the android-emulator-runner executes each
    script line in a fresh `sh -c`, so its script is one
    line.)
+   Follow-up, same step: the hand-written C ABI + JNA were
+   replaced by UniFFI 0.33.0 generated bindings
+   (smoke-test-only port; app still unwired). All failures
+   map to one typed `RuvioError` enum. The emulator spike
+   proved abort-on-drop cancellation stops Rust work, so no
+   `cancel(id)` channel was needed (BL-8). The C ABI was
+   deleted only after the UniFFI smoke test passed on the
+   emulator.
 
 ## 5. Executed-Kotlin comparison and secret handling
 

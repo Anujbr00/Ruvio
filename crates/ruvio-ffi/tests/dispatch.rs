@@ -141,11 +141,13 @@ fn create_with_empty_object_config() {
 
 #[test]
 fn invalid_config_json_is_typed_error() {
-    let err = RuvioHandle::new("{not json".to_string()).unwrap_err();
-    assert!(
-        matches!(&err, RuvioError::InvalidConfig(m) if m.contains("invalid config JSON")),
-        "unexpected error: {err:?}"
-    );
+    match RuvioHandle::new("{not json".to_string()) {
+        Ok(_) => panic!("bad config must fail to construct"),
+        Err(e) => assert!(
+            matches!(&e, RuvioError::InvalidConfig(m) if m.contains("invalid config JSON")),
+            "unexpected error: {e:?}"
+        ),
+    }
 }
 
 #[test]
