@@ -626,6 +626,14 @@ the phase branch only.
 9. *Optional, per Q5/Q6:* `AddonEventDispatcher` and/or
    `TmdbCollectionSourceResolver`.
 
+**Phase 4 closed 2027-01-01 at step 8** (`09d5e04`): step 9
+not taken — Q5's dispatcher landed in step 6 (`events.rs`;
+BL-2 corrected to wiring-only), and Q6's
+`TmdbCollectionSourceResolver` stays deferred as BL-3.
+Post-close follow-up: BL-6 stale-read window fixed (async
+invalidation callbacks awaited by `set_api_key`; totals
+477/0/0 CI-read).
+
 ## 5. Executed-Kotlin comparison (what, and how secrets stay out)
 
 Compared by **executing verbatim Kotlin in the parity

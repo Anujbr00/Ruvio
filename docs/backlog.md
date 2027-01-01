@@ -61,8 +61,13 @@ future work.
   with 100-id chunking, blank/server-id guards, per-addon
   delivery queues, 10 s timeout, failures swallowed),
   `hasEnabledAddonFor`. Pure helpers (`libraryVideoIdChunks`,
-  `buildAddonEventUrl`) are parity-fixtured in Phase 4 step 6;
-  the dispatcher itself is deferred. Kotlin call sites:
+  `buildAddonEventUrl`) are parity-fixtured in Phase 4 step 6.
+  **Status (2027-01-01):** the dispatcher itself was ported
+  in Phase 4 step 6 anyway (`crates/ruvio-addons/src/events.rs`:
+  per-addon queues, 100-id chunking, blank/server-id guards
+  via `is_server_id`, 10 s timeout, failures swallowed,
+  byte-exact URLs) — this entry now covers only the
+  call-site wiring below. Kotlin call sites:
   `LibraryRepository.kt:378,484`, `WatchedRepository.kt:780,866`,
   `ExternalPlaybackProgress.kt:67`,
   `PlayerScreenRuntimePlaybackActions.kt:636-649`.
@@ -190,3 +195,12 @@ future work.
   after a key change; in the no-runtime edge, stale snapshots
   survive restarts until overwritten. No wrong-key *fetches*
   occur: the effective key always resolves per request.
+- **Decision/fix (2027-01-01, Phase 4 close follow-up):**
+  fixed in full — the invalidation callbacks are now async
+  (`MetadataInvalidationCallback` in `ruvio-metadata`), and
+  `set_api_key` awaits both clears before returning, so
+  neither the brief stale-read window nor the no-runtime
+  drop exists. Regression tests drive `set_api_key` with no
+  tokio runtime current (noop-waker poll loop, plain
+  `#[test]`) at both the repository level and the app-wiring
+  level (seeded CW snapshot must be gone after the call).
