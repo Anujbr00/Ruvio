@@ -218,7 +218,7 @@ pub struct DebridStreamPreferences {
 pub const DEBRID_DEFAULT_NAME_TEMPLATE: &str = "{source} {quality} {size}";
 pub const DEBRID_DEFAULT_DESCRIPTION_TEMPLATE: &str = "{filename}";
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct DebridSettings {
     #[serde(default)]
     pub enabled: bool,
