@@ -335,7 +335,7 @@ mod phase4_step1_tests {
             .unwrap();
         assert_eq!(raw.status, 418);
         assert_eq!(raw.body_bytes, b"teap");
-        assert!(raw.body.endsWith("\n...[truncated]"), "{}", raw.body);
+        assert!(raw.body.ends_with("\n...[truncated]"), "{}", raw.body);
         assert_eq!(raw.headers, vec![("X-Test".to_string(), "v".to_string())]);
         assert!(
             !raw.url.contains("SENTINELSECRET"),

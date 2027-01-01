@@ -190,6 +190,10 @@ pub trait HttpClient: Send + Sync {
 #[derive(Debug, Clone)]
 pub struct ReqwestHttpClient {
     client: reqwest::Client,
+    /// Client with redirect policy none, for raw requests that
+    /// must not follow redirects (per-request redirect policy is
+    /// not available on `RequestBuilder` in this build).
+    no_redirect: reqwest::Client,
 }
 
 impl Default for ReqwestHttpClient {
@@ -204,11 +208,21 @@ impl ReqwestHttpClient {
             client: reqwest::Client::builder()
                 .build()
                 .unwrap_or_default(),
+            no_redirect: reqwest::Client::builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .build()
+                .unwrap_or_default(),
         }
     }
 
     pub fn with_client(client: reqwest::Client) -> Self {
-        Self { client }
+        Self {
+            client,
+            no_redirect: reqwest::Client::builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .build()
+                .unwrap_or_default(),
+        }
     }
 
     fn request(
@@ -312,9 +326,14 @@ impl HttpClient for ReqwestHttpClient {
         let fut = async {
             let parsed_method = reqwest::Method::from_bytes(method.as_bytes())
                 .map_err(|e| HttpError::Body(redacted(&format!("invalid method: {e}"))))?;
-            let mut req = self.request(parsed_method, url, opts);
-            if !follow_redirects {
-                req = req.redirect(reqwest::redirect::Policy::none());
+            let active = if follow_redirects {
+                &self.client
+            } else {
+                &self.no_redirect
+            };
+            let mut req = active.request(parsed_method.clone(), url);
+            for (name, value) in &opts.headers {
+                req = req.header(name, value);
             }
             if let Some(bytes) = body_bytes {
                 req = req.body(bytes.to_vec());
