@@ -44,6 +44,9 @@ jobs:
           code=$?
           echo "::notice::CARGO_EXIT=$code"
           sed -i $'s/\x1b\\[[0-9;]*m//g' check.log
+          cargo test -p ruvio-library -p ruvio-sync -p ruvio-models --no-fail-fast 2>&1 | tee test.log
+          echo "::notice::TEST_EXIT=$?"
+          sed -i $'s/\x1b\\[[0-9;]*m//g' test.log
           python3 - <<'PY'
           import re, sys
           text = open('check.log', errors='replace').read()
@@ -79,4 +82,32 @@ jobs:
           for line in lines[-15:]:
               if 'warning' in line or 'error' in line:
                   print(f"::notice::SUMMARY: {line.strip()[:300]}")
+          # Test failures from test.log.
+          try:
+              tlines = open('test.log', errors='replace').read().splitlines()
+          except FileNotFoundError:
+              tlines = []
+          failed_names = []
+          for line in tlines:
+              m = re.match(r'^test (\S+) \.\.\. FAILED$', line.strip())
+              if m:
+                  failed_names.append(m.group(1))
+          print(f"TOTAL_FAILED_TESTS={len(failed_names)}")
+          # Panic details keyed by test name.
+          details = {}
+          cur = None
+          for line in tlines:
+              m = re.match(r"^thread '([^']+)' panicked at ([^:]+):(\d+):\d+:\s*$", line.strip())
+              if m:
+                  cur = m.group(1)
+                  details[cur] = [f"{m.group(2)}:{m.group(3)}"]
+                  continue
+              if cur and line.startswith('  ') or (cur and line.strip() and not line.startswith('test ') and 'panicked' not in line):
+                  if cur in details and len(details[cur]) < 4 and line.strip():
+                      details[cur].append(line.strip()[:300])
+          for name in failed_names[:30]:
+              det = ' | '.join(details.get(name, []))[:800]
+              msg = f"FAILED {name}" + (f" | {det}" if det else "")
+              msg = msg.replace('%', '%25').replace('\r', ' ')
+              print(f"::error::{msg}")
           PY
