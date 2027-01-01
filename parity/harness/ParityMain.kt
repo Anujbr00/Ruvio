@@ -38,6 +38,24 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import com.nuvio.app.core.time.ParityFakeClock
+import com.nuvio.app.features.details.MetaCompany
+import com.nuvio.app.features.details.MetaDetails
+import com.nuvio.app.features.details.MetaPerson
+import com.nuvio.app.features.details.MetaTrailer
+import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.details.MoreLikeThisSource
+import com.nuvio.app.features.details.PersonDetail
+import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.home.PosterShape
+import com.nuvio.app.features.tmdb.TmdbEntityKind
+import com.nuvio.app.features.tmdb.TmdbEntityMediaType
+import com.nuvio.app.features.tmdb.TmdbEntityRailType
+import com.nuvio.app.features.tmdb.TmdbMetadataService
+import com.nuvio.app.features.tmdb.TmdbSettings
+import com.nuvio.app.features.tmdb.TmdbSettingsRepository
+import com.nuvio.app.features.tracking.TrackingSettingsRepository
+import com.nuvio.app.features.tracking.TrackingSettingsUiState
+import com.nuvio.app.features.trakt.MoreLikeThisSourcePreference
 import com.nuvio.app.core.time.daysUntilEpisodeRelease
 import com.nuvio.app.core.time.isEpisodeReleaseAired
 import com.nuvio.app.core.time.parseEpisodeReleaseLocalDate
@@ -204,6 +222,12 @@ private fun computeExpected(module: String, case: String, input: JsonObject): Js
     module == "library" && case.startsWith("sort-items") -> librarySortItems(input)
     module == "library" && case == "display-codec" -> libraryDisplayCodec(input)
     module == "library" && case.startsWith("vertical-projection") -> libraryVerticalProjection(input)
+    module == "tmdb" && case.startsWith("standalone-") -> tmdbStandalone(input)
+    module == "tmdb" && case.startsWith("enrich-") -> tmdbEnrich(input)
+    module == "tmdb" && case.startsWith("person-") -> tmdbPerson(input)
+    module == "tmdb" && case.startsWith("backdrop-") -> tmdbBackdrop(input)
+    module == "tmdb" && case.startsWith("entity-browse-") -> tmdbEntityBrowse(input)
+    module == "tmdb" && case.startsWith("entity-rail-") -> tmdbEntityRailPage(input)
     else -> error("no harness handler for fixture $module/$case")
 }
 
@@ -1446,6 +1470,447 @@ private fun libraryVerticalProjection(input: JsonObject): JsonElement {
             "selectedYear" to result.selectedYear.toJson(),
         )
     )
+}
+
+
+// ---------- tmdb: metadata mapping core (Phase 4 step 4) ----------
+//
+// Fixture input: { settings, apiKey, moreLikeThisSource?, responses:
+// { exactUrl: bodyString }, call/meta... }. The Kotlin service runs
+// verbatim over ParityHttp canned responses; expected.requestedUrls
+// is the recorded request multiset SORTED, because the Kotlin
+// fetchers run concurrently (order is not deterministic) — the Rust
+// sequential port must request the same multiset.
+// Encoders below mirror the Rust serde output shapes of the
+// ruvio-models types (skip-if-none/empty fields omitted; Rust-only
+// legacy fields never emitted). Fixture cases use distinct TMDB ids
+// per case because the Kotlin object caches persist across cases in
+// one harness run (Rust step-4 port is cacheless — see design §4.5).
+
+private fun tmdbSetup(input: JsonObject): TmdbSettings {
+    val responses = (input["responses"] as? JsonObject)?.entries.orEmpty()
+        .associate { (url, body) -> url to body.jsonPrimitive.content }
+    ParityHttp.responses = responses
+    ParityHttp.requestedUrls.clear()
+    val s = input["settings"] as? JsonObject
+    fun b(name: String, def: Boolean) = s?.boolFieldOrNull(name) ?: def
+    val settings = TmdbSettings(
+        enabled = b("enabled", false),
+        apiKey = input["apiKey"]?.strOrNull() ?: "",
+        language = s?.strFieldOrNull("language") ?: "en",
+        useTrailers = b("useTrailers", true),
+        useArtwork = b("useArtwork", true),
+        useBasicInfo = b("useBasicInfo", true),
+        useDetails = b("useDetails", true),
+        useCredits = b("useCredits", true),
+        useProductions = b("useProductions", true),
+        useNetworks = b("useNetworks", true),
+        useEpisodes = b("useEpisodes", true),
+        useSeasonPosters = b("useSeasonPosters", true),
+        useMoreLikeThis = b("useMoreLikeThis", true),
+        useCollections = b("useCollections", true),
+    )
+    TmdbSettingsRepository.stubSnapshot = settings
+    TmdbSettingsRepository.stubApiKey = input["apiKey"]?.strOrNull() ?: ""
+    val pref = input["moreLikeThisSource"]?.strOrNull()
+        ?.let { runCatching { MoreLikeThisSourcePreference.valueOf(it) }.getOrNull() }
+        ?: MoreLikeThisSourcePreference.TRAKT
+    TrackingSettingsRepository.uiState.value = TrackingSettingsUiState(pref)
+    return settings
+}
+
+private fun tmdbExpected(result: JsonElement): JsonElement = JsonObject(
+    mapOf(
+        "result" to result,
+        "requestedUrls" to JsonArray(ParityHttp.requestedUrls.sorted().map { JsonPrimitive(it) }),
+    )
+)
+
+private fun JsonObject.strFieldOrNull(name: String): String? =
+    (this[name] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+private fun JsonObject.boolFieldOrNull(name: String): Boolean? =
+    (this[name] as? JsonPrimitive)?.booleanOrNull
+
+private fun JsonObject.intFieldOrNull(name: String): Int? =
+    (this[name] as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toIntOrNull()
+
+private fun JsonObject.doubleFieldOrNull(name: String): Double? =
+    (this[name] as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toDoubleOrNull()
+
+private fun JsonObject.strListField(name: String): List<String> =
+    (this[name] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
+        ?: emptyList()
+
+private fun jm(vararg pairs: Pair<String, JsonElement?>): JsonObject =
+    JsonObject(pairs.filter { it.second != null }.associate { it.first to it.second!! })
+
+private fun String?.jstr(): JsonElement? = this?.let { JsonPrimitive(it) }
+private fun Int?.jint(): JsonElement? = this?.let { JsonPrimitive(it) }
+private fun Double?.jdbl(): JsonElement? = this?.let { JsonPrimitive(it) }
+private fun Boolean?.jbool(): JsonElement? = this?.let { JsonPrimitive(it) }
+
+private fun <T> List<T>.jarrOrNull(map: (T) -> JsonElement): JsonElement? =
+    if (isEmpty()) null else JsonArray(map { map(it) })
+
+private fun metaPreviewJson(p: MetaPreview): JsonObject = jm(
+    "id" to JsonPrimitive(p.id),
+    "type" to JsonPrimitive(p.type),
+    "name" to JsonPrimitive(p.name),
+    "poster" to p.poster.jstr(),
+    "banner" to p.banner.jstr(),
+    "logo" to p.logo.jstr(),
+    "posterShape" to p.posterShape.name.jstr(),
+    "description" to p.description.jstr(),
+    "releaseInfo" to p.releaseInfo.jstr(),
+    "rawReleaseDate" to p.rawReleaseDate.jstr(),
+    "popularity" to p.popularity.jdbl(),
+    "voteCount" to p.voteCount.jint(),
+    "imdbRating" to p.imdbRating.jstr(),
+    "genres" to p.genres.jarrOrNull { JsonPrimitive(it) },
+    "rawPosterUrl" to p.rawPosterUrl.jstr(),
+    "landscapePoster" to p.landscapePoster.jstr(),
+    "rawLandscapePosterUrl" to p.rawLandscapePosterUrl.jstr(),
+    "runtime" to p.runtime.jstr(),
+    "status" to p.status.jstr(),
+    "ageRating" to p.ageRating.jstr(),
+    "language" to p.language.jstr(),
+    "externalRatings" to p.externalRatings.jarrOrNull {
+        jm(
+            "source" to JsonPrimitive(it.source),
+            "value" to JsonPrimitive(it.value),
+            "is_certified" to JsonPrimitive(it.isCertified),
+        )
+    },
+)
+
+private fun metaPersonJson(p: MetaPerson): JsonObject = jm(
+    "name" to JsonPrimitive(p.name),
+    "role" to p.role.jstr(),
+    "photo" to p.photo.jstr(),
+    "tmdbId" to p.tmdbId.jint(),
+)
+
+private fun metaCompanyJson(c: MetaCompany): JsonObject = jm(
+    // Rust MetaCompany carries a legacy required `id` the Kotlin
+    // model lacks; the Rust port leaves it empty.
+    "id" to JsonPrimitive(""),
+    "name" to JsonPrimitive(c.name),
+    "logo" to c.logo.jstr(),
+    "tmdbId" to c.tmdbId.jint(),
+)
+
+private fun metaTrailerJson(t: MetaTrailer): JsonObject = jm(
+    "id" to JsonPrimitive(t.id),
+    "key" to JsonPrimitive(t.key),
+    "name" to JsonPrimitive(t.name),
+    "site" to JsonPrimitive(t.site),
+    "size" to t.size.jint(),
+    "type" to JsonPrimitive(t.type),
+    "official" to JsonPrimitive(t.official),
+    "publishedAt" to t.publishedAt.jstr(),
+    "seasonNumber" to t.seasonNumber.jint(),
+    "displayName" to t.displayName.jstr(),
+    "iso6391" to t.iso6391.jstr(),
+    "thumbnail" to t.thumbnail.jstr(),
+    "fromTmdb" to JsonPrimitive(t.fromTmdb),
+    "url" to t.url.jstr(),
+    "description" to t.description.jstr(),
+)
+
+private fun metaVideoJson(v: MetaVideo): JsonObject = jm(
+    "id" to JsonPrimitive(v.id),
+    // Rust MetaVideo.title is Option<String>; fixtures always carry
+    // a non-empty title, so empty means "absent" on both sides.
+    "title" to v.title.takeIf { it.isNotEmpty() }?.let { JsonPrimitive(it) },
+    "released" to v.released.jstr(),
+    "available" to JsonPrimitive(v.available),
+    "overview" to v.overview.jstr(),
+    "thumbnail" to v.thumbnail.jstr(),
+    "seasonPoster" to v.seasonPoster.jstr(),
+    "season" to v.season.jint(),
+    "episode" to v.episode.jint(),
+    "runtime" to v.runtime.jint(),
+    "rating" to v.rating.jdbl(),
+)
+
+private fun metaDetailsJson(m: MetaDetails): JsonObject = jm(
+    "id" to JsonPrimitive(m.id),
+    "type" to JsonPrimitive(m.type),
+    "name" to JsonPrimitive(m.name),
+    "imdbId" to m.imdbId.jstr(),
+    "poster" to m.poster.jstr(),
+    "background" to m.background.jstr(),
+    "logo" to m.logo.jstr(),
+    "description" to m.description.jstr(),
+    "releaseInfo" to m.releaseInfo.jstr(),
+    "lastAirDate" to m.lastAirDate.jstr(),
+    "status" to m.status.jstr(),
+    "imdbRating" to m.imdbRating.jstr(),
+    "ageRating" to m.ageRating.jstr(),
+    "runtime" to m.runtime.jstr(),
+    "genres" to m.genres.jarrOrNull { JsonPrimitive(it) },
+    "director" to m.director.jarrOrNull { JsonPrimitive(it) },
+    "writer" to m.writer.jarrOrNull { JsonPrimitive(it) },
+    "cast" to m.cast.jarrOrNull { metaPersonJson(it) },
+    "productionCompanies" to m.productionCompanies.jarrOrNull { metaCompanyJson(it) },
+    "networks" to m.networks.jarrOrNull { metaCompanyJson(it) },
+    "country" to m.country.jstr(),
+    "awards" to m.awards.jstr(),
+    "language" to m.language.jstr(),
+    "website" to m.website.jstr(),
+    "hasScheduledVideos" to JsonPrimitive(m.hasScheduledVideos),
+    "defaultVideoId" to m.defaultVideoId.jstr(),
+    "moreLikeThis" to m.moreLikeThis.jarrOrNull { metaPreviewJson(it) },
+    "moreLikeThisSource" to m.moreLikeThisSource?.name?.jstr(),
+    "collectionName" to m.collectionName.jstr(),
+    "collectionItems" to m.collectionItems.jarrOrNull { metaPreviewJson(it) },
+    "trailers" to m.trailers.jarrOrNull { metaTrailerJson(it) },
+    "seasonPosters" to m.seasonPosters.takeIf { it.isNotEmpty() }?.let { posters ->
+        JsonObject(posters.entries.associate { (k, v) -> k.toString() to JsonPrimitive(v) })
+    },
+    "videos" to m.videos.jarrOrNull { metaVideoJson(it) },
+)
+
+private fun personDetailJson(d: PersonDetail): JsonObject = jm(
+    "tmdbId" to JsonPrimitive(d.tmdbId),
+    "name" to JsonPrimitive(d.name),
+    "biography" to d.biography.jstr(),
+    "birthday" to d.birthday.jstr(),
+    "deathday" to d.deathday.jstr(),
+    "placeOfBirth" to d.placeOfBirth.jstr(),
+    "profilePhoto" to d.profilePhoto.jstr(),
+    "knownFor" to d.knownFor.jstr(),
+    "movieCredits" to d.movieCredits.jarrOrNull { metaPreviewJson(it) },
+    "tvCredits" to d.tvCredits.jarrOrNull { metaPreviewJson(it) },
+)
+
+private fun metaPreviewFromJson(o: JsonObject): MetaPreview = MetaPreview(
+    id = o.strFieldOrNull("id") ?: "",
+    type = o.strFieldOrNull("type") ?: "",
+    name = o.strFieldOrNull("name") ?: "",
+    poster = o.strFieldOrNull("poster"),
+    banner = o.strFieldOrNull("banner"),
+    logo = o.strFieldOrNull("logo"),
+    posterShape = o.strFieldOrNull("posterShape")
+        ?.let { runCatching { PosterShape.valueOf(it) }.getOrDefault(PosterShape.Poster) }
+        ?: PosterShape.Poster,
+    description = o.strFieldOrNull("description"),
+    releaseInfo = o.strFieldOrNull("releaseInfo"),
+    rawReleaseDate = o.strFieldOrNull("rawReleaseDate"),
+    popularity = o.doubleFieldOrNull("popularity"),
+    voteCount = o.intFieldOrNull("voteCount"),
+    imdbRating = o.strFieldOrNull("imdbRating"),
+    genres = o.strListField("genres"),
+    rawPosterUrl = o.strFieldOrNull("rawPosterUrl"),
+    landscapePoster = o.strFieldOrNull("landscapePoster"),
+    rawLandscapePosterUrl = o.strFieldOrNull("rawLandscapePosterUrl"),
+    runtime = o.strFieldOrNull("runtime"),
+    status = o.strFieldOrNull("status"),
+    ageRating = o.strFieldOrNull("ageRating"),
+    language = o.strFieldOrNull("language"),
+)
+
+private fun metaPersonFromJson(o: JsonObject): MetaPerson = MetaPerson(
+    name = o.strFieldOrNull("name") ?: "",
+    role = o.strFieldOrNull("role"),
+    photo = o.strFieldOrNull("photo"),
+    tmdbId = o.intFieldOrNull("tmdbId"),
+)
+
+private fun metaCompanyFromJson(o: JsonObject): MetaCompany = MetaCompany(
+    name = o.strFieldOrNull("name") ?: "",
+    logo = o.strFieldOrNull("logo"),
+    tmdbId = o.intFieldOrNull("tmdbId"),
+)
+
+private fun metaTrailerFromJson(o: JsonObject): MetaTrailer = MetaTrailer(
+    id = o.strFieldOrNull("id") ?: "",
+    key = o.strFieldOrNull("key") ?: "",
+    name = o.strFieldOrNull("name") ?: "",
+    site = o.strFieldOrNull("site") ?: "YouTube",
+    size = o.intFieldOrNull("size"),
+    type = o.strFieldOrNull("type") ?: "Trailer",
+    official = o.boolFieldOrNull("official") ?: false,
+    publishedAt = o.strFieldOrNull("publishedAt"),
+    seasonNumber = o.intFieldOrNull("seasonNumber"),
+    displayName = o.strFieldOrNull("displayName"),
+    iso6391 = o.strFieldOrNull("iso6391"),
+    url = o.strFieldOrNull("url"),
+    thumbnail = o.strFieldOrNull("thumbnail"),
+    fromTmdb = o.boolFieldOrNull("fromTmdb") ?: false,
+    description = o.strFieldOrNull("description"),
+)
+
+private fun metaVideoFromJson(o: JsonObject): MetaVideo = MetaVideo(
+    id = o.strFieldOrNull("id") ?: "",
+    title = o.strFieldOrNull("title") ?: "",
+    released = o.strFieldOrNull("released"),
+    available = o.boolFieldOrNull("available") ?: true,
+    overview = o.strFieldOrNull("overview"),
+    thumbnail = o.strFieldOrNull("thumbnail"),
+    seasonPoster = o.strFieldOrNull("seasonPoster"),
+    season = o.intFieldOrNull("season"),
+    episode = o.intFieldOrNull("episode"),
+    runtime = o.intFieldOrNull("runtime"),
+    rating = o.doubleFieldOrNull("rating"),
+)
+
+private fun metaDetailsFromJson(o: JsonObject): MetaDetails = MetaDetails(
+    id = o.strFieldOrNull("id") ?: "",
+    type = o.strFieldOrNull("type") ?: "",
+    name = o.strFieldOrNull("name") ?: "",
+    imdbId = o.strFieldOrNull("imdbId"),
+    poster = o.strFieldOrNull("poster"),
+    background = o.strFieldOrNull("background"),
+    logo = o.strFieldOrNull("logo"),
+    description = o.strFieldOrNull("description"),
+    releaseInfo = o.strFieldOrNull("releaseInfo"),
+    lastAirDate = o.strFieldOrNull("lastAirDate"),
+    status = o.strFieldOrNull("status"),
+    imdbRating = o.strFieldOrNull("imdbRating"),
+    ageRating = o.strFieldOrNull("ageRating"),
+    runtime = o.strFieldOrNull("runtime"),
+    genres = o.strListField("genres"),
+    director = o.strListField("director"),
+    writer = o.strListField("writer"),
+    cast = (o["cast"] as? JsonArray)?.map { metaPersonFromJson(it.jsonObject) } ?: emptyList(),
+    productionCompanies = (o["productionCompanies"] as? JsonArray)
+        ?.map { metaCompanyFromJson(it.jsonObject) } ?: emptyList(),
+    networks = (o["networks"] as? JsonArray)?.map { metaCompanyFromJson(it.jsonObject) } ?: emptyList(),
+    country = o.strFieldOrNull("country"),
+    awards = o.strFieldOrNull("awards"),
+    language = o.strFieldOrNull("language"),
+    website = o.strFieldOrNull("website"),
+    hasScheduledVideos = o.boolFieldOrNull("hasScheduledVideos") ?: false,
+    defaultVideoId = o.strFieldOrNull("defaultVideoId"),
+    moreLikeThis = (o["moreLikeThis"] as? JsonArray)?.map { metaPreviewFromJson(it.jsonObject) } ?: emptyList(),
+    moreLikeThisSource = o.strFieldOrNull("moreLikeThisSource")
+        ?.let { runCatching { MoreLikeThisSource.valueOf(it) }.getOrNull() },
+    collectionName = o.strFieldOrNull("collectionName"),
+    collectionItems = (o["collectionItems"] as? JsonArray)?.map { metaPreviewFromJson(it.jsonObject) } ?: emptyList(),
+    trailers = (o["trailers"] as? JsonArray)?.map { metaTrailerFromJson(it.jsonObject) } ?: emptyList(),
+    seasonPosters = (o["seasonPosters"] as? JsonObject)?.entries.orEmpty()
+        .mapNotNull { (k, v) -> k.toIntOrNull()?.let { it to v.jsonPrimitive.content } }
+        .toMap(),
+    videos = (o["videos"] as? JsonArray)?.map { metaVideoFromJson(it.jsonObject) } ?: emptyList(),
+)
+
+private fun tmdbStandalone(input: JsonObject): JsonElement {
+    val settings = tmdbSetup(input)
+    val call = input["call"]!!.jsonObject
+    val result = runBlocking {
+        TmdbMetadataService.fetchStandaloneMeta(
+            type = call.strFieldOrNull("type") ?: "",
+            id = call.strFieldOrNull("id") ?: "",
+            settings = settings,
+        )
+    }
+    return tmdbExpected(result?.let { metaDetailsJson(it) } ?: JsonNull)
+}
+
+private fun tmdbEnrich(input: JsonObject): JsonElement {
+    val settings = tmdbSetup(input)
+    val meta = metaDetailsFromJson(input["meta"]!!.jsonObject)
+    val fallback = input["fallbackItemId"]?.strOrNull() ?: ""
+    val result = runBlocking {
+        TmdbMetadataService.enrichMeta(meta, fallback, settings)
+    }
+    return tmdbExpected(metaDetailsJson(result))
+}
+
+private fun tmdbPerson(input: JsonObject): JsonElement {
+    tmdbSetup(input)
+    val call = input["call"]!!.jsonObject
+    val personId = call.intFieldOrNull("personId") ?: error("person fixture needs personId")
+    val preferCrewRaw = call["preferCrewCredits"]
+    val preferCrew = when {
+        preferCrewRaw == null || preferCrewRaw is JsonNull -> null
+        else -> (preferCrewRaw as? JsonPrimitive)?.booleanOrNull
+    }
+    val result = runBlocking { TmdbMetadataService.fetchPersonDetail(personId, preferCrew) }
+    return tmdbExpected(result?.let { personDetailJson(it) } ?: JsonNull)
+}
+
+private fun tmdbBackdrop(input: JsonObject): JsonElement {
+    tmdbSetup(input)
+    val call = input["call"]!!.jsonObject
+    val result = runBlocking {
+        TmdbMetadataService.fetchLocalizedBackdrop(
+            id = call.strFieldOrNull("id") ?: "",
+            type = call.strFieldOrNull("type") ?: "",
+            language = call.strFieldOrNull("language") ?: "en",
+        )
+    }
+    return tmdbExpected(result?.let { JsonPrimitive(it) } ?: JsonNull)
+}
+
+private fun tmdbEntityBrowse(input: JsonObject): JsonElement {
+    tmdbSetup(input)
+    val call = input["call"]!!.jsonObject
+    val kind = TmdbEntityKind.fromRouteValue(call.strFieldOrNull("entityKind") ?: "")
+    val result = runBlocking {
+        TmdbMetadataService.fetchEntityBrowse(
+            entityKind = kind,
+            entityId = call.intFieldOrNull("entityId") ?: error("entity-browse fixture needs entityId"),
+            sourceType = call.strFieldOrNull("sourceType") ?: "",
+            fallbackName = call.strFieldOrNull("fallbackName"),
+        )
+    }
+    val encoded = result?.let { data ->
+        jm(
+            "header" to jm(
+                "id" to JsonPrimitive(data.header.id),
+                "kind" to JsonPrimitive(data.header.kind.routeValue),
+                "name" to JsonPrimitive(data.header.name),
+                "logo" to data.header.logo.jstr(),
+                "originCountry" to data.header.originCountry.jstr(),
+                "secondaryLabel" to data.header.secondaryLabel.jstr(),
+                "description" to data.header.description.jstr(),
+            ),
+            "rails" to JsonArray(data.rails.map { rail ->
+                jm(
+                    "mediaType" to JsonPrimitive(rail.mediaType.value),
+                    "railType" to JsonPrimitive(rail.railType.value),
+                    "items" to JsonArray(rail.items.map { metaPreviewJson(it) }),
+                    "currentPage" to JsonPrimitive(rail.currentPage),
+                    "hasMore" to JsonPrimitive(rail.hasMore),
+                    "isLoading" to JsonPrimitive(rail.isLoading),
+                )
+            }),
+        )
+    } ?: JsonNull
+    return tmdbExpected(encoded)
+}
+
+private fun tmdbEntityRailPage(input: JsonObject): JsonElement {
+    tmdbSetup(input)
+    val call = input["call"]!!.jsonObject
+    val kind = TmdbEntityKind.fromRouteValue(call.strFieldOrNull("entityKind") ?: "")
+    val mediaType = when (call.strFieldOrNull("mediaType")) {
+        "tv" -> TmdbEntityMediaType.TV
+        else -> TmdbEntityMediaType.MOVIE
+    }
+    val railType = when (call.strFieldOrNull("railType")) {
+        "top_rated" -> TmdbEntityRailType.TOP_RATED
+        "recent" -> TmdbEntityRailType.RECENT
+        else -> TmdbEntityRailType.POPULAR
+    }
+    val result = runBlocking {
+        TmdbMetadataService.fetchEntityRailPage(
+            entityKind = kind,
+            entityId = call.intFieldOrNull("entityId") ?: error("entity-rail fixture needs entityId"),
+            mediaType = mediaType,
+            railType = railType,
+            language = call.strFieldOrNull("language") ?: "en",
+            page = call.intFieldOrNull("page") ?: 1,
+        )
+    }
+    val encoded = jm(
+        "items" to JsonArray(result.items.map { metaPreviewJson(it) }),
+        "hasMore" to JsonPrimitive(result.hasMore),
+    )
+    return tmdbExpected(encoded)
 }
 
 // ---------- JSON helpers ----------

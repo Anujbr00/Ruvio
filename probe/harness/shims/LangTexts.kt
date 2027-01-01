@@ -91,6 +91,11 @@ internal val LANG_TEXTS: Map<Int, String> = mapOf(
     1082 to "None",
     1083 to "Original language",
     1084 to "Unknown",
+    2000 to "Unknown",
+    2001 to "Season %1$d - %2$s",
+    2002 to "Creator",
+    2003 to "Director",
+    2004 to "Writer",
 )
 
 /** Minimal %n$s substitution for shimmed format strings. */
@@ -99,6 +104,10 @@ internal fun formatProbeArgs(text: String, args: Array<out Any>): String {
     var out = text
     for ((index, arg) in args.withIndex()) {
         out = out.replace("%" + (index + 1).toString() + '$' + "s", arg.toString())
+        // Phase 4 step 4: trailer_season_label uses %1$d; probe
+        // parsers never request %-formatted ids, so this is inert
+        // for existing fixtures.
+        out = out.replace("%" + (index + 1).toString() + '$' + "d", arg.toString())
     }
     return out
 }

@@ -90,3 +90,12 @@ val StringRes.settings_playback_option_forced: StringResource get() = StringReso
 val StringRes.settings_playback_option_none: StringResource get() = StringResource(1082)
 val StringRes.settings_playback_option_original: StringResource get() = StringResource(1083)
 val StringRes.subtitle_language_unknown: StringResource get() = StringResource(1084)
+
+// Phase 4 step 4 (TmdbMetadataService): generic_unknown /
+// trailer_season_label / person_role_* — real English texts from
+// values/strings.xml (ids 2000+ avoid the language-label range).
+val StringRes.generic_unknown: StringResource get() = StringResource(2000)
+val StringRes.trailer_season_label: StringResource get() = StringResource(2001)
+val StringRes.person_role_creator: StringResource get() = StringResource(2002)
+val StringRes.person_role_director: StringResource get() = StringResource(2003)
+val StringRes.person_role_writer: StringResource get() = StringResource(2004)

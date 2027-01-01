@@ -39,6 +39,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Scan TMDB fixtures for non-sentinel secrets
+        run: |
+          set -e
+          # Phase 4 step 4: recorded TMDB responses must carry only
+          # the sentinel test key (parity-test-key) in request URLs.
+          if grep -rhoE "api_key=[^&\" ]+" parity/fixtures/tmdb 2>/dev/null | grep -vx "api_key=parity-test-key" | grep -q .; then
+            echo "::error::tmdb fixture contains a non-sentinel api_key value"
+            exit 1
+          fi
+          echo "tmdb fixture secret scan clean (sentinel key only)"
+
       - name: Download kotlinc 2.4.10
         run: |
           curl -fsSL -o /tmp/kotlin.zip https://github.com/JetBrains/kotlin/releases/download/v2.4.10/kotlin-compiler-2.4.10.zip
@@ -67,6 +78,9 @@ jobs:
           cp "$S/streams/StreamModels.kt" "$S/streams/StreamClearKeys.kt" build/srcA/
           cp "$S/home/HomeCatalogParser.kt" "$S/home/HomeModels.kt" build/srcA/
           cp "$S/details/MetaDetailsParser.kt" "$S/details/MetaDetailsModels.kt" "$S/details/RuntimeFormat.kt" "$S/details/SeriesSeasonSupport.kt" build/srcA/
+          cp "$S/details/PersonDetail.kt" build/srcA/
+          # Phase 4 step 4: TMDB metadata mapping core + pure sources.
+          cp "$S/tmdb/TmdbMetadataService.kt" "$S/tmdb/TmdbService.kt" "$S/tmdb/TmdbSettings.kt" "$S/tmdb/TmdbImages.kt" "$S/tmdb/TmdbAgeRatings.kt" build/srcA/
           # Phase 3 pure rules (watching/watchprogress/watched/library/tracking sources + release-date parser).
           C=composeApp/src/commonMain/kotlin/com/nuvio/app/core
           cp "$C/time/EpisodeReleaseDateParser.kt" "$C/time/EpisodeReleaseDatePlatform.kt" build/srcA/
@@ -82,7 +96,7 @@ jobs:
           # (kotlinc-jvm rejects same-module expect/actual pairs).
           mv build/srcA/DeviceLanguage.kt build/srcB/
           mv build/srcA/Phase3PlatformActual.kt build/srcB/
-          for f in player/PlayerLanguagePreferences.kt player/PlayerSubtitleCueParser.kt player/AddonSubtitleLoader.kt addons/AddonModels.kt addons/AddonTransportUrls.kt addons/AddonHttpClient.kt catalog/CatalogData.kt streams/StreamModels.kt streams/StreamClearKeys.kt home/HomeCatalogParser.kt home/HomeModels.kt details/MetaDetailsParser.kt details/MetaDetailsModels.kt details/RuntimeFormat.kt details/SeriesSeasonSupport.kt player/PlayerScreenRuntimeSourceActions.kt servers/ServerModels.kt player/SubtitleAudioModels.kt watching/domain/WatchingModels.kt watching/domain/WatchingPolicies.kt watching/domain/SeriesContinuity.kt watching/sync/ProgressSyncAdapter.kt watchprogress/WatchProgressModels.kt watchprogress/WatchProgressRules.kt watchprogress/WatchProgressIdentity.kt watched/WatchedModels.kt watched/StoredWatchedPayload.kt watched/WatchedRepository.kt library/LibraryModels.kt library/LibraryStatusRules.kt library/LibrarySyncReconciler.kt library/LibraryDisplaySettings.kt library/sync/LibrarySyncAdapter.kt tracking/TrackingSources.kt; do
+          for f in player/PlayerLanguagePreferences.kt player/PlayerSubtitleCueParser.kt player/AddonSubtitleLoader.kt addons/AddonModels.kt addons/AddonTransportUrls.kt addons/AddonHttpClient.kt catalog/CatalogData.kt streams/StreamModels.kt streams/StreamClearKeys.kt home/HomeCatalogParser.kt home/HomeModels.kt details/MetaDetailsParser.kt details/MetaDetailsModels.kt details/RuntimeFormat.kt details/SeriesSeasonSupport.kt details/PersonDetail.kt tmdb/TmdbMetadataService.kt tmdb/TmdbService.kt tmdb/TmdbSettings.kt tmdb/TmdbImages.kt tmdb/TmdbAgeRatings.kt player/PlayerScreenRuntimeSourceActions.kt servers/ServerModels.kt player/SubtitleAudioModels.kt watching/domain/WatchingModels.kt watching/domain/WatchingPolicies.kt watching/domain/SeriesContinuity.kt watching/sync/ProgressSyncAdapter.kt watchprogress/WatchProgressModels.kt watchprogress/WatchProgressRules.kt watchprogress/WatchProgressIdentity.kt watched/WatchedModels.kt watched/StoredWatchedPayload.kt watched/WatchedRepository.kt library/LibraryModels.kt library/LibraryStatusRules.kt library/LibrarySyncReconciler.kt library/LibraryDisplaySettings.kt library/sync/LibrarySyncAdapter.kt tracking/TrackingSources.kt; do
             sha256sum "$S/$f"
           done > build/SOURCES.sha256
           sha256sum "$C/time/EpisodeReleaseDateParser.kt" "$C/time/EpisodeReleaseDatePlatform.kt" >> build/SOURCES.sha256
