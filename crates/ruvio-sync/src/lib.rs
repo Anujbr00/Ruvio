@@ -47,6 +47,8 @@ pub enum SyncError {
     MigrationBlocked(String),
     #[error("sync refused: payload contains a secret marker (unresolved secret reference)")]
     SecretMarkerLeak,
+    #[error("sync push disabled pending payload parity with Kotlin: {0}")]
+    PushDisabled(&'static str),
 }
 
 #[derive(Clone)]
@@ -241,6 +243,18 @@ impl SupabaseSyncClient {
     /// an outgoing payload means a secret failed to stitch (missing
     /// from the SecureStore) or a caller bypassed the rehydrating
     /// store — either way NOTHING is sent (checked before the RPC).
+    /// Phase 4 pre-step audit (2027-01-01): every push/delete entry
+    /// point below is disabled with this typed error — after the
+    /// migration gate and payload-readability asserts (so those
+    /// refusals keep precedence and stay tested), before any RPC —
+    /// because its payload shape differs from the Kotlin adapter or
+    /// has no executed-Kotlin parity test. Re-enable per domain only
+    /// when its Kotlin-shaped payload is implemented and parity
+    /// tested (see docs/phase4-design.md §3.9 audit table).
+    fn disabled<T>(&self, domain: &'static str) -> Result<T> {
+        Err(anyhow::Error::new(SyncError::PushDisabled(domain)))
+    }
+
     async fn rpc_checked(&self, name: &str, params: Value) -> Result<Value> {
         let text = params.to_string();
         if text.contains(ruvio_storage::SECRET_MARKER_PREFIX)
@@ -292,6 +306,10 @@ impl SupabaseSyncClient {
     pub async fn push_library_items(&self, profile_id: i64, items: &[LibraryItem]) -> Result<()> {
         self.gate().await?;
         self.assert_library_payload_readable(profile_id).await?;
+        // Disabled (Phase 4 audit): Kotlin maps to LibrarySyncItem
+        // snake_case (SupabaseLibrarySyncAdapter.kt:73-82,99-119)
+        // instead of direct LibraryItem serde; no parity fixture.
+        self.disabled("sync_push_library_items")?;
         let payload: Vec<Value> = items.iter().map(|i| serde_json::to_value(i).unwrap_or(Value::Null)).collect();
         self.rpc_checked("sync_push_library_items", self.with_origin(json!({ "p_profile_id": profile_id, "p_items": payload })))
             .await?;
@@ -301,6 +319,10 @@ impl SupabaseSyncClient {
     pub async fn delete_library_items(&self, profile_id: i64, keys: &[String]) -> Result<()> {
         self.gate().await?;
         self.assert_library_payload_readable(profile_id).await?;
+        // Disabled (Phase 4 audit): Kotlin p_keys are
+        // {content_id, content_type} objects (LibrarySyncAdapter.kt:8-11,
+        // SupabaseLibrarySyncAdapter.kt:86-97), not strings.
+        self.disabled("sync_delete_library_items")?;
         self.rpc_checked("sync_delete_library_items", self.with_origin(json!({ "p_profile_id": profile_id, "p_keys": keys })))
             .await?;
         Ok(())
@@ -333,6 +355,10 @@ impl SupabaseSyncClient {
     pub async fn push_watched(&self, profile_id: i64, items: &[WatchedItem]) -> Result<()> {
         self.gate().await?;
         self.assert_payloads_readable(profile_id).await?;
+        // Disabled (Phase 4 audit): Kotlin maps to WatchedSyncItem
+        // {content_id, content_type, title, watched_at} normalized
+        // (SupabaseWatchedSyncAdapter.kt:91-110,133-141); no parity fixture.
+        self.disabled("sync_push_watched_items")?;
         let payload: Vec<Value> = items.iter().map(|i| serde_json::to_value(i).unwrap_or(Value::Null)).collect();
         self.rpc_checked("sync_push_watched_items", self.with_origin(json!({ "p_profile_id": profile_id, "p_items": payload })))
             .await?;
@@ -342,6 +368,10 @@ impl SupabaseSyncClient {
     pub async fn delete_watched(&self, profile_id: i64, keys: &[String]) -> Result<()> {
         self.gate().await?;
         self.assert_payloads_readable(profile_id).await?;
+        // Disabled (Phase 4 audit): Kotlin p_keys are
+        // {content_id, season, episode} objects
+        // (SupabaseWatchedSyncAdapter.kt:112-130), not strings.
+        self.disabled("sync_delete_watched_items")?;
         self.rpc_checked("sync_delete_watched_items", self.with_origin(json!({ "p_profile_id": profile_id, "p_keys": keys })))
             .await?;
         Ok(())
@@ -375,6 +405,10 @@ impl SupabaseSyncClient {
     pub async fn push_progress(&self, profile_id: i64, entries: &[WatchProgressEntry]) -> Result<()> {
         self.gate().await?;
         self.assert_payloads_readable(profile_id).await?;
+        // Disabled (Phase 4 audit): Kotlin maps to
+        // WatchProgressSyncEntry snake_case with resolvedProgressKey()
+        // (SupabaseProgressSyncAdapter.kt:83-114,131-142); no parity fixture.
+        self.disabled("sync_push_watch_progress")?;
         let payload: Vec<Value> = entries.iter().map(|e| serde_json::to_value(e).unwrap_or(Value::Null)).collect();
         self.rpc_checked("sync_push_watch_progress", self.with_origin(json!({ "p_profile_id": profile_id, "p_entries": payload })))
             .await?;
@@ -384,6 +418,11 @@ impl SupabaseSyncClient {
     pub async fn delete_progress(&self, profile_id: i64, keys: &[String]) -> Result<()> {
         self.gate().await?;
         self.assert_payloads_readable(profile_id).await?;
+        // Disabled (Phase 4 audit): shape matches only when callers
+        // pass resolvedProgressKey() strings
+        // (SupabaseProgressSyncAdapter.kt:116-128); no parity test
+        // pins that contract.
+        self.disabled("sync_delete_watch_progress")?;
         self.rpc_checked("sync_delete_watch_progress", self.with_origin(json!({ "p_profile_id": profile_id, "p_keys": keys })))
             .await?;
         Ok(())
@@ -402,6 +441,12 @@ impl SupabaseSyncClient {
 
     pub async fn push_addons(&self, profile_id: i64, addons: &[ManagedAddon]) -> Result<()> {
         self.gate().await?;
+        // Disabled (Phase 4 pre-step): payload shape is wrong —
+        // serializes ManagedAddon instead of Kotlin AddonRow
+        // {url, name, enabled, sort_order} (AddonSync.kt:23-30).
+        // Re-enable only with the AddonRow-shaped payload + parity
+        // test (docs/phase4-design.md step 7).
+        self.disabled("sync_push_addons")?;
         let payload: Vec<Value> = addons.iter().map(|a| serde_json::to_value(a).unwrap_or(Value::Null)).collect();
         self.rpc_checked("sync_push_addons", self.with_origin(json!({ "p_profile_id": profile_id, "p_addons": payload })))
             .await?;
@@ -416,6 +461,11 @@ impl SupabaseSyncClient {
 
     pub async fn push_collections(&self, profile_id: i64, collections_json: Value) -> Result<()> {
         self.gate().await?;
+        // Disabled (Phase 4 audit): params match Kotlin
+        // (CollectionSyncService.kt:118-123) but collections_json
+        // content (CollectionRepository.exportToJson(), :111-116)
+        // has no Rust exporter or parity test.
+        self.disabled("sync_push_collections")?;
         self.rpc_checked("sync_push_collections", self.with_origin(json!({ "p_profile_id": profile_id, "p_collections_json": collections_json })))
             .await?;
         Ok(())
@@ -433,6 +483,10 @@ impl SupabaseSyncClient {
 
     pub async fn push_calendar_series(&self, profile_id: i64, series_json: Value) -> Result<()> {
         self.gate().await?;
+        // Disabled (Phase 4 audit): Kotlin chunk-encodes CalendarSeries
+        // (encodeDefaults, explicitNulls=false) (CalendarSync.kt:44-48,60-67);
+        // arbitrary Value with no parity test does not pin that shape.
+        self.disabled("sync_push_calendar_series")?;
         self.rpc_checked("sync_push_calendar_series", self.with_origin(json!({ "p_profile_id": profile_id, "p_series": series_json })))
             .await?;
         Ok(())
@@ -446,6 +500,10 @@ impl SupabaseSyncClient {
 
     pub async fn push_media_servers(&self, profile_id: i64, servers_json: Value) -> Result<()> {
         self.gate().await?;
+        // Disabled (Phase 4 audit): Kotlin sends SyncedServer DTO list
+        // encodeDefaults (ServerSync.kt:13-28,113; MediaServerSync.kt:115-124);
+        // arbitrary Value with no parity test does not pin that shape.
+        self.disabled("sync_push_media_servers")?;
         self.rpc_checked("sync_push_media_servers", self.with_origin(json!({ "p_profile_id": profile_id, "p_servers": servers_json })))
             .await?;
         Ok(())
@@ -464,6 +522,11 @@ impl SupabaseSyncClient {
 
     pub async fn push_provider_credentials(&self, profile_id: i64, credentials: &[(String, String)]) -> Result<()> {
         self.gate().await?;
+        // Disabled (Phase 4 audit): element shape matches Kotlin
+        // credentialParams {provider, credential_json}
+        // (ProviderCredentialSync.kt:140-151), but no parity test
+        // pins it; disabled until one exists.
+        self.disabled("sync_push_provider_credentials")?;
         let payload: Vec<Value> = credentials
             .iter()
             .map(|(provider, credential_json)| json!({ "provider": provider, "credential_json": credential_json }))
@@ -481,6 +544,9 @@ impl SupabaseSyncClient {
 
     pub async fn push_home_catalog_settings(&self, profile_id: i64, settings_json: Value) -> Result<()> {
         self.gate().await?;
+        // Disabled (Phase 4 audit): Kotlin also sends p_platform
+        // (HomeCatalogSettingsSyncService.kt:154-160); params differ.
+        self.disabled("sync_push_home_catalog_settings")?;
         self.rpc_checked("sync_push_home_catalog_settings", self.with_origin(json!({ "p_profile_id": profile_id, "p_settings_json": settings_json })))
             .await?;
         Ok(())

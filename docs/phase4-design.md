@@ -310,6 +310,67 @@ case: a full-replace push):
   two injected callbacks (clear details cache, clear CW
   enrichment for the active profile); no Kotlin singletons.
 
+### 3.9 Pre-step audit (2027-01-01, before step 1)
+
+**Addon push shape.** `ruvio-sync::push_addons` serialized
+`ManagedAddon` instead of Kotlin `AddonRow{url, name, enabled,
+sort_order}` (`AddonSync.kt:23-30`). Callability audit: the
+method is `pub` on `SupabaseSyncClient`, but a full-workspace
+grep found **zero callers** (not app/ffi/desktop/ui; the sync
+engine holds a client but never calls the addon methods) — a
+public-API footgun, not a live bug. It now returns the typed
+`SyncError::PushDisabled("sync_push_addons")` after the
+migration gate and before any RPC, with a test
+(`push_addons_is_disabled_after_gate_before_any_network_call`).
+Re-enable only with the `AddonRow` payload + parity test
+(step 7).
+
+**Every other push/delete RPC** was compared with its Kotlin
+adapter. Verdict: all twelve are disabled the same way (typed
+`PushDisabled`, after gate/readable asserts, before RPC) —
+each either differs in payload shape or has no executed-Kotlin
+parity test. Shapes are **not** fixed yet (sync phase).
+
+| RPC | Kotlin payload (lines) | Rust today | Verdict |
+|---|---|---|---|
+| `sync_push_library_items` | `LibrarySyncItem` snake_case via `toSyncItem()` (`SupabaseLibrarySyncAdapter.kt:73-82,99-119,167-185`) | direct `LibraryItem` serde | differs → disabled |
+| `sync_delete_library_items` | `p_keys` = `{content_id, content_type}` objects (`LibrarySyncAdapter.kt:8-11`; adapter `:86-97`) | `&[String]` | differs → disabled |
+| `sync_push_watched_items` | `WatchedSyncItem{content_id, content_type, title, watched_at}` normalized (`SupabaseWatchedSyncAdapter.kt:91-110,133-141`) | `WatchedItem` serde | differs → disabled |
+| `sync_delete_watched_items` | `p_keys` = `{content_id, season, episode}` objects (`:112-130`) | `&[String]` | differs → disabled |
+| `sync_push_watch_progress` | `WatchProgressSyncEntry` snake_case + `resolvedProgressKey()` (`SupabaseProgressSyncAdapter.kt:83-114,131-142`) | `WatchProgressEntry` serde | differs → disabled |
+| `sync_delete_watch_progress` | `p_keys` = `resolvedProgressKey()` strings (`:116-128`) | `&[String]` | shape ok only if caller resolves keys; no parity test → disabled |
+| `sync_push_addons` | `AddonRow{url,name,enabled,sort_order}` (`AddonSync.kt:23-30,120-137`) | `ManagedAddon` serde | differs → disabled |
+| `sync_push_collections` | `p_collections_json` = parsed `CollectionRepository.exportToJson()` (`CollectionSyncService.kt:109-123`) | arbitrary `Value` | params ok; no exporter/parity test → disabled |
+| `sync_push_calendar_series` | chunked `CalendarSeries` encode, `encodeDefaults`, `explicitNulls=false` (`CalendarSync.kt:44-48,60-67`) | arbitrary `Value`, unchunked | differs → disabled |
+| `sync_push_media_servers` | `SyncedServer` DTO list, `encodeDefaults` (`ServerSync.kt:13-28,113`; `MediaServerSync.kt:115-124`) | arbitrary `Value` | no encoder/parity test → disabled |
+| `sync_push_provider_credentials` | `{provider, credential_json}` objects (`ProviderCredentialSync.kt:140-151`) | same objects | shape matches; no parity test → disabled |
+| `sync_push_home_catalog_settings` | adds `p_platform` (`HomeCatalogSettingsSyncService.kt:154-160`) | missing `p_platform` | differs → disabled |
+
+Pulls are read-only and unchanged. The sync engine records
+push errors in its report, so `sync_all` degrades to
+pull+merge until the sync phase re-enables domains one by one
+behind parity tests.
+
+**Q3 condition.** Kotlin TMDB callers prepare query values by
+trimming only — e.g. `searchCompanies` passes
+`mapOf("query" to trimmed)` (`TmdbCollectionSourceResolver.kt:118-126`)
+into the raw-join `buildTmdbUrl` (`TmdbService.kt:121-138`), so
+spaces/`&` in a search query reach the URL string raw (and break
+it) in Kotlin too. Phase 4 tests pin exactly that behaviour
+(trim at the caller-shaped boundary, raw join), and no URL
+containing `api_key` may reach logs or errors: trait transport
+errors are passed through `ruvio_net::redacted`, and TMDB
+fetchers log endpoints only. Implemented/tested in step 1.
+
+**Q11 condition.** Confirmed: nothing stored depends on the
+current Rust `"tmdb:{id}"` return form. `ensure_tmdb_id`'s only
+caller is `enrich_details` (`ruvio-metadata`), which strips the
+prefix locally and stores nothing; other `"tmdb:"` occurrences
+in the workspace are *content ids* from addon meta / Kotlin
+convention (`"tmdb:$id"` previews), prefix parsers, or demo UI
+data — none consume `ensure_tmdb_id`'s output. The contract fix
+lands in step 3.
+
 ## 4. Proposed implementation steps (after approval)
 
 Each step: CI-verified (check + test + arm64 + parity as
@@ -419,6 +480,12 @@ actuals, disk cache, DNS).
   `parity-capture` dispatch (bot commits fixtures + hashes).
 
 ## 7. Open questions (options, proposed defaults, risks)
+
+**Approved 2027-01-01 with the proposed defaults** (Q1 A, Q2 A,
+Q3 A, Q4 A, Q5 B, Q6 B, Q7 A, Q8 A, Q9 A, Q10 A, Q11 A, Q12 A).
+Q5/Q6 deferrals are recorded as BL-2/BL-3 in `docs/backlog.md`.
+Pre-step audit results (push-shape disables, Q3/Q11 conditions)
+are in §3.9.
 
 ### Q1 — Bundled TMDB key source
 

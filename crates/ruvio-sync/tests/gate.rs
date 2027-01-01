@@ -116,8 +116,11 @@ async fn marker_in_outgoing_payload_is_refused_before_network() {
         "servers": [{"url": "https://h/?api_key=__ruvio_secret__:endpoint#api_key"}]
     });
     let err = client.push_media_servers(1, payload).await.unwrap_err();
+    // Phase 4 audit: media-server push is disabled pending payload
+    // parity; PushDisabled is reached only after the gate passes
+    // and still precedes any RPC (marker scan resumes on re-enable).
     assert!(
-        matches!(err.downcast_ref::<SyncError>(), Some(SyncError::SecretMarkerLeak)),
+        matches!(err.downcast_ref::<SyncError>(), Some(SyncError::PushDisabled("sync_push_media_servers"))),
         "{err:?}"
     );
     assert!(!err.to_string().contains("__ruvio_secret__"), "{err}");
@@ -129,7 +132,7 @@ async fn marker_in_outgoing_payload_is_refused_before_network() {
     let err2 = client.push_collections(1, payload2).await.unwrap_err();
     assert!(matches!(
         err2.downcast_ref::<SyncError>(),
-        Some(SyncError::SecretMarkerLeak)
+        Some(SyncError::PushDisabled("sync_push_collections"))
     ));
     assert!(!err2.to_string().contains("__ruvio_secret_ref__"), "{err2}");
 }
@@ -240,8 +243,10 @@ async fn readable_payloads_pass_gate_and_corruption_is_profile_scoped() {
         ..Default::default()
     };
     let err = client.push_watched(1, &[probe]).await.unwrap_err();
+    // PushDisabled is only reached after gate + readable asserts
+    // pass (Phase 4 audit), so this still proves the gate opened.
     assert!(
-        matches!(err.downcast_ref::<SyncError>(), Some(SyncError::SecretMarkerLeak)),
+        matches!(err.downcast_ref::<SyncError>(), Some(SyncError::PushDisabled("sync_push_watched_items"))),
         "readable profile-1 payloads must pass the gate: {err:?}"
     );
     assert!(!err.to_string().contains("__ruvio_secret__"), "{err}");
@@ -354,7 +359,7 @@ async fn corrupt_library_payload_does_not_block_watched_or_progress_pushes() {
         .await
         .unwrap_err();
     assert!(
-        matches!(err.downcast_ref::<SyncError>(), Some(SyncError::SecretMarkerLeak)),
+        matches!(err.downcast_ref::<SyncError>(), Some(SyncError::PushDisabled("sync_push_watched_items"))),
         "library corruption must not block watched pushes: {err:?}"
     );
     let err = client
@@ -362,7 +367,7 @@ async fn corrupt_library_payload_does_not_block_watched_or_progress_pushes() {
         .await
         .unwrap_err();
     assert!(
-        matches!(err.downcast_ref::<SyncError>(), Some(SyncError::SecretMarkerLeak)),
+        matches!(err.downcast_ref::<SyncError>(), Some(SyncError::PushDisabled("sync_push_watch_progress"))),
         "library corruption must not block progress pushes: {err:?}"
     );
 }
@@ -387,7 +392,7 @@ async fn readable_library_payload_passes_gate_and_corruption_is_profile_scoped()
         .await
         .unwrap_err();
     assert!(
-        matches!(err.downcast_ref::<SyncError>(), Some(SyncError::SecretMarkerLeak)),
+        matches!(err.downcast_ref::<SyncError>(), Some(SyncError::PushDisabled("sync_push_library_items"))),
         "readable profile-1 library payload must pass the gate: {err:?}"
     );
     assert!(!err.to_string().contains("__ruvio_secret__"), "{err}");
@@ -411,7 +416,36 @@ async fn readable_library_payload_passes_gate_and_corruption_is_profile_scoped()
         .await
         .unwrap_err();
     assert!(
-        matches!(err.downcast_ref::<SyncError>(), Some(SyncError::SecretMarkerLeak)),
+        matches!(err.downcast_ref::<SyncError>(), Some(SyncError::PushDisabled("sync_push_library_items"))),
         "blank library payload must pass the gate: {err:?}"
+    );
+}
+
+// ---------- Phase 4 pre-step audit: addon push disabled ----------
+
+#[tokio::test]
+async fn push_addons_is_disabled_after_gate_before_any_network_call() {
+    // Incomplete migration still blocks first (gate precedence).
+    let store = Arc::new(MemoryStore::new());
+    let client = client_with_gate(store.clone());
+    let err = client.push_addons(1, &[]).await.unwrap_err();
+    assert!(
+        matches!(err.downcast_ref::<SyncError>(), Some(SyncError::MigrationBlocked(_))),
+        "gate must precede the disabled check: {err:?}"
+    );
+
+    // With the gate open, the typed disabled error fires before any
+    // RPC: the client's backend is the unreachable default config,
+    // so a network attempt would surface a transport error instead.
+    write_migration_state(store.as_ref(), &MigrationState::Complete)
+        .await
+        .unwrap();
+    let err = client.push_addons(1, &[]).await.unwrap_err();
+    assert!(
+        matches!(
+            err.downcast_ref::<SyncError>(),
+            Some(SyncError::PushDisabled("sync_push_addons"))
+        ),
+        "addon push must be disabled pending AddonRow parity: {err:?}"
     );
 }

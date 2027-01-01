@@ -50,3 +50,49 @@ future work.
     completeness, G3) until its importer step lands.
 - **Out of scope for BL-1:** `EpisodeShuffleSheet` /
   `ShuffleBadge` UI (shell phase).
+
+## BL-2 — Addon event dispatcher (`AddonEventDispatcher`, Phase 4 Q5)
+
+- **What:** port `features/addons/AddonEvents.kt` (approved
+  deferral, Phase 4 Q5 default B): `AddonPlayerAction`
+  (start/pause/stop), `AddonLibraryAction`
+  (libraryAdd/libraryRemove/watched/unwatched),
+  `AddonEventDispatcher` (`player`/`library`/`libraryVideos`
+  with 100-id chunking, blank/server-id guards, per-addon
+  delivery queues, 10 s timeout, failures swallowed),
+  `hasEnabledAddonFor`. Pure helpers (`libraryVideoIdChunks`,
+  `buildAddonEventUrl`) are parity-fixtured in Phase 4 step 6;
+  the dispatcher itself is deferred. Kotlin call sites:
+  `LibraryRepository.kt:378,484`, `WatchedRepository.kt:780,866`,
+  `ExternalPlaybackProgress.kt:67`,
+  `PlayerScreenRuntimePlaybackActions.kt:636-649`.
+- **Proposed phase:** **playback/tracking phase after Phase 6**
+  (Nuvio login and sync), when player progress hooks exist to
+  emit `player` events and the Phase 3 library/watched mutation
+  points can be wired to `library*` events.
+- **Risks:** tracking addons remain silent until then (accepted
+  in Q5); needs a `ServerItemRef` equivalent for the server-id
+  guard and a per-addon queue/backpressure seam mirroring
+  Kotlin's unlimited channels + 10 s send timeout.
+
+## BL-3 — TMDB collection source resolver (Phase 4 Q6)
+
+- **What:** port `features/collection/TmdbCollectionSourceResolver.kt`
+  (720 lines; approved deferral, Phase 4 Q6 default B):
+  `resolve` (list/collection/person-credits/company/network/
+  discover), `importMetadata`, `searchCompanies`/
+  `searchCollections`/`searchKeywords`, `genres`,
+  `parseTmdbId`, `presets`, sort mappings, `toPreview`
+  mappings. Uses `TmdbSettingsRepository.effectiveApiKey()` +
+  `buildTmdbUrl` from Phase 4 steps 2–3.
+- **Proposed phase:** **Phase 6 (Nuvio login and sync),
+  collections workstream** — collection *sync*
+  (`CollectionSyncService`) is sync-phase work, and the
+  resolver's sources are collection-owned; Phase 4's
+  entity-browse API covers the shared TMDB surface meanwhile.
+  Pull forward only if collections browsing lands earlier.
+- **Risks:** TMDB-sourced collections (lists, companies,
+  networks, person filmographies as collections) unavailable
+  until then; search query preparation must follow the Q3
+  condition (trim-only caller prep + raw-join URL building,
+  no key in logs/errors).
