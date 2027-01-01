@@ -86,7 +86,10 @@ fn primitive_content(o: &Map<String, Value>, name: &str) -> Result<Option<String
         Some(Value::String(s)) => Ok(Some(s.clone())),
         Some(Value::Number(n)) => Ok(Some(n.to_string())),
         Some(Value::Bool(_)) | Some(Value::Null) => Ok(None),
-        Some(other) => Err(not_primitive_err(other)),
+        // Kotlin: `(this[name] as? JsonPrimitive)` — objects/arrays
+        // are not primitives, so the content is null, not an error
+        // (AddonManifestParserCatalogTest: "default": {"x": 1} -> null).
+        Some(Value::Object(_)) | Some(Value::Array(_)) => Ok(None),
     }
 }
 
@@ -471,5 +474,108 @@ mod tests {
             resolve_against_manifest("/logo.png", "https://a.b/path/manifest.json"),
             "https://a.b/path/logo.png"
         );
+    }
+}
+
+#[cfg(test)]
+mod step6_catalog_tests {
+    //! Re-verification of catalog edge cases (phase 4 design
+    //! step 6), mirroring commonTest
+    //! `AddonManifestParserCatalogTest.kt`.
+
+    use super::*;
+
+    fn parse_catalogs(catalogs_json: &str) -> Vec<ruvio_models::AddonCatalog> {
+        let payload = format!(
+            r#"{{
+              "id": "test.addon",
+              "name": "Test",
+              "version": "1.0.0",
+              "resources": ["catalog"],
+              "types": ["movie"],
+              "catalogs": {catalogs_json}
+            }}"#
+        );
+        parse_manifest_str("https://example.test/manifest.json", &payload)
+            .unwrap()
+            .catalogs
+    }
+
+    #[test]
+    fn parses_showinhome_extrarequired_and_extra_defaults() {
+        let catalogs = parse_catalogs(
+            r#"[
+              {
+                "type": "movie", "id": "by-genre", "name": "By genre", "showInHome": true,
+                "extra": [{ "name": "genre", "options": ["Action"], "isRequired": true, "default": "Action" }],
+                "extraRequired": ["genre"]
+              },
+              {
+                "type": "movie", "id": "by-year", "name": "By year", "showInHome": false,
+                "extra": [{ "name": "year", "isRequired": true, "default": 2025 }]
+              },
+              {
+                "type": "movie", "id": "plain", "name": "Plain",
+                "extra": [
+                  { "name": "genre", "default": " " },
+                  { "name": "skip", "default": {"x": 1} },
+                  { "name": "year", "default": false },
+                  { "name": "rating", "default": null }
+                ]
+              }
+            ]"#,
+        );
+
+        let by_genre = &catalogs[0];
+        assert_eq!(by_genre.show_in_home, Some(true));
+        assert_eq!(by_genre.extra_required, vec!["genre".to_string()]);
+        assert_eq!(
+            by_genre.extra[0].default_value.as_deref(),
+            Some("Action")
+        );
+
+        let by_year = &catalogs[1];
+        assert_eq!(by_year.show_in_home, Some(false));
+        assert!(by_year.extra_required.is_empty());
+        assert_eq!(by_year.extra[0].default_value.as_deref(), Some("2025"));
+
+        let plain = &catalogs[2];
+        assert_eq!(plain.show_in_home, None);
+        assert!(plain.extra_required.is_empty());
+        assert_eq!(
+            plain
+                .extra
+                .iter()
+                .map(|e| e.default_value.clone())
+                .collect::<Vec<_>>(),
+            vec![None, None, None, None]
+        );
+    }
+
+    #[test]
+    fn malformed_extrarequired_entries_are_ignored() {
+        let catalogs = parse_catalogs(
+            r#"[{ "type": "movie", "id": "odd", "name": "Odd",
+                  "extraRequired": [{ "name": "genre" }, true, 1, null, "genre", " "] }]"#,
+        );
+        assert_eq!(catalogs[0].extra_required, vec!["genre".to_string()]);
+    }
+
+    #[test]
+    fn non_object_behavior_hints_are_ignored() {
+        for hints in ["null", "[]"] {
+            let payload = format!(
+                r#"{{
+                  "id": "test.addon", "name": "Test", "version": "1.0.0",
+                  "resources": ["stream"], "types": ["movie"], "behaviorHints": {hints}
+                }}"#
+            );
+            let manifest =
+                parse_manifest_str("https://example.test/manifest.json", &payload).unwrap();
+            assert_eq!(
+                manifest.behavior_hints,
+                ruvio_models::AddonBehaviorHints::default()
+            );
+        }
     }
 }

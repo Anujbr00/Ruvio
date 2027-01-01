@@ -20,7 +20,12 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::RwLock;
 
 use ruvio_addons::AddonHttpClient;
-use ruvio_auth::{AuthRepository, AuthStorage};
+use ruvio_addons::repository::KvAddonStorage;
+use ruvio_addons::{
+    should_push_addons_to_server, AddonAccount, AddonAccountProvider, AddonProfileProvider,
+    AddonRepository, DisabledAddonSyncTransport,
+};
+use ruvio_auth::{AuthRepository, AuthState, AuthStorage};
 use ruvio_config::{app_user_agent, ServerConfiguration};
 use ruvio_metadata::settings::TmdbSettingsRepository;
 use ruvio_metadata::TmdbClient;
@@ -98,13 +103,65 @@ pub struct RuvioApp {
     pub store: Arc<dyn KeyValueStore>,
     pub secure: Arc<dyn SecureStore>,
     pub auth_storage: Arc<AuthStorage>,
-    pub auth: AuthRepository,
-    pub profiles: ProfileRepository,
+    pub auth: Arc<AuthRepository>,
+    pub profiles: Arc<ProfileRepository>,
     pub addons_http: AddonHttpClient,
+    /// Add-on manager (phase 4 step 6): local list/edit/refresh
+    /// flows over the `addons_` KV keys. Call `initialize()`
+    /// before use (Kotlin calls it when the addons screen
+    /// appears). Sync pull/push are DISABLED in this wiring
+    /// (`DisabledAddonSyncTransport`) per the step-6 scope
+    /// guard: `pull_from_server` errors and pending edits
+    /// accumulate locally instead of pushing.
+    pub addon_repository: AddonRepository<ruvio_net::ReqwestHttpClient>,
     pub tmdb: TmdbClient,
     pub plugins: PluginRepository,
     pub usenet_states: NewznabIndexerStates,
     pub app_version: String,
+}
+
+/// `AddonAccountProvider` over the app auth repo (Kotlin
+/// `currentAddonAccount`): authenticated, non-anonymous,
+/// non-blank user id + the configured server URL.
+struct AppAddonAccountProvider {
+    auth: Arc<AuthRepository>,
+    server_url: String,
+}
+
+impl AddonAccountProvider for AppAddonAccountProvider {
+    fn current_account(&self) -> Option<AddonAccount> {
+        let AuthState::Authenticated {
+            user_id,
+            is_anonymous,
+            ..
+        } = self.auth.state()
+        else {
+            return None;
+        };
+        should_push_addons_to_server(true, is_anonymous, &user_id).then(|| AddonAccount {
+            user_id,
+            server: self.server_url.clone(),
+        })
+    }
+}
+
+/// `AddonProfileProvider` over the app profile repo (Kotlin
+/// `ProfileRepository.state` / `activeProfileId` reads).
+struct AppAddonProfileProvider {
+    profiles: Arc<ProfileRepository>,
+}
+
+impl AddonProfileProvider for AppAddonProfileProvider {
+    fn active_profile_id(&self) -> i64 {
+        self.profiles.active_profile_id()
+    }
+
+    fn active_profile(&self) -> Option<(i64, bool)> {
+        self.profiles
+            .state()
+            .active_profile
+            .map(|profile| (profile.profile_index, profile.uses_primary_addons))
+    }
 }
 
 impl RuvioApp {
@@ -171,7 +228,11 @@ impl RuvioApp {
         });
 
         let auth_storage = Arc::new(AuthStorage::new(secure.clone(), store.clone()));
-        let auth = AuthRepository::new(http.clone(), auth_storage.clone(), wipe_hook);
+        let auth = Arc::new(AuthRepository::new(
+            http.clone(),
+            auth_storage.clone(),
+            wipe_hook,
+        ));
         let supabase = SupabaseClient::new(http.clone());
         let profiles = ProfileRepository::new(supabase.clone(), store.clone())
             .with_secure_store(secure.clone());
@@ -188,6 +249,23 @@ impl RuvioApp {
             configs.tmdb_api_key.clone(),
         ));
         let usenet_states = NewznabIndexerStates::load(store.clone()).await;
+        let profiles = Arc::new(profiles);
+        let addons_http = AddonHttpClient::new();
+        let addon_repository = AddonRepository::new(
+            Arc::new(KvAddonStorage::new(store.clone())),
+            addons_http.clone(),
+            Arc::new(AppAddonAccountProvider {
+                auth: auth.clone(),
+                server_url: configs.supabase_url.clone(),
+            }),
+            Arc::new(AppAddonProfileProvider {
+                profiles: profiles.clone(),
+            }),
+            // Step-6 scope guard: push and pull+merge stay
+            // disabled; swapping this transport for the
+            // Supabase one enables the manager's sync cycle.
+            Arc::new(DisabledAddonSyncTransport),
+        );
 
         Ok(Self {
             configs,
@@ -198,7 +276,8 @@ impl RuvioApp {
             auth_storage,
             auth,
             profiles,
-            addons_http: AddonHttpClient::new(),
+            addons_http,
+            addon_repository,
             tmdb,
             plugins: PluginRepository::new(store.clone(), config.platform.clone()),
             usenet_states,
@@ -299,6 +378,14 @@ mod tests {
         // Switch back: profile 1 has no key anymore.
         app.set_active_profile(pid).await.unwrap();
         assert_eq!(app.tmdb.is_configured().await, bundled_configured);
+    }
+
+    #[tokio::test]
+    async fn addon_repository_initializes_empty() {
+        let app = RuvioApp::in_memory().await.unwrap();
+        app.addon_repository.initialize().await.unwrap();
+        assert!(app.addon_repository.addons().is_empty());
+        assert!(app.addon_repository.pending_edits().await.is_empty());
     }
 
     #[test]

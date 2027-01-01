@@ -10,9 +10,14 @@
 //! in tests. Response bodies are bounded by the trait's
 //! `RequestOptions` (Kotlin's 8 MiB cap, see `get_json`).
 
+pub mod catalog_requirements;
+pub mod events;
+pub mod list_rows;
 pub mod manifest;
 pub mod meta_parser;
+pub mod repository;
 pub mod stream_parser;
+pub mod sync;
 
 use anyhow::{anyhow, Result};
 use serde_json::Value;
@@ -31,6 +36,25 @@ pub use meta_parser::{
     parse_catalog_metas, parse_catalog_response, parse_meta_details, parse_meta_preview,
 };
 pub use stream_parser::parse_streams;
+pub use ruvio_models::{ADDON_LIBRARY_RESOURCE, ADDON_PLAYER_RESOURCE};
+pub use events::{
+    build_addon_event_url, is_server_id, library_video_id_chunks, AddonEventDispatcher,
+    AddonLibraryAction, AddonPlayerAction, AddonPlayerEventTarget,
+};
+pub use list_rows::{
+    build_addon_list_rows, built_in_usenet_index, is_addon_list_row_key, AddonListRow,
+    BuiltInUsenetRow, BUILT_IN_USENET_ROW_KEY,
+};
+pub use repository::{
+    decode_enabled_states, decode_installed_urls, dedupe_manifest_urls, ensure_manifest_suffix,
+    normalize_manifest_url, parse_enabled_state_line, AddonAccountProvider, AddonProfileProvider,
+    AddonRepository, AddonStorage, KvAddonStorage, ADDON_PUSH_DEBOUNCE_MS,
+};
+pub use sync::{
+    apply_edits, decode_pending_edits, encode_pending_edits, push_params, reindex_sort_order,
+    should_push_addons_to_server, AddonAccount, AddonEdit, AddonRow, AddonSyncTransport,
+    DisabledAddonSyncTransport,
+};
 
 /// HTTP client for addon endpoints (no Supabase auth headers).
 /// Wraps a `ruvio_net::HttpClient`; the plain-reqwest fields of the
@@ -77,6 +101,42 @@ impl<H: HttpClient> AddonHttpClient<H> {
             .await
             .map_err(|e| anyhow!("GET {url} failed: {e}"))?;
         Ok(serde_json::from_str(&text)?)
+    }
+
+    /// Kotlin `fetchAddonResponseText`: plain GET, or with
+    /// `Cache-Control: no-cache` when `force_refresh` (the
+    /// trait's header support carries it; mock transports
+    /// record it).
+    pub async fn fetch_text(&self, url: &str, force_refresh: bool) -> Result<String> {
+        let mut opts = RequestOptions {
+            max_bytes: ADDON_RESPONSE_MAX_BYTES,
+            ..RequestOptions::default()
+        };
+        if force_refresh {
+            opts.headers
+                .push(("Cache-Control".to_string(), "no-cache".to_string()));
+        }
+        self.http
+            .get_text(url, &opts)
+            .await
+            .map_err(|e| anyhow!("GET {url} failed: {e}"))
+    }
+
+    /// GET with extra headers (Kotlin `httpGetTextWithHeaders`),
+    /// capped like the other addon text reads.
+    pub async fn get_text_with_headers(
+        &self,
+        url: &str,
+        headers: &[(String, String)],
+    ) -> Result<String> {
+        let opts = RequestOptions {
+            max_bytes: ADDON_RESPONSE_MAX_BYTES,
+            ..RequestOptions::default()
+        };
+        self.http
+            .get_text_with_headers(url, headers, &opts)
+            .await
+            .map_err(|e| anyhow!("GET {url} failed: {e}"))
     }
 
     pub async fn fetch_manifest(&self, manifest_url: &str) -> Result<AddonManifest> {

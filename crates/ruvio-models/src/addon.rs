@@ -141,8 +141,9 @@ impl ManagedAddon {
             .next()
             .unwrap_or("")
             .to_string();
-        if tail.is_empty() {
-            "Add-on".to_string()
+        if tail.trim().is_empty() {
+            // Kotlin `Res.string.generic_addon` ("Addon", strings.xml:1969).
+            "Addon".to_string()
         } else {
             tail
         }
@@ -168,9 +169,152 @@ pub fn addons_overview(addons: &[ManagedAddon]) -> AddonOverview {
     }
 }
 
+/// Kotlin `AddonsUiState` (AddonModels.kt): the manager's addon
+/// list. The Rust manager mirrors it as a snapshot getter.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct AddonsUiState {
+    pub addons: Vec<ManagedAddon>,
+}
+
+/// Kotlin `List<ManagedAddon>.enabledAddons()`.
+pub fn enabled_addons(addons: &[ManagedAddon]) -> Vec<&ManagedAddon> {
+    addons.iter().filter(|a| a.enabled).collect()
+}
+
+/// Kotlin `hasPendingEnabledManifests()`: any enabled addon still
+/// refreshing (manifest unresolved).
+pub fn has_pending_enabled_manifests(addons: &[ManagedAddon]) -> bool {
+    addons.iter().any(|a| a.enabled && a.is_refreshing)
+}
+
+/// Kotlin `isWaitingForFirstEnabledManifest()`.
+pub fn is_waiting_for_first_enabled_manifest(addons: &[ManagedAddon]) -> bool {
+    let enabled = enabled_addons(addons);
+    !enabled.is_empty()
+        && enabled.iter().all(|a| a.manifest.is_none())
+        && enabled.iter().any(|a| a.is_refreshing)
+}
+
+/// Kotlin `firstEnabledManifestError()`: first non-blank error of
+/// an enabled, manifest-less addon.
+pub fn first_enabled_manifest_error(addons: &[ManagedAddon]) -> Option<&str> {
+    addons
+        .iter()
+        .filter(|a| a.enabled && a.manifest.is_none())
+        .filter_map(|a| a.error_message.as_deref())
+        .find(|m| !m.trim().is_empty())
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum AddAddonResult {
     Success(AddonManifest),
     TrackingConsentRequired(AddonManifest),
     Error(String),
+}
+
+#[cfg(test)]
+mod step6_helpers_tests {
+    //! Mirrors commonTest `AddonModelsTest.kt`.
+
+    use super::*;
+
+    fn manifest(id: &str) -> AddonManifest {
+        AddonManifest {
+            id: id.into(),
+            name: id.into(),
+            description: String::new(),
+            version: "1.0.0".into(),
+            logo_url: None,
+            resources: vec![AddonResource {
+                name: "catalog".into(),
+                types: vec!["movie".into()],
+                id_prefixes: Vec::new(),
+            }],
+            types: vec!["movie".into()],
+            id_prefixes: Vec::new(),
+            catalogs: vec![AddonCatalog {
+                media_type: "movie".into(),
+                id: "popular".into(),
+                name: "Popular".into(),
+                extra: Vec::new(),
+                extra_required: Vec::new(),
+                show_in_home: None,
+            }],
+            behavior_hints: AddonBehaviorHints::default(),
+            transport_url: format!("https://{id}.example/manifest.json"),
+        }
+    }
+
+    fn managed(url: &str, manifest: Option<AddonManifest>, enabled: bool) -> ManagedAddon {
+        ManagedAddon {
+            manifest_url: url.into(),
+            manifest,
+            user_set_name: None,
+            enabled,
+            is_refreshing: false,
+            error_message: None,
+        }
+    }
+
+    #[test]
+    fn disabled_addon_is_installed_but_not_active() {
+        let addon = managed(
+            "https://example.test/manifest.json",
+            Some(manifest("addon")),
+            false,
+        );
+        assert!(!addon.is_active());
+        let overview = addons_overview(&[addon]);
+        assert_eq!(overview.active_addons, 0);
+        assert_eq!(overview.total_catalogs, 0);
+    }
+
+    #[test]
+    fn enabled_addons_helper_filters_disabled() {
+        let enabled = managed("https://enabled.example/manifest.json", Some(manifest("enabled")), true);
+        let disabled = managed("https://disabled.example/manifest.json", Some(manifest("disabled")), false);
+        assert!(enabled.is_active());
+        assert_eq!(enabled_addons(&[enabled.clone(), disabled]), vec![&enabled]);
+    }
+
+    #[test]
+    fn pending_manifest_helpers_only_consider_enabled_unresolved() {
+        let mut pending = managed("https://pending.example/manifest.json", None, true);
+        pending.is_refreshing = true;
+        let mut disabled_pending = managed("https://disabled.example/manifest.json", None, false);
+        disabled_pending.is_refreshing = true;
+        let loaded = managed("https://loaded.example/manifest.json", Some(manifest("loaded")), true);
+
+        assert!(has_pending_enabled_manifests(&[pending.clone(), disabled_pending.clone()]));
+        assert!(is_waiting_for_first_enabled_manifest(&[pending, disabled_pending]));
+        assert!(!is_waiting_for_first_enabled_manifest(&[loaded.clone(), managed(
+            "https://pending.example/manifest.json",
+            None,
+            true,
+        )]));
+    }
+
+    #[test]
+    fn manifest_error_helper_ignores_disabled_and_resolved() {
+        let mut disabled_failure = managed("https://disabled.example/manifest.json", None, false);
+        disabled_failure.error_message = Some("Disabled failure".into());
+        let mut resolved_failure =
+            managed("https://resolved.example/manifest.json", Some(manifest("resolved")), true);
+        resolved_failure.error_message = Some("Stale refresh failure".into());
+        let mut unresolved_failure = managed("https://failed.example/manifest.json", None, true);
+        unresolved_failure.error_message = Some("Manifest failure".into());
+
+        assert_eq!(
+            first_enabled_manifest_error(&[disabled_failure, resolved_failure, unresolved_failure]),
+            Some("Manifest failure")
+        );
+    }
+
+    #[test]
+    fn display_title_falls_back_to_generic_addon_for_blank_tail() {
+        let addon = managed("https://x.example/", None, true);
+        assert_eq!(addon.display_title(), "Addon");
+        let named = managed("https://x.example/manifest.json", None, true);
+        assert_eq!(named.display_title(), "manifest.json");
+    }
 }
