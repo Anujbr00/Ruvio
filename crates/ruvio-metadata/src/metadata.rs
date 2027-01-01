@@ -899,7 +899,9 @@ pub fn resolve_person_name(
     let original = trim_non_blank(original_name);
     let fallback = trim_non_blank(fallback_english_name);
 
-    let name = name?;
+    let Some(name) = name else {
+        return original.or(fallback);
+    };
     let lang = preferred_language.to_lowercase();
     if is_cjk_language(&lang) {
         return Some(name);

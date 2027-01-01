@@ -1560,7 +1560,9 @@ private fun metaPreviewJson(p: MetaPreview): JsonObject = jm(
     "poster" to p.poster.jstr(),
     "banner" to p.banner.jstr(),
     "logo" to p.logo.jstr(),
-    "posterShape" to p.posterShape.name.jstr(),
+    // Rust MetaPreview serializes this field as poster_shape
+    // (no serde rename in ruvio-models); mirror the Rust key.
+    "poster_shape" to p.posterShape.name.jstr(),
     "description" to p.description.jstr(),
     "releaseInfo" to p.releaseInfo.jstr(),
     "rawReleaseDate" to p.rawReleaseDate.jstr(),
@@ -1692,7 +1694,7 @@ private fun metaPreviewFromJson(o: JsonObject): MetaPreview = MetaPreview(
     poster = o.strFieldOrNull("poster"),
     banner = o.strFieldOrNull("banner"),
     logo = o.strFieldOrNull("logo"),
-    posterShape = o.strFieldOrNull("posterShape")
+    posterShape = (o.strFieldOrNull("poster_shape") ?: o.strFieldOrNull("posterShape"))
         ?.let { runCatching { PosterShape.valueOf(it) }.getOrDefault(PosterShape.Poster) }
         ?: PosterShape.Poster,
     description = o.strFieldOrNull("description"),
