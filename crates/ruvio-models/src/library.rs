@@ -488,24 +488,32 @@ pub struct StoredLibraryPayload {
     pub extra: BTreeMap<String, serde_json::Value>,
 }
 
+fn is_zero_i64(value: &i64) -> bool {
+    *value == 0
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
 /// Ports `StoredWatchedPayload` (StoredWatchedPayload.kt).
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct StoredWatchedPayload {
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub items: Vec<WatchedItem>,
-    #[serde(default, rename = "fullyWatchedSeriesKeys")]
+    #[serde(default, rename = "fullyWatchedSeriesKeys", skip_serializing_if = "BTreeSet::is_empty")]
     pub fully_watched_series_keys: BTreeSet<String>,
-    #[serde(default, rename = "expandedSiblingKeys")]
+    #[serde(default, rename = "expandedSiblingKeys", skip_serializing_if = "BTreeSet::is_empty")]
     pub expanded_sibling_keys: BTreeSet<String>,
-    #[serde(default, rename = "lastSuccessfulPushEpochMs")]
+    #[serde(default, rename = "lastSuccessfulPushEpochMs", skip_serializing_if = "is_zero_i64")]
     pub last_successful_push_epoch_ms: i64,
-    #[serde(default, rename = "deltaCursorEventId")]
+    #[serde(default, rename = "deltaCursorEventId", skip_serializing_if = "is_zero_i64")]
     pub delta_cursor_event_id: i64,
-    #[serde(default, rename = "deltaInitialized")]
+    #[serde(default, rename = "deltaInitialized", skip_serializing_if = "is_false")]
     pub delta_initialized: bool,
-    #[serde(default, rename = "dirtyWatchedKeys")]
+    #[serde(default, rename = "dirtyWatchedKeys", skip_serializing_if = "BTreeSet::is_empty")]
     pub dirty_watched_keys: BTreeSet<String>,
-    #[serde(default, rename = "providerPayloads")]
+    #[serde(default, rename = "providerPayloads", skip_serializing_if = "BTreeMap::is_empty")]
     pub provider_payloads: BTreeMap<String, StoredProviderWatchedPayload>,
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,
@@ -514,17 +522,17 @@ pub struct StoredWatchedPayload {
 /// Ports `StoredProviderWatchedPayload` (StoredWatchedPayload.kt).
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct StoredProviderWatchedPayload {
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub items: Vec<WatchedItem>,
-    #[serde(default, rename = "itemGroups")]
+    #[serde(default, rename = "itemGroups", skip_serializing_if = "Vec::is_empty")]
     pub item_groups: Vec<StoredWatchedItemGroup>,
-    #[serde(default, rename = "fullyWatchedSeriesKeys")]
+    #[serde(default, rename = "fullyWatchedSeriesKeys", skip_serializing_if = "BTreeSet::is_empty")]
     pub fully_watched_series_keys: BTreeSet<String>,
-    #[serde(default, rename = "extraWatchedKeys")]
+    #[serde(default, rename = "extraWatchedKeys", skip_serializing_if = "BTreeSet::is_empty")]
     pub extra_watched_keys: BTreeSet<String>,
-    #[serde(default, rename = "extraWatchedKeyGroups")]
+    #[serde(default, rename = "extraWatchedKeyGroups", skip_serializing_if = "Vec::is_empty")]
     pub extra_watched_key_groups: Vec<StoredWatchedAliasGroup>,
-    #[serde(default, rename = "dirtyWatchedKeys")]
+    #[serde(default, rename = "dirtyWatchedKeys", skip_serializing_if = "BTreeSet::is_empty")]
     pub dirty_watched_keys: BTreeSet<String>,
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,
@@ -533,13 +541,13 @@ pub struct StoredProviderWatchedPayload {
 /// Ports `StoredWatchedItemEntry` (StoredWatchedPayload.kt).
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct StoredWatchedItemEntry {
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub season: Option<i64>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub episode: Option<i64>,
     #[serde(default, rename = "videoId", skip_serializing_if = "Option::is_none")]
     pub video_id: Option<String>,
-    #[serde(default, rename = "markedAtEpochMs")]
+    #[serde(default, rename = "markedAtEpochMs", skip_serializing_if = "is_zero_i64")]
     pub marked_at_epoch_ms: i64,
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,
@@ -562,7 +570,7 @@ pub struct StoredWatchedItemGroup {
     pub tracking_provider_item_id: Option<String>,
     #[serde(default, rename = "trackingSourceUrl", skip_serializing_if = "Option::is_none")]
     pub tracking_source_url: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub entries: Vec<StoredWatchedItemEntry>,
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,
@@ -573,9 +581,9 @@ pub struct StoredWatchedItemGroup {
 pub struct StoredWatchedAliasGroup {
     #[serde(rename = "type")]
     pub media_type: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ids: Vec<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub seasons: BTreeMap<i64, Vec<i64>>,
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,

@@ -88,6 +88,9 @@ struct Inner {
     delta_initialized: bool,
     /// Provider payloads preserved verbatim (Q3).
     provider_payloads: BTreeMap<String, ruvio_models::StoredProviderWatchedPayload>,
+    /// Unknown top-level payload fields, re-emitted verbatim on
+    /// persist (forward-compat; mirrors modelling `extra`).
+    payload_extra: BTreeMap<String, serde_json::Value>,
     published: WatchedSnapshot,
 }
 
@@ -105,6 +108,7 @@ impl Inner {
             delta_cursor_event_id: 0,
             delta_initialized: false,
             provider_payloads: BTreeMap::new(),
+            payload_extra: BTreeMap::new(),
             published: WatchedSnapshot::default(),
         }
     }
@@ -118,6 +122,7 @@ impl Inner {
         self.delta_cursor_event_id = 0;
         self.delta_initialized = false;
         self.provider_payloads.clear();
+        self.payload_extra.clear();
         self.published = WatchedSnapshot::default();
     }
 
@@ -167,7 +172,7 @@ fn build_payload(inner: &Inner) -> StoredWatchedPayload {
         delta_initialized: inner.delta_initialized,
         dirty_watched_keys: inner.dirty_keys.clone(),
         provider_payloads: inner.provider_payloads.clone(),
-        ..Default::default()
+        extra: inner.payload_extra.clone(),
     }
 }
 
@@ -344,6 +349,7 @@ impl WatchedRepository {
             inner.fully_watched_series_keys = payload.fully_watched_series_keys.clone();
             inner.expanded_sibling_keys = payload.expanded_sibling_keys.clone();
             inner.provider_payloads = payload.provider_payloads.clone();
+            inner.payload_extra = payload.extra.clone();
         }
         publish(&mut inner);
         Ok(())

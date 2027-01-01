@@ -241,7 +241,7 @@ fn default_true() -> bool {
     true
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MetaVideo {
     pub id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -280,6 +280,33 @@ pub struct MetaVideo {
     pub trailers: Vec<MetaTrailer>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub links: Vec<MetaLink>,
+}
+
+/// Kotlin `available: Boolean = true` ctor default; the derived
+/// `Default` would give `false`, so this is hand-written to match.
+impl Default for MetaVideo {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            title: None,
+            released: None,
+            available: true,
+            overview: None,
+            thumbnail: None,
+            season_poster: None,
+            season: None,
+            episode: None,
+            runtime: None,
+            rating: None,
+            streams: Vec::new(),
+            imdb_id: None,
+            imdb_season: None,
+            imdb_episode: None,
+            imdb_rating: None,
+            trailers: Vec::new(),
+            links: Vec::new(),
+        }
+    }
 }
 
 impl MetaDetails {
