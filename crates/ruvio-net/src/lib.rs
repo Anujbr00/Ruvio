@@ -384,8 +384,8 @@ mod tests {
 pub mod http_client;
 pub use http_client::redacted;
 pub use http_client::{
-    HttpClient, HttpError, RequestOptions, ReqwestHttpClient, DEFAULT_MAX_BYTES,
-    DEFAULT_TIMEOUT, TEXT_MAX_BYTES,
+    HttpClient, HttpError, RawHttpResponse, RequestOptions, ReqwestHttpClient,
+    DEFAULT_MAX_BYTES, DEFAULT_TIMEOUT, TEXT_MAX_BYTES,
 };
 
 #[cfg(feature = "test-support")]

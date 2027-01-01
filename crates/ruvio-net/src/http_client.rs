@@ -91,8 +91,10 @@ pub enum HttpError {
 fn map_net_error(err: NetError) -> HttpError {
     match err {
         NetError::TooLarge { max } => HttpError::TooLarge { max },
-        NetError::Transport(msg) => HttpError::Body(msg),
-        NetError::Http { status, body } => HttpError::Body(format!("http {status}: {body}")),
+        NetError::Transport(msg) => HttpError::Body(redacted(&msg)),
+        NetError::Http { status, body } => {
+            HttpError::Body(redacted(&format!("http {status}: {body}")))
+        }
     }
 }
 
@@ -100,10 +102,28 @@ fn map_reqwest_error(err: reqwest::Error) -> HttpError {
     if err.is_timeout() {
         HttpError::Timeout
     } else if err.is_connect() {
-        HttpError::Connect(err.to_string())
+        // reqwest error strings embed the request URL (api_key=...
+        // for TMDB): redact before the message can reach logs.
+        HttpError::Connect(redacted(&err.to_string()))
     } else {
-        HttpError::Body(err.to_string())
+        HttpError::Body(redacted(&err.to_string()))
     }
+}
+
+/// Raw response mirror of Kotlin `RawHttpResponse`
+/// (features/addons/AddonPlatform.kt): any status passes through,
+/// body capped at `max_bytes` with a `"\n...[truncated]"` marker past
+/// the cap (Android actual). `url` is the final (post-redirect) URL
+/// with secret material redacted — Kotlin keeps it verbatim, but no
+/// URL containing `api_key` may reach logs or errors (Phase 4 Q3).
+#[derive(Debug, Clone)]
+pub struct RawHttpResponse {
+    pub status: u16,
+    pub status_text: String,
+    pub url: String,
+    pub body: String,
+    pub headers: Vec<(String, String)>,
+    pub body_bytes: Vec<u8>,
 }
 
 #[async_trait]
@@ -121,6 +141,41 @@ pub trait HttpClient: Send + Sync {
         body: &serde_json::Value,
         opts: &RequestOptions,
     ) -> Result<serde_json::Value, HttpError>;
+
+    /// GET with extra headers (Kotlin `httpGetTextWithHeaders`):
+    /// headers are appended to `opts.headers`.
+    async fn get_text_with_headers(
+        &self,
+        url: &str,
+        headers: &[(String, String)],
+        opts: &RequestOptions,
+    ) -> Result<String, HttpError> {
+        let mut merged = opts.clone();
+        merged.headers.extend(headers.iter().cloned());
+        self.get_text(url, &merged).await
+    }
+
+    /// POST a raw JSON text body (Kotlin `httpPostJson` /
+    /// `httpPostJsonWithHeaders` send a pre-encoded string).
+    async fn post_json_text(
+        &self,
+        url: &str,
+        body: &str,
+        opts: &RequestOptions,
+    ) -> Result<String, HttpError>;
+
+    /// Raw request (Kotlin `httpRequestRaw`): method/url/headers from
+    /// `opts` plus verbatim `body_bytes`, redirects followed unless
+    /// `follow_redirects` is false, any status returned (no
+    /// checked-status error), body capped at `opts.max_bytes`.
+    async fn request_raw(
+        &self,
+        method: &str,
+        url: &str,
+        opts: &RequestOptions,
+        body_bytes: Option<&[u8]>,
+        follow_redirects: bool,
+    ) -> Result<RawHttpResponse, HttpError>;
 
     async fn download_to_file(
         &self,
@@ -215,6 +270,96 @@ impl HttpClient for ReqwestHttpClient {
                 .map_err(map_net_error)?;
             serde_json::from_slice(&bytes)
                 .map_err(|e| HttpError::Body(format!("invalid json response: {e}")))
+        };
+        match tokio::time::timeout(opts.timeout, fut).await {
+            Ok(result) => result,
+            Err(_) => Err(HttpError::Timeout),
+        }
+    }
+
+    async fn post_json_text(
+        &self,
+        url: &str,
+        body: &str,
+        opts: &RequestOptions,
+    ) -> Result<String, HttpError> {
+        let fut = async {
+            let req = self
+                .request(reqwest::Method::POST, url, opts)
+                .header(reqwest::header::CONTENT_TYPE, "application/json")
+                .body(body.to_string());
+            let resp = self.send_checked(req).await?;
+            let bytes = read_bounded(resp, opts.max_bytes)
+                .await
+                .map_err(map_net_error)?;
+            String::from_utf8(bytes)
+                .map_err(|e| HttpError::Body(format!("invalid utf-8: {e}")))
+        };
+        match tokio::time::timeout(opts.timeout, fut).await {
+            Ok(result) => result,
+            Err(_) => Err(HttpError::Timeout),
+        }
+    }
+
+    async fn request_raw(
+        &self,
+        method: &str,
+        url: &str,
+        opts: &RequestOptions,
+        body_bytes: Option<&[u8]>,
+        follow_redirects: bool,
+    ) -> Result<RawHttpResponse, HttpError> {
+        let fut = async {
+            let parsed_method = reqwest::Method::from_bytes(method.as_bytes())
+                .map_err(|e| HttpError::Body(redacted(&format!("invalid method: {e}"))))?;
+            let mut req = self.request(parsed_method, url, opts);
+            if !follow_redirects {
+                req = req.redirect(reqwest::redirect::Policy::none());
+            }
+            if let Some(bytes) = body_bytes {
+                req = req.body(bytes.to_vec());
+            }
+            let mut resp = req.send().await.map_err(map_reqwest_error)?;
+            let status = resp.status();
+            let status_text = status.canonical_reason().unwrap_or("").to_string();
+            // Lower-cased header names, duplicate values joined with
+            // "," (Android actual), first-seen order preserved.
+            let mut headers: Vec<(String, String)> = Vec::new();
+            for (name, value) in resp.headers().iter() {
+                let key = name.as_str().to_lowercase();
+                let val = value.to_str().unwrap_or_default().to_string();
+                match headers.iter_mut().find(|(k, _)| *k == key) {
+                    Some((_, joined)) => {
+                        joined.push(',');
+                        joined.push_str(&val);
+                    }
+                    None => headers.push((key, val)),
+                }
+            }
+            let final_url = redacted(&resp.url().to_string());
+            let mut bytes: Vec<u8> = Vec::new();
+            let mut truncated = false;
+            while let Some(chunk) = resp.chunk().await.map_err(map_reqwest_error)? {
+                if bytes.len() + chunk.len() > opts.max_bytes {
+                    let keep = opts.max_bytes.saturating_sub(bytes.len());
+                    bytes.extend_from_slice(&chunk[..keep]);
+                    truncated = true;
+                    break;
+                }
+                bytes.extend_from_slice(&chunk);
+            }
+            let mut body = String::from_utf8_lossy(&bytes).into_owned();
+            if truncated {
+                body.push_str("\n...[truncated]");
+            }
+            Ok(RawHttpResponse {
+                status: status.as_u16(),
+                status_text,
+                url: final_url,
+                body,
+                headers,
+                body_bytes: bytes,
+            })
         };
         match tokio::time::timeout(opts.timeout, fut).await {
             Ok(result) => result,

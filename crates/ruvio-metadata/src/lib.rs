@@ -10,6 +10,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use ruvio_models::*;
+use ruvio_net::{HttpClient, RequestOptions, ReqwestHttpClient};
 
 /// `normalizeMediaType` port.
 pub fn normalize_media_type(media_type: &str) -> String {
@@ -20,7 +21,12 @@ pub fn normalize_media_type(media_type: &str) -> String {
     }
 }
 
-/// `buildTmdbUrl` port (api_key first, blank query values skipped).
+/// `buildTmdbUrl` port (TmdbService.kt:121-138): api_key first,
+/// blank query values skipped, and **raw join with no
+/// percent-encoding** — Kotlin callers prepare values (trim-only)
+/// and spaces/`&` in a search query reach the URL string raw.
+/// Rust previously percent-encoded here; Phase 4 Q3 (default A)
+/// pins the Kotlin behaviour.
 pub fn build_tmdb_url(endpoint: &str, api_key: &str, query: &[(String, String)]) -> String {
     let mut params: Vec<(String, String)> = vec![("api_key".to_string(), api_key.to_string())];
     for (k, v) in query {
@@ -30,26 +36,11 @@ pub fn build_tmdb_url(endpoint: &str, api_key: &str, query: &[(String, String)])
     }
     let qs = params
         .iter()
-        .map(|(k, v)| format!("{}={}", percent(k), percent(v)))
+        .map(|(k, v)| format!("{k}={v}"))
         .collect::<Vec<_>>()
         .join("&");
-    format!("https://api.themoviedb.org/3/{}?{}", endpoint.trim_start_matches('/'), qs)
-}
-
-fn percent(value: &str) -> String {
-    const HEX: &[u8; 16] = b"0123456789ABCDEF";
-    let mut out = String::new();
-    for b in value.as_bytes() {
-        let c = *b as char;
-        if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '~') {
-            out.push(c);
-        } else {
-            out.push('%');
-            out.push(HEX[(b >> 4) as usize] as char);
-            out.push(HEX[(b & 0x0F) as usize] as char);
-        }
-    }
-    out
+    let endpoint = endpoint.strip_prefix('/').unwrap_or(endpoint);
+    format!("https://api.themoviedb.org/3/{endpoint}?{qs}")
 }
 
 #[derive(Debug, Deserialize, Default)]
@@ -72,24 +63,26 @@ struct TmdbExternalIdsResponse {
 }
 
 #[derive(Clone)]
-pub struct TmdbClient {
+pub struct TmdbClient<H = ReqwestHttpClient> {
     api_key: String,
-    client: reqwest::Client,
+    http: H,
 }
 
-impl TmdbClient {
+impl TmdbClient<ReqwestHttpClient> {
     pub fn new(api_key: String) -> Self {
         Self {
             api_key,
-            client: reqwest::Client::builder()
-                .timeout(std::time::Duration::from_secs(20))
-                .build()
-                .unwrap_or_default(),
+            http: ReqwestHttpClient::new(),
         }
     }
 
-    pub fn with_client(api_key: String, client: reqwest::Client) -> Self {
-        Self { api_key, client }
+}
+
+impl<H: HttpClient> TmdbClient<H> {
+    /// Wrap an already-configured trait client. (`with_client` for a
+    /// raw reqwest::Client was removed in Phase 4 step 1.)
+    pub fn with_http(api_key: String, http: H) -> Self {
+        Self { api_key, http }
     }
 
     pub fn is_configured(&self) -> bool {
@@ -101,11 +94,17 @@ impl TmdbClient {
             return None;
         }
         let url = build_tmdb_url(endpoint, &self.api_key, query);
-        let resp = self.client.get(&url).send().await.ok()?;
-        if !resp.status().is_success() {
-            return None;
+        // Trait transport: errors already have the api_key redacted
+        // (ruvio_net maps transport errors through `redacted`); the
+        // log line carries the endpoint only (Kotlin:
+        // TmdbService.kt fetchWithRetry log, `"$endpoint --- $error"`).
+        match self.http.get_text(&url, &RequestOptions::default()).await {
+            Ok(text) => serde_json::from_str(&text).ok(),
+            Err(e) => {
+                eprintln!("TMDB request failed for {endpoint}: {e}");
+                None
+            }
         }
-        resp.json::<T>().await.ok()
     }
 
     /// `ensureTmdbId(videoId, mediaType, fallbackImdb)`: resolve `tmdb:{id}`
@@ -265,5 +264,95 @@ mod tests {
         assert!(url.starts_with("https://api.themoviedb.org/3/movie/5/external_ids?api_key=KEY&"));
         assert_eq!(normalize_media_type("Series"), "tv");
         assert_eq!(normalize_media_type("FILM"), "movie");
+    }
+}
+
+#[cfg(test)]
+mod phase4_step1_tests {
+    use super::*;
+    use ruvio_net::{CannedResponse, MockHttpClient};
+    use std::sync::Arc;
+
+    /// Q3: Kotlin raw-joins (TmdbService.kt:121-138) — a search
+    /// query with spaces and `&` (caller-trimmed only, e.g.
+    /// TmdbCollectionSourceResolver.kt:118-126) reaches the URL
+    /// string raw, api_key first, blank values skipped.
+    #[test]
+    fn build_tmdb_url_raw_join_matches_kotlin() {
+        let url = build_tmdb_url(
+            "search/movie",
+            "KEY",
+            &[
+                ("query".to_string(), "the dark & stormy".to_string()),
+                ("page".to_string(), "  ".to_string()),
+                ("language".to_string(), "en-US".to_string()),
+            ],
+        );
+        assert_eq!(
+            url,
+            "https://api.themoviedb.org/3/search/movie?api_key=KEY&query=the dark & stormy&language=en-US"
+        );
+        // Single leading slash stripped like Kotlin removePrefix("/").
+        let url2 = build_tmdb_url("/find/tt1", "KEY", &[]);
+        assert_eq!(url2, "https://api.themoviedb.org/3/find/tt1?api_key=KEY");
+    }
+
+    #[tokio::test]
+    async fn imdb_to_tmdb_runs_over_trait_transport() {
+        let mock = MockHttpClient::new();
+        mock.get(
+            "https://api.themoviedb.org/3/find/tt1375666?api_key=SENTINEL&external_source=imdb_id",
+            CannedResponse::json(200, &serde_json::json!({"movie_results": [{"id": 27205}]})),
+        );
+        let shared = Arc::new(mock);
+        let client = TmdbClient::with_http("SENTINEL".to_string(), shared.clone());
+        let id = client.imdb_to_tmdb("tt1375666", "movie").await;
+        assert_eq!(id, Some(27205));
+        let reqs = shared.requests();
+        assert_eq!(reqs.len(), 1);
+        assert_eq!(reqs[0].method, "GET");
+    }
+
+    /// Q3 end-to-end: a caller-prepared (trimmed) search query
+    /// containing spaces and `&` is sent raw-joined, byte-exact.
+    #[tokio::test]
+    async fn search_with_space_and_ampersand_is_raw_joined() {
+        let mock = MockHttpClient::new();
+        let raw_url = "https://api.themoviedb.org/3/search/movie?api_key=SENTINEL&query=the dark & stormy";
+        mock.get(raw_url, CannedResponse::json(200, &serde_json::json!({"results": []})));
+        let shared = Arc::new(mock);
+        let client = TmdbClient::with_http("SENTINEL".to_string(), shared.clone());
+        let trimmed = "the dark & stormy".trim();
+        let found: Option<Value> = client
+            .fetch_json("search/movie", &[("query".to_string(), trimmed.to_string())])
+            .await;
+        assert!(found.is_some(), "raw-joined URL must hit the mock route");
+        let reqs = shared.requests();
+        assert_eq!(reqs[0].url, raw_url);
+        assert!(!reqs[0].url.contains("%20") && !reqs[0].url.contains("%26"));
+    }
+
+    #[tokio::test]
+    async fn unconfigured_client_never_touches_transport() {
+        let shared = Arc::new(MockHttpClient::new());
+        let client = TmdbClient::with_http("  ".to_string(), shared.clone());
+        assert!(!client.is_configured());
+        assert_eq!(client.imdb_to_tmdb("tt1", "movie").await, None);
+        assert!(shared.requests().is_empty());
+    }
+
+    #[tokio::test]
+    async fn transport_failure_yields_none_without_leaking_key_in_result() {
+        // No route registered: the trait transport errors (its
+        // message is redacted in ruvio-net); fetch_json maps any
+        // error to None, and the endpoint-only log line is the
+        // only diagnostic (see fetch_json).
+        let shared = Arc::new(MockHttpClient::new());
+        let client = TmdbClient::with_http("SENTINEL".to_string(), shared.clone());
+        let result = client.imdb_to_tmdb("tt1375666", "movie").await;
+        assert_eq!(result, None);
+        assert!(!format!("{result:?}").contains("SENTINEL"));
+        let reqs = shared.requests();
+        assert_eq!(reqs.len(), 1, "request was attempted exactly once");
     }
 }

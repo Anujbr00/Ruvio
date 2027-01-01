@@ -5,18 +5,23 @@
 //! `features/streams/StreamParser.kt`, `features/details/MetaDetailsParser.kt`,
 //! `features/home/HomeCatalogParser.kt`, `features/catalog/CatalogData.kt`.
 //!
-//! Transport upgrade vs Kotlin: Ktor(OkHttp/Darwin) → plain **reqwest**
-//! (addon calls are unauthenticated; the Supabase `HttpCore` is only for the
-//! Nubio backend). Response bodies are bounded via `ruvio_net::read_bounded`.
+//! Transport: the shared `ruvio_net::HttpClient` trait (Phase 4
+//! step 1) — a `ReqwestHttpClient` in production, `MockHttpClient`
+//! in tests. Response bodies are bounded by the trait's
+//! `RequestOptions` (Kotlin's 8 MiB cap, see `get_json`).
 
 pub mod manifest;
 pub mod meta_parser;
 pub mod stream_parser;
 
-use anyhow::{anyhow, bail, Result};
+use anyhow::{anyhow, Result};
 use serde_json::Value;
 
 use ruvio_models::*;
+use ruvio_net::{HttpClient, RequestOptions, ReqwestHttpClient};
+
+/// Kotlin `AddonHttpClient` cap (AddonHttpClient.kt:3).
+pub const ADDON_RESPONSE_MAX_BYTES: usize = 8 * 1024 * 1024;
 
 pub use manifest::{
     addon_transport_base_url, build_catalog_url, build_resource_url, catalog_extra_params,
@@ -28,41 +33,50 @@ pub use meta_parser::{
 pub use stream_parser::parse_streams;
 
 /// HTTP client for addon endpoints (no Supabase auth headers).
+/// Wraps a `ruvio_net::HttpClient`; the plain-reqwest fields of the
+/// old direct client are gone (Phase 4 step 1).
 #[derive(Clone)]
-pub struct AddonHttpClient {
-    client: reqwest::Client,
+pub struct AddonHttpClient<H = ReqwestHttpClient> {
+    http: H,
 }
 
-impl Default for AddonHttpClient {
+impl Default for AddonHttpClient<ReqwestHttpClient> {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl AddonHttpClient {
+impl AddonHttpClient<ReqwestHttpClient> {
     pub fn new() -> Self {
-        Self {
-            client: reqwest::Client::builder()
-                .timeout(std::time::Duration::from_secs(30))
-                .build()
-                .unwrap_or_default(),
-        }
+        Self::with_http(ReqwestHttpClient::new())
+    }
+}
+
+impl<H: HttpClient> AddonHttpClient<H> {
+    /// Wrap an already-configured trait client. (`with_client` for a
+    /// raw reqwest::Client was removed in Phase 4 step 1: callers
+    /// configure a `ReqwestHttpClient` and pass it here, or use
+    /// `MockHttpClient` under the `test-support` feature.)
+    pub fn with_http(http: H) -> Self {
+        Self { http }
     }
 
-    pub fn with_client(client: reqwest::Client) -> Self {
-        Self { client }
+    /// Access the transport (tests/observability).
+    pub fn http(&self) -> &H {
+        &self.http
     }
 
     pub async fn get_json(&self, url: &str) -> Result<Value> {
-        let resp = self.client.get(url).send().await?;
-        let status = resp.status();
-        if !status.is_success() {
-            bail!("GET {url} failed: HTTP {status}");
-        }
-        let bytes = ruvio_net::read_bounded(resp, ruvio_net::API_RESPONSE_MAX_BYTES)
+        let opts = RequestOptions {
+            max_bytes: ADDON_RESPONSE_MAX_BYTES,
+            ..RequestOptions::default()
+        };
+        let text = self
+            .http
+            .get_text(url, &opts)
             .await
-            .map_err(|e| anyhow!("bounded read failed for {url}: {e}"))?;
-        Ok(serde_json::from_slice(&bytes)?)
+            .map_err(|e| anyhow!("GET {url} failed: {e}"))?;
+        Ok(serde_json::from_str(&text)?)
     }
 
     pub async fn fetch_manifest(&self, manifest_url: &str) -> Result<AddonManifest> {
@@ -141,5 +155,58 @@ mod phase1_closure_tests {
     fn installed_addon_id_prefixes() {
         assert_eq!(installed_addon_id("com.example"), "addon:com.example");
         assert_eq!(installed_addon_id(""), "addon:");
+    }
+}
+
+#[cfg(test)]
+mod phase4_step1_tests {
+    use super::*;
+    use ruvio_net::{CannedResponse, MockHttpClient};
+    use std::sync::Arc;
+
+    const MANIFEST_URL: &str = "https://addon.example.test/manifest.json";
+
+    fn manifest_json() -> Value {
+        serde_json::json!({
+            "id": "com.example",
+            "name": "Example",
+            "version": "1.2.3",
+            "types": ["movie", "series"],
+            "idPrefixes": ["tt"],
+            "resources": ["catalog", {"name": "stream", "types": ["movie"]}],
+            "catalogs": [{"type": "movie", "id": "top"}]
+        })
+    }
+
+    #[tokio::test]
+    async fn get_json_runs_over_trait_transport() {
+        let mock = MockHttpClient::new();
+        mock.get(MANIFEST_URL, CannedResponse::json(200, &manifest_json()));
+        let client = AddonHttpClient::with_http(Arc::new(mock));
+        let value = client.get_json(MANIFEST_URL).await.unwrap();
+        assert_eq!(value["id"], "com.example");
+    }
+
+    #[tokio::test]
+    async fn fetch_manifest_runs_over_trait_transport() {
+        let mock = MockHttpClient::new();
+        mock.get(MANIFEST_URL, CannedResponse::json(200, &manifest_json()));
+        let shared = Arc::new(mock);
+        let client = AddonHttpClient::with_http(shared.clone());
+        let manifest = client.fetch_manifest(MANIFEST_URL).await.unwrap();
+        assert_eq!(manifest.id, "com.example");
+        assert_eq!(manifest.name, "Example");
+        assert_eq!(manifest.version, "1.2.3");
+        assert_eq!(shared.requests().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn get_json_missing_route_is_an_error() {
+        let client = AddonHttpClient::with_http(Arc::new(MockHttpClient::new()));
+        let err = client.get_json(MANIFEST_URL).await.unwrap_err();
+        // Transport errors are redacted at the ruvio-net layer;
+        // the addon URL here carries no secret, but the failure
+        // must still surface (not silently succeed).
+        assert!(err.to_string().contains("failed"), "{err}");
     }
 }
