@@ -1,0 +1,119 @@
+name: TEMP diag7 (step-5 error capture) — DELETE AFTER USE
+
+on:
+  push:
+    paths:
+      - '.github/workflows/diag7.yml'
+      - 'crates/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  diag:
+    name: cargo check error capture
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: phase0-check
+
+      - name: Install native libraries (eframe/winit)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libx11-dev libxcursor-dev libxrandr-dev libxi-dev \
+            libxkbcommon-dev libwayland-dev libegl1-mesa-dev
+
+      - name: cargo check and emit errors as annotations
+        run: |
+          set +e
+          set -o pipefail
+          cargo check --workspace --all-targets --keep-going 2>&1 | tee check.log
+          code=$?
+          echo "::notice::CARGO_EXIT=$code"
+          sed -i $'s/\x1b\\[[0-9;]*m//g' check.log
+          cargo test --workspace --no-fail-fast 2>&1 | tee test.log
+          echo "::notice::TEST_EXIT=$?"
+          sed -i $'s/\x1b\\[[0-9;]*m//g' test.log
+          python3 - <<'PY'
+          import re, sys
+          text = open('check.log', errors='replace').read()
+          errors = []
+          lines = text.splitlines()
+          i = 0
+          while i < len(lines):
+              line = lines[i]
+              if line.startswith('error'):
+                  msg = line.strip()
+                  loc = None
+                  for j in range(i + 1, min(i + 4, len(lines))):
+                      m = re.search(r'^\s*-->\s*([^:]+):(\d+):(\d+)', lines[j])
+                      if m:
+                          loc = (m.group(1), int(m.group(2)), int(m.group(3)))
+                          break
+                  detail = []
+                  for j in range(i + 1, min(i + 3, len(lines))):
+                      s = lines[j].strip()
+                      if s and not s.startswith('-->'):
+                          detail.append(s)
+                  errors.append((msg, loc, ' '.join(detail)))
+              i += 1
+          print(f"TOTAL_ERROR_LINES={len(errors)}")
+          for msg, loc, detail in errors[:40]:
+              title = (msg + (' | ' + detail if detail else ''))[:900]
+              title = title.replace('%', '%25').replace('\r', ' ').replace('\n', ' ')
+              if loc:
+                  print(f"::error file={loc[0]},line={loc[1]},col={loc[2]}::{title}")
+              else:
+                  print(f"::error::{title}")
+          # Also surface warning counts and the final summary lines.
+          for line in lines[-15:]:
+              if 'warning' in line or 'error' in line:
+                  print(f"::notice::SUMMARY: {line.strip()[:300]}")
+          # Test failures from test.log.
+          try:
+              tlines = open('test.log', errors='replace').read().splitlines()
+          except FileNotFoundError:
+              tlines = []
+          failed_names = []
+          for line in tlines:
+              m = re.match(r'^test (\S+) \.\.\. FAILED$', line.strip())
+              if m:
+                  failed_names.append(m.group(1))
+          passed = failed = ignored = 0
+          for line in tlines:
+              m = re.search(r'test result: (?:ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored', line)
+              if m:
+                  passed += int(m.group(1)); failed += int(m.group(2)); ignored += int(m.group(3))
+          print(f"::notice::TOTALS passed={passed} failed={failed} ignored={ignored}")
+          print(f"TOTAL_FAILED_TESTS={len(failed_names)}")
+          # Panic details keyed by test name.
+          details = {}
+          cur = None
+          for line in tlines:
+              m = re.match(r"^thread '([^']+)' panicked at ([^:]+):(\d+):\d+:\s*$", line.strip())
+              if m:
+                  cur = m.group(1)
+                  details[cur] = [f"{m.group(2)}:{m.group(3)}"]
+                  continue
+              if cur and line.startswith('  ') or (cur and line.strip() and not line.startswith('test ') and 'panicked' not in line):
+                  if cur in details and len(details[cur]) < 4 and line.strip():
+                      details[cur].append(line.strip()[:300])
+          for name in failed_names[:30]:
+              det = ' | '.join(details.get(name, []))[:800]
+              msg = f"FAILED {name}" + (f" | {det}" if det else "")
+              msg = msg.replace('%', '%25').replace('\r', ' ')
+              print(f"::error::{msg}")
+          PY
