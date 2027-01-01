@@ -40,7 +40,18 @@ jobs:
               interesting = [ln for ln in lines if "error" in ln.lower() or "warning:" in ln]
               for ln in (interesting or lines)[-30:]:
                   print(f"::error::build | {ln.replace('%', '%25')[:300]}")
+          tpath = pathlib.Path("/tmp/test.log")
+          if tpath.exists():
+              tlines = tpath.read_text(errors="replace").splitlines()
+              keep = [ln for ln in tlines if ("FAILED" in ln or "panicked" in ln or "assertion" in ln or ln.startswith("test result"))][:30]
+              for ln in keep:
+                  print(f"::error::test | {ln.replace('%', '%25')[:300]}")
           PYEOF
+
+      - name: Run ruvio-ffi tests (diagnostics)
+        run: |
+          cargo test -p ruvio-ffi 2>&1 | tee /tmp/test.log || true
+          grep -E "FAILED|failures:|panicked at" /tmp/test.log | head -20 || true
 
       - name: Generate Kotlin bindings
         run: |
