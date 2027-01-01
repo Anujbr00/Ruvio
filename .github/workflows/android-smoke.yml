@@ -83,7 +83,6 @@ jobs:
           ./gradlew :androidApp:assembleFullDebug :androidApp:assembleFullDebugAndroidTest -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore --stacktrace -Dorg.gradle.jvmargs='-Xmx2g' -Dkotlin.daemon.jvmargs='-Xmx1g' --max-workers=2 2>&1 | tee /tmp/gradle.log || true
           grep -o 'BUILD SUCCESSFUL.*' /tmp/gradle.log | tail -1
           test ${PIPESTATUS[0]} -eq 0
-          test ${PIPESTATUS[0]} -eq 0
           find androidApp/build/outputs -name '*.apk' | sort
 
       - name: Run RuvioFfiSmokeTest on emulator
@@ -94,19 +93,18 @@ jobs:
           arch: x86_64
           profile: Nexus 6
           script: |
+            { echo "cwd=$(pwd)"; echo "GITHUB_WORKSPACE=${GITHUB_WORKSPACE:-<unset>}"; } > /tmp/script.log 2>&1
+            cd "${GITHUB_WORKSPACE:-$PWD}" || { echo "cd failed" >> /tmp/script.log; exit 1; }
+            echo "cwd-after=$(pwd)" >> /tmp/script.log
             APP_APK=$(find androidApp/build/outputs/apk -name '*.apk' ! -name '*androidTest*' | head -1)
             TEST_APK=$(find androidApp/build/outputs -name '*androidTest*.apk' | head -1)
-            echo "APP_APK=$APP_APK"
-            echo "TEST_APK=$TEST_APK"
-            test -n "$APP_APK"
-            test -n "$TEST_APK"
-            ls -l "$APP_APK" "$TEST_APK"
-            adb devices
-            adb wait-for-device
-            adb install -r "$APP_APK" > /tmp/install-app.log 2>&1 || { cat /tmp/install-app.log; exit 1; }
-            cat /tmp/install-app.log
-            adb install -r "$TEST_APK" > /tmp/install-test.log 2>&1 || { cat /tmp/install-test.log; exit 1; }
-            cat /tmp/install-test.log
+            { echo "APP_APK=$APP_APK"; echo "TEST_APK=$TEST_APK"; ls -l "$APP_APK" "$TEST_APK"; } >> /tmp/script.log 2>&1
+            test -n "$APP_APK" || { echo "APP_APK empty" >> /tmp/script.log; exit 1; }
+            test -n "$TEST_APK" || { echo "TEST_APK empty" >> /tmp/script.log; exit 1; }
+            adb devices >> /tmp/script.log 2>&1 || echo "adb devices failed" >> /tmp/script.log
+            adb wait-for-device >> /tmp/script.log 2>&1 || { echo "wait-for-device failed" >> /tmp/script.log; exit 1; }
+            adb install -r "$APP_APK" > /tmp/install-app.log 2>&1 || { cat /tmp/install-app.log >> /tmp/script.log; exit 1; }
+            adb install -r "$TEST_APK" > /tmp/install-test.log 2>&1 || { cat /tmp/install-test.log >> /tmp/script.log; exit 1; }
             adb shell am instrument -w -r -e class com.nuvio.android.RuvioFfiSmokeTest com.nuvio.app.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/instrument.log
             grep -q "^OK" /tmp/instrument.log || exit 1
 
@@ -121,8 +119,8 @@ jobs:
                   clean = ln.replace("%", "%25")[:300]
                   print(f"::error::{tag} | {clean}")
           found = subprocess.run(["find", "androidApp/build/outputs", "-name", "*.apk"], capture_output=True, text=True)
-          emit("apk-find", found.stdout if found.stdout.strip() else "(no apks found)", 8)
-          for name, limit in (("/tmp/instrument.log", 20), ("/tmp/install-test.log", 6), ("/tmp/install-app.log", 6), ("/tmp/gradle.log", 8)):
+          emit("apk-find", found.stdout if found.stdout.strip() else "(no apks found)", 4)
+          for name, limit in (("/tmp/script.log", 10), ("/tmp/instrument.log", 15), ("/tmp/install-test.log", 4), ("/tmp/install-app.log", 4), ("/tmp/gradle.log", 5)):
               path = pathlib.Path(name)
               emit(name, path.read_text(errors="replace") if path.exists() else "(missing)", limit)
           PYEOF
@@ -132,7 +130,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ruvio-ffi-smoke-apks
-          path: androidApp/build/outputs/**/*.apk
+          path: |
+            androidApp/build/outputs/**/*.apk
             jniLibs
           if-no-files-found: warn
           retention-days: 7
