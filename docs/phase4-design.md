@@ -381,6 +381,16 @@ the phase branch only.
    additions, `MockHttpClient` parity, rebuild
    `AddonHttpClient`/`TmdbClient` on the trait, URL-redaction
    helper. No behaviour change intended.
+   **Done 2027-01-01** (`0d1d813` + fixes `4bee986`, `422f57d`):
+   `post_json_text`/`get_text_with_headers`/`request_raw` +
+   `RawHttpResponse` on the trait (Kotlin headers lower-cased,
+   duplicates comma-joined; 1 MiB cap + `\n...[truncated]`
+   marker); transport errors redacted (`api_key` never reaches
+   logs/errors — Q3); a no-redirect client variant serves
+   `follow_redirects=false` requests (`RequestBuilder::redirect`
+   is unavailable in this reqwest build). `build_tmdb_url`
+   changed from percent-encoding to Kotlin's raw join
+   (spaces/`&` pinned by test). Totals 340/0/0 (CI-read).
 2. **TMDB settings repository** (§3.1): model, per-field
    kv codec, SecureStore user key (importer round-trip
    first), bundled fallback, sync export/replace pure
