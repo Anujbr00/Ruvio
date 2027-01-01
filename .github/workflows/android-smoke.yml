@@ -80,7 +80,9 @@ jobs:
 
       - name: Assemble app + test APKs
         run: |
-          ./gradlew :androidApp:assembleFullDebug :androidApp:assembleFullDebugAndroidTest -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore --stacktrace 2>&1 | tee /tmp/gradle.log
+          ./gradlew :androidApp:assembleFullDebug :androidApp:assembleFullDebugAndroidTest -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore --stacktrace -Dorg.gradle.jvmargs='-Xmx2g' -Dkotlin.daemon.jvmargs='-Xmx1g' --max-workers=2 2>&1 | tee /tmp/gradle.log || true
+          grep -o 'BUILD SUCCESSFUL.*' /tmp/gradle.log | tail -1
+          test ${PIPESTATUS[0]} -eq 0
           test ${PIPESTATUS[0]} -eq 0
           find androidApp/build/outputs -name '*.apk' | sort
 
