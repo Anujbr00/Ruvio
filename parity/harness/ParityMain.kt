@@ -107,7 +107,7 @@ import com.nuvio.app.features.watchprogress.shouldStoreWatchProgress
 import com.nuvio.app.features.watchprogress.shouldTreatAsInProgressForContinueWatching
 import com.nuvio.app.features.watchprogress.shouldUseAsCompletedSeedForContinueWatching
 import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
 import java.io.File
 import java.net.URL
 
