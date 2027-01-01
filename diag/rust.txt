@@ -1,41 +1,31 @@
 ===== CARGO CHECK =====
 check exit: 101
-4
-error[E0507]: cannot move out of `*r` which is behind a shared reference
-   --> crates/ruvio-library/src/release_dates.rs:165:23
+3
+error[E0432]: unresolved import `ruvio_library::continuity::latest_completed_series_episode`
+  --> crates/ruvio-library/tests/parity.rs:20:5
+   |
+20 |     latest_completed_series_episode, next_released_episode_after, resume_progress_for_series,
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ no `latest_completed_series_episode` in `continuity`
+
+error[E0425]: cannot find function `should_store_progress` in this scope
+   --> crates/ruvio-library/tests/parity.rs:152:22
     |
-165 |         .all(|r| date[*r].bytes().all(is_ascii_digit));
-    |                       ^^ move occurs because `*r` has type `std::ops::Range<usize>`, which does not implement the `Copy` trait
+152 |             .map(|c| should_store_progress(i64v(c, "positionMs"), i64v(c, "durationMs")))
+    |                      ^^^^^^^^^^^^^^^^^^^^^ not found in this scope
     |
-help: consider cloning the value if the performance cost is acceptable
+note: similarly named function `should_store_watch_progress` defined here
 --
-error[E0507]: cannot move out of `*r` which is behind a shared reference
-   --> crates/ruvio-library/src/release_dates.rs:224:28
-    |
-224 |             .all(|r| bytes[*r].iter().all(|b| is_ascii_digit(*b)));
-    |                            ^^ move occurs because `*r` has type `std::ops::Range<usize>`, which does not implement the `Copy` trait
-    |
-help: consider cloning the value if the performance cost is acceptable
---
-error: could not compile `ruvio-library` (lib) due to 2 previous errors
+error: could not compile `ruvio-library` (test "parity") due to 2 previous errors
 warning: build failed, waiting for other jobs to finish...
-warning: `ruvio-downloads` (lib test) generated 2 warnings (2 duplicates)
-    Checking ruvio-audiosync v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-audiosync)
+    Checking ruvio-tracking v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-tracking)
 warning: unused import: `anyhow`
-  --> crates/ruvio-audiosync/src/vad.rs:10:14
-   |
---
-error: could not compile `ruvio-library` (lib test) due to 2 previous errors
-warning: `ruvio-servers` (lib test) generated 1 warning (run `cargo fix --lib -p ruvio-servers --tests` to apply 1 suggestion)
-warning: `ruvio-servers` (lib) generated 1 warning (1 duplicate)
-warning: unused dependency `thiserror`
-  --> crates/ruvio-config/Cargo.toml:13:1
-   |
-13 | thiserror.workspace = true
+ --> crates/ruvio-tracking/src/simkl.rs:5:14
+  |
+5 | use anyhow::{anyhow, bail, Result};
 ===== CARGO TEST =====
 test exit: 101
 --- failures ---
-error[E0507]: cannot move out of `*r` which is behind a shared reference
-error[E0507]: cannot move out of `*r` which is behind a shared reference
-error: could not compile `ruvio-library` (lib) due to 2 previous errors
+error[E0432]: unresolved import `ruvio_library::continuity::latest_completed_series_episode`
+error[E0425]: cannot find function `should_store_progress` in this scope
+error: could not compile `ruvio-library` (test "parity") due to 2 previous errors
 --- panics ---
