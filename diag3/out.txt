@@ -1,17 +1,27 @@
-head: b0fe80457d087de6972925ae70c0abed089ec1f1
+head: 138a3d3e1656d2b44e4789e1a5373a53e2cba607
 ===== CHECK =====
 check exit: 101
-error[E0433]: cannot find `episode_actions` in `ruvio_library`
-   --> crates/ruvio-library/tests/parity.rs:204:28
+error[E0308]: mismatched types
+   --> crates/ruvio-library/tests/parity.rs:204:67
     |
-204 |             ruvio_library::episode_actions::released_main_season_episodes(&episodes, &ctx)
-    |                            ^^^^^^^^^^^^^^^ could not find `episode_actions` in `ruvio_library`
-
-warning: `ruvio-library` (lib test) generated 2 warnings (1 duplicate) (run `cargo fix --lib -p ruvio-library --tests` to apply 1 suggestion)
-warning: method `path` is never used
-  --> crates/ruvio-library/tests/import_repositories.rs:47:8
+204 |             ruvio_library::watched::released_main_season_episodes(&episodes, &ctx)
+    |             ----------------------------------------------------- ^^^^^^^^^ expected `&MetaDetails`, found `&Vec<WatchingReleasedEpisode>`
+    |             |
+    |             arguments to this function are incorrect
+    |
+    = note: expected reference `&MetaDetails`
 --
-error: could not compile `ruvio-library` (test "parity") due to 1 previous error
+error[E0609]: no field `video_id` on type `&MetaVideo`
+   --> crates/ruvio-library/tests/parity.rs:206:24
+    |
+206 |             .map(|e| e.video_id.clone())
+    |                        ^^^^^^^^ unknown field
+    |
+    = note: available fields are: `id`, `title`, `released`, `available`, `overview` ... and 13 others
+
+warning: method `path` is never used
+--
+error: could not compile `ruvio-library` (test "parity") due to 2 previous errors
 warning: unused dependency `chrono`
   --> crates/ruvio-models/Cargo.toml:11:1
    |
@@ -22,7 +32,8 @@ warning: unused dependency `chrono`
 help: consider removing the dependency on `chrono`
 ===== TEST ruvio-library =====
 test exit: 101
-error[E0433]: cannot find `episode_actions` in `ruvio_library`
-error: could not compile `ruvio-library` (test "parity") due to 1 previous error
+error[E0308]: mismatched types
+error[E0609]: no field `video_id` on type `&MetaVideo`
+error: could not compile `ruvio-library` (test "parity") due to 2 previous errors
 --- failures ---
 --- panics ---

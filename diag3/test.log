@@ -61,18 +61,18 @@ warning: workspace (manifest) generated 7 warnings
    Compiling zerovec v0.11.9
    Compiling futures-core v0.3.34
    Compiling smallvec v1.16.8
-   Compiling writeable v0.6.4
    Compiling once_cell v1.21.4
    Compiling utf_types v1.0.0
    Compiling tinystr v0.8.5
    Compiling litemap v0.8.3
+   Compiling writeable v0.6.4
    Compiling utf8_iter v1.1.0
    Compiling potential_utf v0.1.6
-   Compiling icu_locale_core v2.4.0
    Compiling serde_core v1.0.230
    Compiling zerotrie v0.2.5
    Compiling socket2 v0.6.7
    Compiling mio v1.2.6
+   Compiling icu_locale_core v2.4.0
    Compiling tokio v1.55.1
    Compiling icu_collections v2.4.0
    Compiling icu_provider v2.4.0
@@ -80,8 +80,8 @@ warning: workspace (manifest) generated 7 warnings
    Compiling memchr v2.8.4
    Compiling percent-encoding v2.3.2
    Compiling zeroize v1.9.2
-   Compiling rustls-pki-types v1.16.0
    Compiling http-body v1.1.0
+   Compiling rustls-pki-types v1.16.0
    Compiling icu_normalizer_data v2.4.0
    Compiling icu_properties_data v2.4.0
    Compiling getrandom v0.2.17
@@ -98,14 +98,14 @@ warning: workspace (manifest) generated 7 warnings
    Compiling icu_normalizer v2.4.0
    Compiling crc32fast v1.5.6
    Compiling sync_wrapper v1.0.3
-   Compiling try-lock v0.2.5
    Compiling tracing-core v0.1.37
    Compiling tower-service v0.3.3
+   Compiling try-lock v0.2.5
    Compiling want v0.3.2
    Compiling flate2 v1.2.0
+   Compiling tracing v0.1.45
    Compiling idna_adapter v1.2.2
    Compiling rustls-webpki v0.103.17
-   Compiling tracing v0.1.45
    Compiling httparse v1.10.1
    Compiling zerocopy v0.8.66
    Compiling zmij v1.0.23
@@ -114,29 +114,29 @@ warning: workspace (manifest) generated 7 warnings
    Compiling subtle v2.6.1
    Compiling compression-core v0.4.34
    Compiling atomic-waker v1.1.2
-   Compiling compression-codecs v0.4.52
    Compiling hyper v1.13.1
+   Compiling compression-codecs v0.4.52
    Compiling rustls v0.23.49
    Compiling serde_json v1.0.158
    Compiling idna v1.1.0
    Compiling futures-channel v0.3.34
-   Compiling tower-layer v0.3.3
-   Compiling futures-sink v0.3.34
    Compiling base64 v0.23.1
    Compiling ipnet v2.12.3
-   Compiling hyper-util v0.1.23
+   Compiling tower-layer v0.3.3
+   Compiling futures-sink v0.3.34
    Compiling tokio-util v0.7.20
-   Compiling ahash v0.8.17
-   Compiling hashbrown v0.14.5
    Compiling tower v0.5.3
-   Compiling tokio-rustls v0.26.6
+   Compiling ahash v0.8.17
+   Compiling hyper-util v0.1.23
+   Compiling hashbrown v0.14.5
    Compiling url v2.5.9
+   Compiling tokio-rustls v0.26.6
    Compiling async-compression v0.4.58
    Compiling webpki-roots v1.0.12
    Compiling http-body-util v0.1.5
    Compiling ryu v1.0.24
-   Compiling serde_urlencoded v0.7.1
    Compiling tower-http v0.6.11
+   Compiling serde_urlencoded v0.7.1
    Compiling thiserror v2.0.30
    Compiling hyper-rustls v0.27.11
    Compiling libsqlite3-sys v0.28.0
@@ -149,9 +149,9 @@ warning: workspace (manifest) generated 7 warnings
    Compiling base64 v0.22.1
    Compiling log v0.4.35
    Compiling fallible-streaming-iterator v0.1.9
+   Compiling rusqlite v0.31.0
    Compiling reqwest v0.12.28
    Compiling chrono v0.4.46
-   Compiling rusqlite v0.31.0
    Compiling uuid v1.30.1
    Compiling ruvio-storage v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-storage)
    Compiling ruvio-models v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-models)
@@ -206,12 +206,6 @@ warning: unused import: `to_series_watched_item`
     = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
 warning: `ruvio-library` (lib) generated 1 warning
-error[E0433]: cannot find `episode_actions` in `ruvio_library`
-   --> crates/ruvio-library/tests/parity.rs:204:28
-    |
-204 |             ruvio_library::episode_actions::released_main_season_episodes(&episodes, &ctx)
-    |                            ^^^^^^^^^^^^^^^ could not find `episode_actions` in `ruvio_library`
-
 warning: method `path` is never used
   --> crates/ruvio-library/tests/import_repositories.rs:47:8
    |
@@ -223,8 +217,33 @@ warning: method `path` is never used
    |
    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
 
-For more information about this error, try `rustc --explain E0433`.
-error: could not compile `ruvio-library` (test "parity") due to 1 previous error
+error[E0308]: mismatched types
+   --> crates/ruvio-library/tests/parity.rs:204:67
+    |
+204 |             ruvio_library::watched::released_main_season_episodes(&episodes, &ctx)
+    |             ----------------------------------------------------- ^^^^^^^^^ expected `&MetaDetails`, found `&Vec<WatchingReleasedEpisode>`
+    |             |
+    |             arguments to this function are incorrect
+    |
+    = note: expected reference `&MetaDetails`
+               found reference `&Vec<WatchingReleasedEpisode>`
+note: function defined here
+   --> crates/ruvio-library/src/watched.rs:567:8
+    |
+567 | pub fn released_main_season_episodes(
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0609]: no field `video_id` on type `&MetaVideo`
+   --> crates/ruvio-library/tests/parity.rs:206:24
+    |
+206 |             .map(|e| e.video_id.clone())
+    |                        ^^^^^^^^ unknown field
+    |
+    = note: available fields are: `id`, `title`, `released`, `available`, `overview` ... and 13 others
+
+Some errors have detailed explanations: E0308, E0609.
+For more information about an error, try `rustc --explain E0308`.
+error: could not compile `ruvio-library` (test "parity") due to 2 previous errors
 warning: build failed, waiting for other jobs to finish...
 warning: `ruvio-library` (lib test) generated 2 warnings (1 duplicate) (run `cargo fix --lib -p ruvio-library --tests` to apply 1 suggestion)
 warning: `ruvio-library` (test "import_repositories") generated 1 warning
