@@ -604,25 +604,30 @@ impl<H: HttpClient + 'static> AddonRepository<H> {
     // -- persistence -----------------------------------------------------------
 
     async fn persist_locked(&self, inner: &Inner) -> Result<()> {
+        self.persist_snapshot(inner.target.profile_id, &inner.addons)
+            .await
+    }
+
+    /// Persist a state snapshot (no lock held by the caller).
+    /// The edit paths call this via `persist_locked` under the
+    /// lock (Kotlin's synchronized persist); the sync cycle
+    /// snapshots and persists lock-free so its spawned future
+    /// stays `Send`.
+    async fn persist_snapshot(
+        &self,
+        profile_id: i64,
+        addons: &[ManagedAddon],
+    ) -> Result<()> {
         let urls = dedupe_manifest_urls(
-            &inner
-                .addons
-                .iter()
-                .map(|a| a.manifest_url.clone())
-                .collect::<Vec<_>>(),
+            &addons.iter().map(|a| a.manifest_url.clone()).collect::<Vec<_>>(),
         );
-        self.storage
-            .save_installed_urls(inner.target.profile_id, &urls)
-            .await?;
-        let states: Vec<(String, bool)> = inner
-            .addons
+        self.storage.save_installed_urls(profile_id, &urls).await?;
+        let states: Vec<(String, bool)> = addons
             .iter()
             .map(|a| (a.manifest_url.clone(), a.enabled))
             .collect();
-        self.storage
-            .save_enabled_states(inner.target.profile_id, &states)
-            .await
-        }
+        self.storage.save_enabled_states(profile_id, &states).await
+    }
 
     async fn save_pending_locked(&self, inner: &Inner) -> Result<()> {
         let Some(account) = &inner.target.account else {
@@ -634,10 +639,34 @@ impl<H: HttpClient + 'static> AddonRepository<H> {
             .await
     }
 
-    async fn acknowledge_locked(&self, inner: &mut Inner, count: usize) -> Result<()> {
-        let drop_count = count.min(inner.pending.len());
-        inner.pending.drain(..drop_count);
-        self.save_pending_locked(inner).await
+    /// Drop the first `count` pending edits and persist the
+    /// remainder — without holding the state lock across the
+    /// storage await (the sync cycle runs in a spawned task,
+    /// whose future must be `Send`; `std` guards are not).
+    /// Kotlin acknowledges inside its synchronized block; the
+    /// drop is count-based either way, so edits appended in
+    /// the meantime stay pending for the next cycle.
+    async fn acknowledge(&self, target: &SyncTarget, count: usize) -> Result<()> {
+        let snapshot = {
+            let mut inner = self.lock_inner();
+            if !self.is_current_locked(&inner, target) {
+                return Ok(());
+            }
+            let drop_count = count.min(inner.pending.len());
+            inner.pending.drain(..drop_count);
+            (
+                inner.target.profile_id,
+                inner.target.account.clone(),
+                inner.pending.clone(),
+            )
+        };
+        let (profile_id, Some(account), pending) = snapshot else {
+            return Ok(());
+        };
+        let payload = encode_pending_edits(&account, &pending);
+        self.storage
+            .save_pending_edits(profile_id, payload.as_deref())
+            .await
     }
 
     /// Kotlin `edited`: persist, enqueue (account-bound), schedule push.
@@ -702,6 +731,15 @@ impl<H: HttpClient + 'static> AddonRepository<H> {
     }
 
     /// Kotlin `syncAddons(target, pendingOnly)`.
+    ///
+    /// Locking shape differs from Kotlin's single synchronized
+    /// section in one respect: the state lock is released
+    /// around storage awaits (snapshots instead), because this
+    /// cycle runs in a spawned task and `std` mutex guards are
+    /// not `Send`. `isCurrent` is re-checked at every phase
+    /// boundary and the acknowledge is count-based, matching
+    /// Kotlin's observable outcomes (stale completions dropped,
+    /// edits made mid-cycle stay pending).
     async fn sync_addons(&self, target: &SyncTarget, pending_only: bool) -> Result<()> {
         let _sync_guard = self.sync_mutex.lock().await;
         {
@@ -722,67 +760,58 @@ impl<H: HttpClient + 'static> AddonRepository<H> {
             }
         }
 
-        enum Next {
-            Done {
-                refresh_urls: Vec<String>,
-            },
-            Push {
-                rows: Vec<AddonRow>,
-                count: usize,
-                refresh_urls: Vec<String>,
-            },
+        enum Decision {
+            Done,
+            Ack(usize),
+            Push { rows: Vec<AddonRow>, count: usize },
         }
-        let next = {
+
+        // Merge phase (lock held, no awaits): re-read pending,
+        // apply rows, snapshot for persistence.
+        let (decision, refresh_urls) = {
             let mut inner = self.lock_inner();
             if !self.is_current_locked(&inner, target) {
-                Next::Done {
-                    refresh_urls: Vec::new(),
-                }
+                (Decision::Done, Vec::new())
             } else {
                 let edits = inner.pending.clone();
                 let merged = apply_edits(&remote, &edits);
                 let refresh_urls = Self::apply_rows_locked(&mut inner, merged.clone());
-                self.persist_locked(&inner).await?;
-                if edits.is_empty() || self.is_using_primary_addons() {
-                    Next::Done { refresh_urls }
+                let snapshot_profile = inner.target.profile_id;
+                let snapshot_addons = inner.addons.clone();
+                drop(inner);
+                self.persist_snapshot(snapshot_profile, &snapshot_addons)
+                    .await?;
+                let decision = if edits.is_empty() || self.is_using_primary_addons() {
+                    Decision::Done
                 } else if merged == remote {
-                    self.acknowledge_locked(&mut inner, edits.len()).await?;
-                    Next::Done { refresh_urls }
+                    Decision::Ack(edits.len())
                 } else {
-                    Next::Push {
+                    Decision::Push {
                         rows: merged,
                         count: edits.len(),
-                        refresh_urls,
                     }
-                }
+                };
+                (decision, refresh_urls)
             }
         };
-        let (push, refresh_urls) = match next {
-            Next::Done { refresh_urls } => (None, refresh_urls),
-            Next::Push {
-                rows,
-                count,
-                refresh_urls,
-            } => (Some((rows, count)), refresh_urls),
-        };
         self.spawn_refreshes(&refresh_urls, false);
-        let Some((rows, count)) = push else {
-            return Ok(());
-        };
-        // Kotlin `AddonSync.push` revalidation (account + raw
-        // active profile), before anything is sent.
-        if target.account.is_none()
-            || target.account != self.account_provider.current_account()
-            || self.profile_provider.active_profile_id() != target.profile_id
-        {
-            return Ok(());
+
+        match decision {
+            Decision::Done => Ok(()),
+            Decision::Ack(count) => self.acknowledge(target, count).await,
+            Decision::Push { rows, count } => {
+                // Kotlin `AddonSync.push` revalidation (account
+                // + raw active profile), before anything sent.
+                if target.account.is_none()
+                    || target.account != self.account_provider.current_account()
+                    || self.profile_provider.active_profile_id() != target.profile_id
+                {
+                    return Ok(());
+                }
+                self.transport.push_rows(target.profile_id, &rows).await?;
+                self.acknowledge(target, count).await
+            }
         }
-        self.transport.push_rows(target.profile_id, &rows).await?;
-        let mut inner = self.lock_inner();
-        if self.is_current_locked(&inner, target) {
-            self.acknowledge_locked(&mut inner, count).await?;
-        }
-        Ok(())
     }
 
     // -- tracking consent --------------------------------------------------------
