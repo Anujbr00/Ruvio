@@ -815,8 +815,10 @@ mod tests {
             self.inner.get(key).await
         }
         async fn put(&self, key: &str, value: &str) -> StoreResult<()> {
-            if let Some(release) = self.gate.lock().unwrap().take() {
-                if let Some(entered) = self.entered.lock().unwrap().take() {
+            let release = self.gate.lock().unwrap().take();
+            if let Some(release) = release {
+                let entered = self.entered.lock().unwrap().take();
+                if let Some(entered) = entered {
                     let _ = entered.send(());
                 }
                 let _ = release.await;
