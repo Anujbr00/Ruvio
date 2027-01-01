@@ -18,7 +18,8 @@ use ruvio_models::{MetaDetails, MetaPreview, MetaVideo, WatchProgressEntry};
 
 use crate::release_dates::ReleaseContext;
 use crate::watched::{
-    episode_playback_id, is_episodic_type, preview_to_watched_item, released_main_season_episodes,
+    episode_playback_id, is_episodic_type, meta_released_main_season_episodes,
+    preview_to_watched_item,
     to_episode_watched_item, to_series_watched_item,
 };
 use crate::watched_repository::{
@@ -92,7 +93,7 @@ impl WatchingActions {
             return Ok(());
         };
 
-        let released_main = released_main_season_episodes(meta, ctx);
+        let released_main = meta_released_main_season_episodes(meta, ctx);
         if released_main.is_empty() {
             if currently_watched {
                 let item = to_series_watched_item(meta, 0);

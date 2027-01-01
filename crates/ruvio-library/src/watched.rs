@@ -564,7 +564,7 @@ pub fn released_playable_episodes(
 }
 
 /// Ports `MetaDetails.releasedMainSeasonEpisodes(todayIsoDate)`.
-pub fn released_main_season_episodes(
+pub fn meta_released_main_season_episodes(
     meta: &MetaDetails,
     ctx: &ReleaseContext,
 ) -> Vec<MetaVideo> {
