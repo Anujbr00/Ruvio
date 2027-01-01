@@ -568,9 +568,11 @@ mod tests {
         let payload = r#"{"providerId":"torbox","deviceCode":"OPENSCRUBSECRET"}"#;
         let mut kv_map = serde_json::Map::new();
         kv_map.insert(dest.to_string(), serde_json::Value::String(payload.to_string()));
+        // JsonFileStore is a String->String map: the migration
+        // state must be seeded in its stored text form.
         kv_map.insert(
             "__migration_state__".to_string(),
-            serde_json::json!({ "state": "complete" }),
+            serde_json::Value::String(r#"{"state":"complete"}"#.to_string()),
         );
         std::fs::write(
             dir.join("ruvio-kv.json"),
