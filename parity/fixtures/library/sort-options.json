@@ -1,1 +1,1 @@
-{"expected":null,"input":{"sourceMode":"LOCAL"}}
+{"expected":{"available":["ADDED_DESC","ADDED_ASC","TITLE_ASC","TITLE_DESC"],"effective":{"ADDED_ASC":"ADDED_ASC","ADDED_DESC":"ADDED_DESC","DEFAULT":"ADDED_DESC","RELEASED_ASC":"ADDED_DESC","RELEASED_DESC":"ADDED_DESC","TITLE_ASC":"TITLE_ASC","TITLE_DESC":"TITLE_DESC"}},"input":{"sourceMode":"LOCAL"}}

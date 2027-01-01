@@ -1,1 +1,1 @@
-{"expected":null,"input":{"fullyWatchedSeriesKeys":[],"item":{"id":"tt-x","name":"X","savedAtEpochMs":900,"status":"COMPLETED","statusUpdatedAt":555,"type":"movie"},"progress":[],"watched":[]}}
+{"expected":{"status":"PLAN_TO_WATCH"},"input":{"fullyWatchedSeriesKeys":[],"item":{"id":"tt-x","name":"X","savedAtEpochMs":900,"status":"COMPLETED","statusUpdatedAt":555,"type":"movie"},"progress":[],"watched":[]}}
