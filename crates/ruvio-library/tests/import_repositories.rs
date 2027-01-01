@@ -98,9 +98,9 @@ fn repo_for(
 fn watched_payload_1() -> serde_json::Value {
     serde_json::json!({
         "items": [
-            {"id": "tt-movie", "type": "movie", "name": "Movie One", "markedAtEpochMs": 1704067200000, "futureItemField": true},
-            {"id": "tt-show", "type": "series", "name": "Show", "season": 1, "episode": 2, "markedAtEpochMs": 1704153600000},
-            {"id": "tt-legacy", "type": "movie", "name": "Legacy", "markedAtEpochMs": 20240101120000}
+            {"id": "tt-movie", "type": "movie", "name": "Movie One", "markedAtEpochMs": 1704067200000i64, "futureItemField": true},
+            {"id": "tt-show", "type": "series", "name": "Show", "season": 1, "episode": 2, "markedAtEpochMs": 1704153600000i64},
+            {"id": "tt-legacy", "type": "movie", "name": "Legacy", "markedAtEpochMs": 20240101120000i64}
         ],
         "fullyWatchedSeriesKeys": ["series:tt-show:-1:-1"],
         "dirtyWatchedKeys": ["movie:tt-movie:-1:-1"],
