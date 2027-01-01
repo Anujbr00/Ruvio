@@ -248,7 +248,7 @@ mod source_tests {
     }
 
     #[test]
-    fn effective_source_is_forced_nuvio_even_with_provider_credentials() {
+    fn progress_effective_source_forced_nuvio_pref_untouched() {
         // Imported provider credentials exist (authenticated) — the
         // effective source must still be Nuvio (Q3 approved change).
         let authed = |_provider: &str| true;

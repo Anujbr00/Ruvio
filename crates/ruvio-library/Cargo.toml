@@ -8,7 +8,13 @@ description = "Pure watching/library/progress rules for Ruvio (Phase 3 step 1): 
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
+async-trait.workspace = true
+tracing.workspace = true
+thiserror.workspace = true
+ruvio-config = { path = "../ruvio-config" }
 ruvio-models = { path = "../ruvio-models" }
+ruvio-storage = { path = "../ruvio-storage" }
 
 [dev-dependencies]
 serde_json.workspace = true
+tokio.workspace = true

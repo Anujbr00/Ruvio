@@ -4,12 +4,14 @@
 //! `features/watching`, `features/watchprogress`, `features/watched`
 //! and `features/library` (see `docs/phase3-design.md` §4/§7).
 //!
-//! This crate performs **no I/O and reads no clock**: every function
-//! that needs "today", "now", or the viewer's timezone receives them
-//! through [`release_dates::ReleaseContext`] (Phase 3 Q2-A — the
-//! composition root injects `todayIsoDate` + `localDateAt(epochMs)`
-//! beside the app `Clock`). Persistence goes through the existing
-//! storage traits in later steps; repositories are not ported here.
+//! The pure-rule modules perform **no I/O and read no clock**: every
+//! function that needs "today", "now", or the viewer's timezone
+//! receives them through [`release_dates::ReleaseContext`] (Phase 3
+//! Q2-A — the composition root injects `todayIsoDate` +
+//! `localDateAt(epochMs)` beside the app `Clock`). The repository
+//! modules (`watched_repository`, `watching_actions`) add the
+//! persistence layer over `ruvio_storage::KeyValueStore` +
+//! `ruvio_config::Clock` (step 2); no other I/O happens here.
 //!
 //! Approved divergences from Kotlin (docs/phase3-design.md Appendix A):
 //! - Q3: effective sources are forced (Nuvio progress / Local library)
@@ -24,6 +26,8 @@ pub mod policies;
 pub mod progress;
 pub mod release_dates;
 pub mod watched;
+pub mod watched_repository;
+pub mod watching_actions;
 
 pub use continuity::*;
 pub use display::*;
@@ -32,3 +36,5 @@ pub use policies::*;
 pub use progress::*;
 pub use release_dates::*;
 pub use watched::*;
+pub use watched_repository::*;
+pub use watching_actions::*;

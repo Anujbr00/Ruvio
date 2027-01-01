@@ -142,7 +142,7 @@ pub struct LibraryDeltaEvent {
     pub item: LibraryItem,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct WatchedItem {
     pub id: String,
     #[serde(rename = "type")]
