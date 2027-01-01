@@ -949,7 +949,9 @@ fn library_status_changes_parity() {
                 })
             })
             .collect();
-        let want: Vec<Value> = de(&exp["changes"]);
+        // Compare against the raw expected JSON (statuses are enum
+        // names there); `de()` would rewrite them to wire values.
+        let want: Vec<Value> = exp["changes"].as_array().cloned().unwrap_or_default();
         assert_eq!(got_json, want, "{name}");
     }
 }
