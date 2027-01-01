@@ -1206,6 +1206,33 @@ mod tests {
         assert!(!repo.is_saved("tt-p2", Some("movie")));
     }
 
+    // NOT execution-compared — mirrors LibraryLocalState.kt:299
+    // (§6.2 `library_remove_by_id_across_types`, §5 deletions row).
+    #[tokio::test]
+    async fn library_remove_by_id_across_types() {
+        let (repo, store, _clock) = sut(3_000);
+        let token = loaded_token(&repo).await;
+        repo.save(&token, &litem("tt-dual", "movie")).await.expect("save movie");
+        repo.save(&token, &litem("tt-dual", "series")).await.expect("save series");
+        assert_eq!(repo.snapshot().items.len(), 2, "same id under two types");
+
+        assert_eq!(
+            repo.remove_by_id(&token, "tt-dual").await.expect("removeById"),
+            2,
+            "all type variants removed"
+        );
+        assert!(repo.snapshot().items.is_empty());
+        assert_eq!(
+            repo.snapshot().pending_delete_keys.len(),
+            2,
+            "per-key pending deletes recorded"
+        );
+
+        let repo2 = LibraryRepository::new(store, Arc::new(ManualClock::at_epoch_ms(4_000)), 1);
+        repo2.ensure_loaded().await.expect("reload");
+        assert!(repo2.snapshot().items.is_empty(), "multi-type removal persisted");
+    }
+
     // Key format pins the Q1-A importer agreement.
     #[test]
     fn payload_key_matches_importer_prefix() {

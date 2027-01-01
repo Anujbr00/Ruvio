@@ -785,10 +785,151 @@ time, report + stop between steps per standing instruction)
    cross-build, clock-usage grep audit (no direct `now` in new
    code), parity verify workflow green, inventory update.
    Sync wiring of the §4.5 merges is explicitly *not* this step.
+   *(Landed step 6 — Phase 3 close-out: full workspace green
+   incl. the Android cross-build job; clock audit clean for
+   Phase-3 code (sole `SystemTime::now()` is the pre-existing
+   Phase-2 migration-salt entropy seed); parity capture green.
+   Inventory, D1–D7 coverage map, executed-vs-mirrored statement
+   and remaining blockers: §7.1 below.)*
 
 Each step: `cargo check` cheap, tests at step end, Kotlin tree
 untouched, fixtures regenerated only through the parity capture
 workflow (never hand-edited expected values).
+
+### 7.1 Phase 3 close-out inventory (step 6)
+
+Verification: full workspace tests green (324/0/0 at close-out),
+Android cross-build job green, parity capture green, clock grep
+audit clean for Phase-3 code (the only `SystemTime::now()` is the
+pre-existing Phase-2 migration-salt entropy seed in
+`migration.rs`; all domain time flows through the injected
+`Clock`/`ReleaseContext`/explicit epoch-ms inputs).
+
+**Done.**
+
+- *Models & pure rules (step 1):* `Watching*` records,
+  `lastSourceUrl`, watched-key format (D1), completion rules
+  (D2), identity/freshness comparators (D4), release-date
+  policies, series continuity (resume/next-episode/rewatch/
+  primary-action kind, Q5), library item key, status rules,
+  snapshot/delta reconcilers, `extra`-flatten forward-compat on
+  all stored payloads, display sort/projection/codec (Q6-A).
+- *Watched (step 2):* payload codec + compaction (provider/
+  extra/alias groups, `parseStoredWatchedKey`), repository local
+  core (batch mark/unmark/toggle, alias-aware lookups,
+  fully-watched incl. specials/unavailable exclusion), episode
+  release filtering + playback ids, watching-actions watched
+  side.
+- *Progress (step 3):* codec (decode normalization,
+  newest-per-key, dirty ∩ survivors, 94% preservation),
+  repository local core (upsert/flush/external/clear/remove/
+  lookups, non-active-profile flush, 5 s write dedup), completion
+  cascade to watched, forced Nuvio source (Q3; provider
+  payloads preserved untouched).
+- *Continue watching (step 4):* CW projection (completed seeds,
+  release alerts, anime global-index fallback), preferences
+  repository + dismissed keys + clear hooks, resume-prompt
+  repository, mark-watched guards, importer mappings for CW
+  preferences + resume prompt (Q1-A `""` prefix).
+- *Library (step 5):* repository local core (save/toggle/remove/
+  status changes), `completeProfileLoad` pending-key filtering,
+  `run_status_automation_once` incl. the `statusUpdatedAt + 1ms`
+  tie-break, local status sections.
+- *Unreadable-payload rule (steps 2–5):* watched/progress/library
+  preserve original bytes, edits return `PayloadUnreadable`,
+  sync gate inspects persisted payloads directly (post-restart,
+  pre-load).
+- *Gates:* §6.1 import-through-repositories (all three store
+  impls, profile isolation, unknown-field survival,
+  edit-wins-on-rerun), all §6.2 mirrored repository tests, §5
+  edge cases (parity where pure, repository tests otherwise —
+  incl. multi-type `library_remove_by_id_across_types` added at
+  close-out).
+
+**Deferred (named later phase).**
+
+- *Sync phase:* pull/push/delta application (library
+  `applyServerItems`/`applyDeltaEvents`, progress
+  `mergeWatchProgressEntriesPreservingUnsynced` +
+  `decideWatchProgressDeltaEvent`, `LibrarySyncPaging`, push
+  jobs/ack wiring), §4.5 merge wiring, D7 placeholder rework.
+- *Tracker/provider phases:* Trakt/SimKL/MDBList adapters and
+  projections (`TraktWatchedProjection`), provider sibling map,
+  source coordinator/transitions, membership-apply routing.
+- *Phase 4:* `ContinueWatchingEnrichmentCache`,
+  `WatchProgressMetadataProjection` (Q4).
+- *UI phase:* display-settings repository object (Q6),
+  `LibraryListManagementController`, `LibraryProviderOrders`,
+  tracking-removal confirmation, addon library events,
+  badge/label localization (fallback strings used in core).
+
+**Not started (no phase assigned yet).**
+
+- `EpisodeShuffleRepository` (shuffle resume; the resume
+  prompt's shuffle branch stays a caller-supplied hint).
+- Account-wipe wiring (`clear_local_state` is ported; the shell
+  hook is not) and `localStartOfDayEpochMs` (Q2: no consumer).
+
+**D1–D7 coverage (§2.5).**
+
+- D1 watched-key format — parity `watching_watched_key_parity`;
+  models boundary test (`movie:tt1:-1:-1`).
+- D2 completion rules — parity `progress_store_complete_parity`;
+  models boundary test (placeholder beats ended; credits
+  fraction replaces 90%; fraction filtering).
+- D3 resume semantics — parity `progress_resume_entry_parity`,
+  `watching_resume_for_series_parity`,
+  `progress_resume_position_parity`; §6.1 resume assertions.
+- D4 identity/freshness — parity `progress_identity_keys_parity`,
+  `progress_fresher_parity`, `progress_newest_by_key_parity`,
+  `progress_identity_upsert_parity`,
+  `progress_reconcile_keys_parity`; unit
+  `progress_apply_external_only_when_fresher`.
+- D5 status rules — parity `library_status_changes_parity`,
+  `library_initial_status_parity`; step-5 automation tests.
+- D6 CW selection — parity
+  `watching_continue_watching_selection_parity`,
+  `progress_continue_watching_parity`; unit
+  `cw_mark_watched_guards` + CW projection tests.
+- D7 sync merges — no Phase-3 test by design: verified at
+  close-out by grep audit (`merge_*` defined/used only inside
+  `ruvio-sync`'s engine + its own test; zero callers in
+  `ruvio-library`/`ruvio-app`). Sync phase reworks them.
+
+**Executed-Kotlin comparison.** Compared by executing verbatim
+Kotlin in the parity harness (42 Rust parity tests over frozen
+fixtures): watching policies/completion/release/latest-completed/
+continuity/rewatch/decide-action/watched-key/playback-id;
+progress identity/fresher/newest/resume/CW-selection/
+snapshot-replace/normalize/resume-position/resolve-for-video/
+store-complete/decode-migration; watched aliases/compaction/
+compact-timestamp; library item-key/status-changes/
+initial-status/snapshot+delta-reconcile/sort/display-codec/
+vertical-projection. **Not** execution-compared (mirrored by
+reading Kotlin with `ManualClock`/`MemoryStore`): all repository
+behavior (§6.2), the §6.1 import flow, the sync gate, CW
+preferences/resume-prompt repositories, `mergeWatchedSnapshot`
+(ported + unit-tested; its fixtures were not captured), the
+library payload codec beyond round-trip + §6.1 coverage, and
+the Q3 forced-source rule (approved divergence).
+
+**Remaining release blockers** — see `docs/release-blockers.md`
+(RB-1 secure OS secret storage; RB-2 SharedPreferences
+extraction), plus: 15 legacy stores still unmapped (user-data
+stores need their own import steps); full sync wiring is a
+later phase (the migration gate protects data meanwhile).
+Store assessments recorded at close-out (mappings unchanged):
+`nuvio_member_access` holds only server-derived cache
+(`StoredMemberAccess{userId,tier,entitlements}` written by
+`MemberAccessRepository.saveRemote` from RPC
+`get_my_member_access`; background catalog/images are
+server assets in OS-evictable `cacheDir`) — recreatable, safe
+to declare droppable when instructed. `SubtitleFontStorage`
+holds *user-imported* font bytes (`filesDir/subtitle-fonts/`,
+written by `SubtitleFonts.import` from the system document
+picker) — **not** recreatable and **not** droppable as-is; it
+needs a binary-aware import mapping or explicit user-consented
+discard in a later step.
 
 ## 8. Decisions requested (defaults proposed — approve or amend)
 
