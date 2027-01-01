@@ -42,5 +42,5 @@ class Postgrest {
 val SupabaseClient.postgrest: Postgrest
     get() = Postgrest()
 
-suspend fun SupabaseClient.rpc(function: String, params: JsonObject): PostgrestResult =
+suspend fun Postgrest.rpc(function: String, params: JsonObject): PostgrestResult =
     PostgrestResult()
