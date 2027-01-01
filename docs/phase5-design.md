@@ -65,7 +65,7 @@ Two approval conditions shape this design:
 | `DebridApiModels.kt` (252) | Wire DTOs (envelopes, device auth, torrent/file/link shapes) | **Missing** (stream-side shapes partially in `ruvio-models`) |
 | `DirectDebridResolver.kt` (386) | `DirectDebridPlaybackResolver`: in-flight dedupe, resolved-link cache (TTL 15 min), manager over provider APIs | **Missing** |
 | `DirectDebridStreamPreparer.kt` (205) | Instant playback preparation: background pre-resolve of top-`limit` candidates (cap 5) | **Missing** |
-| `LocalDebridService.kt`, `LocalDebridAvailabilityService.kt` | Cache-availability checks (Torbox/Premiumize only) feeding stream rows | **Missing** |
+| `LocalDebridService.kt`, `LocalDebridAvailabilityService.kt` | Cache-availability checks (Torbox/Premiumize only) feeding stream rows | **Ported** (step 7, `availability` module) |
 | `DebridFileSelectors.kt` (191) | Torbox/Premiumize/RealDebrid file picking (season/episode/release rules); tests exist | **Missing** |
 | `DebridMagnetBuilder.kt` | Magnet URI from infohash + trackers | **Missing** (logic partially inline in `DebridProviderApis.buildMagnetUri`) |
 | `DebridUrlEncoding.kt` | Path/form encoding helpers | **Missing** (equivalents exist for addons) |
@@ -620,6 +620,25 @@ applicable), totals read from CI, push to the phase branch.
    mirror `TorboxDeviceAuthTest` + `PremiumizeDeviceAuthTest`
    (mocks only, gate-off exemption proven). RD stays
    `Unsupported` (no start endpoint, §3.8).
+7. **Availability service** (§3.6): `LocalDebridService`
+   checkCached/isCached + `LocalDebridAvailabilityService`
+   over addon stream groups. **Done** (639/0/0): account
+   selection via settings snapshot (`canResolvePlayableLinks`
+   + active credential `LocalTorrentCacheCheck` capability —
+   Real-Debrid active ⇒ total no-op, zero HTTP);
+   hasPending/markChecking/annotate with FINAL-state rules
+   (`Cached`/`NotCached` never re-checked on success;
+   failure ⇒ `Unknown` overwriting even final states, as in
+   Kotlin); TorBox alias resolution (batch exact → single-hash
+   remap → per-hash re-fetch), mirroring
+   `LocalDebridServiceTest`; Premiumize positional
+   cached/filename/filesize (string filesizes parsed);
+   `cacheCheckConfiguration` as `providerId:javaHashCode`
+   (raw key never embedded). Item-returning client checks
+   added (`check_cached_items`/`check_cache_items`); dead
+   legacy `annotate_cache_status` removed. Read-only —
+   mutations gate never consulted, no new mutating calls;
+   tests mocks-only with mutations off throughout.
 
 ## 5. Executed-Kotlin comparison and secret handling
 
