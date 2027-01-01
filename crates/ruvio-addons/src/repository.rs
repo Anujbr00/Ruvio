@@ -353,6 +353,21 @@ impl Inner {
     }
 }
 
+/// Outcome of the sync cycle's merge phase (see
+/// `AddonRepository::merge_phase_locked`).
+enum SyncDecision {
+    Done,
+    Ack(usize),
+    Push { rows: Vec<AddonRow>, count: usize },
+}
+
+struct MergePhase {
+    snapshot_profile: i64,
+    snapshot_addons: Vec<ManagedAddon>,
+    refresh_urls: Vec<String>,
+    decision: SyncDecision,
+}
+
 /// The addon manager (Kotlin `object AddonRepository`).
 /// Clone-coherent: clones share all state.
 pub struct AddonRepository<H: HttpClient + 'static> {
@@ -760,46 +775,19 @@ impl<H: HttpClient + 'static> AddonRepository<H> {
             }
         }
 
-        enum Decision {
-            Done,
-            Ack(usize),
-            Push { rows: Vec<AddonRow>, count: usize },
-        }
-
-        // Merge phase (lock held, no awaits): re-read pending,
-        // apply rows, snapshot for persistence.
-        let (decision, refresh_urls) = {
-            let mut inner = self.lock_inner();
-            if !self.is_current_locked(&inner, target) {
-                (Decision::Done, Vec::new())
-            } else {
-                let edits = inner.pending.clone();
-                let merged = apply_edits(&remote, &edits);
-                let refresh_urls = Self::apply_rows_locked(&mut inner, merged.clone());
-                let snapshot_profile = inner.target.profile_id;
-                let snapshot_addons = inner.addons.clone();
-                drop(inner);
-                self.persist_snapshot(snapshot_profile, &snapshot_addons)
-                    .await?;
-                let decision = if edits.is_empty() || self.is_using_primary_addons() {
-                    Decision::Done
-                } else if merged == remote {
-                    Decision::Ack(edits.len())
-                } else {
-                    Decision::Push {
-                        rows: merged,
-                        count: edits.len(),
-                    }
-                };
-                (decision, refresh_urls)
-            }
+        // Merge phase (synchronous, lock held only inside):
+        // re-read pending, apply rows, snapshot for persistence.
+        let Some(phase) = self.merge_phase_locked(target, &remote) else {
+            return Ok(());
         };
-        self.spawn_refreshes(&refresh_urls, false);
+        self.persist_snapshot(phase.snapshot_profile, &phase.snapshot_addons)
+            .await?;
+        self.spawn_refreshes(&phase.refresh_urls, false);
 
-        match decision {
-            Decision::Done => Ok(()),
-            Decision::Ack(count) => self.acknowledge(target, count).await,
-            Decision::Push { rows, count } => {
+        match phase.decision {
+            SyncDecision::Done => Ok(()),
+            SyncDecision::Ack(count) => self.acknowledge(target, count).await,
+            SyncDecision::Push { rows, count } => {
                 // Kotlin `AddonSync.push` revalidation (account
                 // + raw active profile), before anything sent.
                 if target.account.is_none()
@@ -812,6 +800,44 @@ impl<H: HttpClient + 'static> AddonRepository<H> {
                 self.acknowledge(target, count).await
             }
         }
+    }
+
+    /// The merge step of `sync_addons`, fully synchronous so
+    /// the state guard never crosses an await: re-check
+    /// currency, replay pending edits onto the remote rows,
+    /// apply them to the UI state and snapshot everything the
+    /// persistence step needs. `None` = target no longer
+    /// current (Kotlin returns from inside the locked section).
+    fn merge_phase_locked(
+        &self,
+        target: &SyncTarget,
+        remote: &[AddonRow],
+    ) -> Option<MergePhase> {
+        let mut inner = self.lock_inner();
+        if !self.is_current_locked(&inner, target) {
+            return None;
+        }
+        let edits = inner.pending.clone();
+        let merged = apply_edits(remote, &edits);
+        let refresh_urls = Self::apply_rows_locked(&mut inner, merged.clone());
+        let snapshot_profile = inner.target.profile_id;
+        let snapshot_addons = inner.addons.clone();
+        let decision = if edits.is_empty() || self.is_using_primary_addons() {
+            SyncDecision::Done
+        } else if merged == remote {
+            SyncDecision::Ack(edits.len())
+        } else {
+            SyncDecision::Push {
+                rows: merged,
+                count: edits.len(),
+            }
+        };
+        Some(MergePhase {
+            snapshot_profile,
+            snapshot_addons,
+            refresh_urls,
+            decision,
+        })
     }
 
     // -- tracking consent --------------------------------------------------------
