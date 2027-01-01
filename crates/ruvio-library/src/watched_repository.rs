@@ -14,6 +14,16 @@
 //! - Q3: the effective source is always Nuvio Sync. Provider
 //!   payloads are loaded and re-persisted untouched; provider
 //!   items never leak into lookups.
+//! - Unreadable payloads (oversized > 4 Mi chars, or corrupt
+//!   JSON): Kotlin discards oversized payloads to empty state and
+//!   overwrites the stored value with `""` on load
+//!   (`WatchedRepository.kt:115,117-118,234-237`); corrupt JSON
+//!   decodes to empty with no write-back (`:238-240`). Ruvio
+//!   diverges for data safety: the original stored value is
+//!   preserved verbatim, in-memory edits are not persisted over
+//!   it, and [`WatchedSnapshot::payload_unreadable`] blocks sync
+//!   until the stored value is readable again. Same rule applies
+//!   to corrupt payloads.
 //!
 //! Mutation order mirrors Kotlin: update in-memory → publish
 //! snapshot → persist payload. Public mutators take the current
@@ -65,6 +75,10 @@ pub struct WatchedSnapshot {
     pub fully_watched_series_keys: BTreeSet<String>,
     pub is_loaded: bool,
     pub has_loaded_remote_items: bool,
+    /// Stored payload could not be read (oversized/corrupt): the
+    /// original stored value is preserved, persistence is
+    /// suppressed, and sync must not run until it is readable.
+    pub payload_unreadable: bool,
 }
 
 /// Importer-aligned payload key (Q1-A): Kotlin key
@@ -91,6 +105,8 @@ struct Inner {
     /// Unknown top-level payload fields, re-emitted verbatim on
     /// persist (forward-compat; mirrors modelling `extra`).
     payload_extra: BTreeMap<String, serde_json::Value>,
+    /// Stored payload unreadable (oversized/corrupt) at load.
+    payload_unreadable: bool,
     published: WatchedSnapshot,
 }
 
@@ -109,6 +125,7 @@ impl Inner {
             delta_initialized: false,
             provider_payloads: BTreeMap::new(),
             payload_extra: BTreeMap::new(),
+            payload_unreadable: false,
             published: WatchedSnapshot::default(),
         }
     }
@@ -123,6 +140,7 @@ impl Inner {
         self.delta_initialized = false;
         self.provider_payloads.clear();
         self.payload_extra.clear();
+        self.payload_unreadable = false;
         self.published = WatchedSnapshot::default();
     }
 
@@ -156,6 +174,7 @@ fn publish(inner: &mut Inner) {
         is_loaded: inner.has_loaded,
         // Remote readiness flips only in the sync phase (refresh).
         has_loaded_remote_items: false,
+        payload_unreadable: inner.payload_unreadable,
     };
 }
 
@@ -218,6 +237,14 @@ impl WatchedRepository {
     }
 
     /// Current published snapshot (post-load). Before load: empty.
+    /// Whether the stored payload could not be read (oversized or
+    /// corrupt) at load: original value preserved, persistence
+    /// suppressed, sync blocked. Clears when a reload finds a
+    /// readable payload.
+    pub fn payload_unreadable(&self) -> bool {
+        self.state.read().unwrap().payload_unreadable
+    }
+
     pub fn snapshot(&self) -> WatchedSnapshot {
         self.state.read().unwrap().published.clone()
     }
@@ -301,6 +328,7 @@ impl WatchedRepository {
 
     async fn load_from_disk(&self, profile_id: i64) -> WatchedResult<()> {
         let key = watched_payload_key(profile_id);
+        let mut payload_unreadable = false;
         let stored: Option<StoredWatchedPayload> = match self.store.get(&key).await? {
             None => None,
             Some(text) => {
@@ -308,18 +336,31 @@ impl WatchedRepository {
                 if trimmed.is_empty() {
                     None
                 } else if !should_restore_watched_payload(trimmed.chars().count()) {
-                    // Oversized: discard and overwrite with empty, exactly as Kotlin.
-                    self.store.put(&key, "").await?;
-                    Some(StoredWatchedPayload::default())
+                    // Kotlin `WatchedRepository.kt:234-237` discards the
+                    // payload and overwrites the stored value with `""`
+                    // (`shouldRestoreWatchedPayload`, `:115,117-118`).
+                    // Ruvio preserves the original value: state loads
+                    // empty, the stored bytes stay untouched, edits are
+                    // not persisted over them, and sync is blocked
+                    // while unreadable (module-doc divergence).
+                    tracing::warn!(
+                        chars = trimmed.chars().count(),
+                        "oversized watched payload; starting empty, stored value preserved, sync blocked"
+                    );
+                    payload_unreadable = true;
+                    None
                 } else {
-                    Some(
-                        serde_json::from_str::<StoredWatchedPayload>(trimmed).unwrap_or_else(
-                            |e| {
-                                tracing::warn!(error = %e, "corrupt watched payload; starting empty");
-                                StoredWatchedPayload::default()
-                            },
-                        ),
-                    )
+                    match serde_json::from_str::<StoredWatchedPayload>(trimmed) {
+                        Ok(payload) => Some(payload),
+                        Err(error) => {
+                            // Kotlin `:238-240`: corrupt JSON decodes to
+                            // empty with no write-back. Same preserve +
+                            // block rule as oversized applies here.
+                            tracing::warn!(error = %error, "corrupt watched payload; starting empty, stored value preserved, sync blocked");
+                            payload_unreadable = true;
+                            None
+                        }
+                    }
                 }
             }
         };
@@ -328,6 +369,7 @@ impl WatchedRepository {
         inner.profile_id = profile_id;
         inner.generation += 1;
         inner.reset();
+        inner.payload_unreadable = payload_unreadable;
         inner.has_loaded = true;
         if let Some(payload) = stored {
             inner.last_successful_push_epoch_ms = payload.last_successful_push_epoch_ms;
@@ -357,6 +399,14 @@ impl WatchedRepository {
 
     async fn persist(&self) -> WatchedResult<()> {
         let _guard = self.persist_lock.lock().await;
+        {
+            let inner = self.state.read().unwrap();
+            if inner.payload_unreadable {
+                // Never overwrite an unreadable stored payload with
+                // in-memory state; sync is blocked by the same flag.
+                return Ok(());
+            }
+        }
         let (key, text) = {
             let inner = self.state.read().unwrap();
             let payload = build_payload(&inner);
@@ -923,19 +973,58 @@ mod tests {
         assert!(!repo.is_watched("tt-show", "series", None, None));
     }
 
-    // NOT execution-compared — mirrors WatchedRepository.kt:117-118,234-237;
-    // WatchedRepositoryTest.kt:18.
+    // Oversized payload: empty in-memory state, original stored
+    // value preserved, sync blocked (Ruvio divergence from Kotlin
+    // `WatchedRepository.kt:234-237`, which overwrites with "").
     #[tokio::test]
-    async fn watched_oversized_payload_discarded_and_cleared() {
+    async fn watched_oversized_payload_preserved_and_sync_blocked() {
+        // Kotlin `WatchedRepository.kt:115,117-118,234-237` discards
+        // oversized payloads to empty state AND overwrites the stored
+        // value with "" on load. Ruvio diverges (module doc): the
+        // original stored value must survive later loads and edits,
+        // and sync is blocked while it cannot be read.
         let (repo, store, _clock) = sut(5_000);
         let key = watched_payload_key(1);
         let oversized = "x".repeat(crate::watched::MAX_RESTORABLE_WATCHED_PAYLOAD_CHARS + 1);
         store.put(&key, &oversized).await.expect("seed");
+
         repo.ensure_loaded().await.expect("load");
-        assert!(repo.snapshot().items.is_empty());
         assert!(repo.is_loaded());
-        // Oversized payload overwritten with empty on disk.
-        assert_eq!(store.get(&key).await.expect("read"), Some(String::new()));
+        assert!(repo.snapshot().items.is_empty(), "discarded to empty state");
+        assert!(repo.payload_unreadable(), "sync blocked while unreadable");
+        assert!(repo.snapshot().payload_unreadable);
+        // Not overwritten by the load itself.
+        assert_eq!(store.get(&key).await.expect("read"), Some(oversized.clone()));
+
+        // A fresh repository over the same store (later load) also
+        // preserves it.
+        let repo2 = WatchedRepository::new(store.clone(), Arc::new(ruvio_config::ManualClock::at_epoch_ms(5_000)), 1);
+        repo2.ensure_loaded().await.expect("reload");
+        assert_eq!(store.get(&key).await.expect("read"), Some(oversized.clone()));
+
+        // An edit applies in memory but must not overwrite the
+        // original stored value.
+        let token = repo.token();
+        repo.mark_watched(&token, &[witem("tt1", "movie", None, None, 0)])
+            .await
+            .expect("edit");
+        assert!(repo.is_watched("tt1", "movie", None, None), "edit visible in memory");
+        assert_eq!(store.get(&key).await.expect("read"), Some(oversized.clone()));
+
+        // Once the stored value is readable again, a reload clears
+        // the block and edits persist normally.
+        let valid = serde_json::json!({"items": [{"id": "tt-fixed", "type": "movie", "name": "Fixed", "markedAtEpochMs": 7}]});
+        store.put(&key, &valid.to_string()).await.expect("repair");
+        repo.clear_local_state();
+        repo.ensure_loaded().await.expect("reload after repair");
+        assert!(!repo.payload_unreadable());
+        assert!(repo.is_watched("tt-fixed", "movie", None, None));
+        let token = repo.token();
+        repo.mark_watched(&token, &[witem("tt2", "movie", None, None, 0)])
+            .await
+            .expect("edit after repair");
+        let raw = store.get(&key).await.expect("read").expect("payload");
+        assert!(raw.contains("tt2"), "edits persist again once readable: {raw}");
     }
 
     // NOT execution-compared — mirrors WatchedRepository.kt:723,731-745;
@@ -1026,12 +1115,28 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn corrupt_payload_loads_empty() {
+    async fn watched_corrupt_payload_preserved_and_sync_blocked() {
+        // Kotlin `WatchedRepository.kt:238-240` decodes corrupt JSON
+        // to empty with no write-back at load. Same Ruvio rule as
+        // oversized: preserve the original value, block sync, and
+        // never overwrite it with a later edit.
         let (repo, store, _clock) = sut(5_000);
-        store.put(&watched_payload_key(1), "{not json").await.expect("seed");
+        let key = watched_payload_key(1);
+        store.put(&key, "{not json").await.expect("seed");
         repo.ensure_loaded().await.expect("load");
         assert!(repo.is_loaded());
         assert!(repo.snapshot().items.is_empty());
+        assert!(repo.payload_unreadable());
+        assert!(repo.snapshot().payload_unreadable);
+        assert_eq!(store.get(&key).await.expect("read"), Some("{not json".to_string()));
+
+        let token = repo.token();
+        repo.mark_watched(&token, &[witem("tt1", "movie", None, None, 0)])
+            .await
+            .expect("edit");
+        assert!(repo.is_watched("tt1", "movie", None, None));
+        assert_eq!(store.get(&key).await.expect("read"), Some("{not json".to_string()),
+            "edit must not overwrite the unreadable original");
     }
 
     #[tokio::test]

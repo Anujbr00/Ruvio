@@ -114,7 +114,7 @@ key `ProfileScopedKey.of("library_display_settings_payload")` = `<key>_<profileI
 | `WatchedEpisodeActions.kt` | `toSeriesWatchedItem/toEpisodeWatchedItem/releasedPlayableEpisodes/releasedMainSeasonEpisodes/previousReleasedEpisodesBefore/releasedEpisodesForSeason/hasWatchedAllMainSeasonEpisodes/episodePlaybackId/toDomainReleasedEpisode` | Partial: only simplified `next_episode` exists; release filtering, unavailable handling and playback-id building diverge. Step 2 |
 | `WatchedItemsStore.kt` | `WatchedItemsStore` (nuvio map + provider maps + dirty sets, `read/update`) | Missing — internal repository state, step 2 (not a public trait) |
 | `WatchedModels.kt` | `WatchedItem`, `WatchedUiState`, `MetaPreview.toWatchedItem`, `isEpisode`, `normalizedMarkedAt`, `normalizeWatchedMarkedAtEpochMs`, `watchedItemKey`, `watchedItemTypeAliases`, `watchedItemKeys` | Partial/divergent: `WatchedItem` + compact-timestamp normaliser exist; key format diverges (see D1 below). `WatchedUiState/toWatchedItem` missing |
-| `WatchedRepository.kt` | `ensureLoaded/preload/onProfileChanged/clearLocalState/readStoredPayload/loadFromDisk/activateSource/pullFromServer/forceSnapshotRefresh/refreshForSource/applyWatchedDeltaEvents/toggleWatched/markWatched/markWatchedFromPlaybackCompletion/markWatchedLocally/unmarkWatchedLocally/unmarkWatched/isWatched/isFullyWatchedSeries/reconcileSeriesWatchedState/reconcileFullyWatchedSeriesState/calculateFullyWatchedSeriesState/updateFullyWatchedSeries*/isWatchedSourceOperationCurrent/watchedItemsForSource/replaceWatchedItemsForSource/mergeWatchedSnapshot/acknowledgeSuccessfulWatchedPush/effectiveWatchedSource/shouldRestoreWatchedPayload (≤ 4 Mi chars, oversized → cleared + empty)` | Missing — local core step 2; source activation/provider refresh/remote push deferred |
+| `WatchedRepository.kt` | `ensureLoaded/preload/onProfileChanged/clearLocalState/readStoredPayload/loadFromDisk/activateSource/pullFromServer/forceSnapshotRefresh/refreshForSource/applyWatchedDeltaEvents/toggleWatched/markWatched/markWatchedFromPlaybackCompletion/markWatchedLocally/unmarkWatchedLocally/unmarkWatched/isWatched/isFullyWatchedSeries/reconcileSeriesWatchedState/reconcileFullyWatchedSeriesState/calculateFullyWatchedSeriesState/updateFullyWatchedSeries*/isWatchedSourceOperationCurrent/watchedItemsForSource/replaceWatchedItemsForSource/mergeWatchedSnapshot/acknowledgeSuccessfulWatchedPush/effectiveWatchedSource/shouldRestoreWatchedPayload (≤ 4 Mi chars, oversized → discarded empty in memory; Kotlin overwrites stored `""` at `:235`, Ruvio preserves + blocks sync — step-3 amendment)` | Missing — local core step 2; source activation/provider refresh/remote push deferred |
 | `WatchedStorage.kt` | expect `loadPayload/savePayload` → prefs `nuvio_watched`, key `watched_payload_<profileId>` | Excluded → `KeyValueStore` |
 
 ### 2.3 `features/watching` (commonMain) — domain + application layer
@@ -232,8 +232,15 @@ key `ProfileScopedKey.of("library_display_settings_payload")` = `<key>_<profileI
   written by a newer Kotlin build (guarded by the §6.1
   round-trip assertions). Corrupt payload decode → empty default
   (Kotlin `runCatching…getOrDefault`), plus a `tracing` warn;
-  watched payload > 4 Mi chars is discarded *and overwritten with
-  empty* on load, exactly as Kotlin (`shouldRestoreWatchedPayload`).
+  watched payload > 4 Mi chars is discarded to empty in-memory
+  state (`shouldRestoreWatchedPayload`, `WatchedRepository.kt:115,117-118,234-237`).
+  **Ruvio safety divergence (step-3 amendment):** Kotlin overwrites
+  the oversized stored value with `""` on load (`:235`); Ruvio
+  instead preserves the original stored value verbatim, suppresses
+  persistence over it, and blocks sync while unreadable. The same
+  preserve-and-block rule applies to corrupt watched/progress
+  payloads (Kotlin corrupt path `:238-240` already avoids the
+  load-time write-back; Ruvio adds the edit/sync block).
 - **Importer interplay.** Repositories only ever *put* whole
   payloads (never `remove` the payload key except account wipe),
   so Phase 2's hash-manifest treats each rewrite as a Ruvio edit
@@ -553,7 +560,7 @@ mechanism that Phase 6 will drive:
 | Next episode | mark past run's step | run rejected, canonical position decides |
 | Watch history | series poster toggled with meta fetch failing | mark = no-op; unmark = series item + fully-watched cleared only |
 | Watch history | episode watched counts toward fully-watched only if released main-season | unaired/special episodes don't complete the series |
-| Payloads | corrupt watched/library/progress JSON | empty state, warn logged; watched > 4 Mi chars → cleared on disk |
+| Payloads | corrupt watched/library/progress JSON | empty state, warn logged; original stored value preserved, edits not persisted over it, sync blocked while unreadable. Watched > 4 Mi chars: same (Ruvio divergence — Kotlin overwrites with `""` at `WatchedRepository.kt:235`) |
 | Payloads | progress payload with duplicate keys | newest-per-key on decode, dirty keys intersected with survivors |
 
 ## 6. Parity plan (`parity/fixtures/`)
@@ -667,7 +674,8 @@ Execution-compared: **No** for every row.
 | `watched_mark_unmark_toggle_and_batch_timestamp` | `WatchedRepository.kt:757,772,813` | toggle dispatches mark/unmark; one batch timestamp overwrites caller timestamps |
 | `watched_unmark_first_alias_match` | `WatchedRepository.kt:897,910-916`; `WatchedModels.kt:97,103` | unmark removes the first alias key present |
 | `watched_fully_series_ignores_specials_unavailable` | `WatchedRepository.kt:1035`; test `WatchedRepositoryTest.kt:87` | fully-watched needs all released main-season episodes watched-or-completed |
-| `watched_oversized_payload_discarded_and_cleared` | `WatchedRepository.kt:117-118,234-237`; test `WatchedRepositoryTest.kt:18` | >4 Mi chars → empty state, payload overwritten empty on disk |
+| `watched_oversized_payload_preserved_and_sync_blocked` | `WatchedRepository.kt:115,117-118,234-237`; test `WatchedRepositoryTest.kt:18` (**as amended**: Kotlin overwrites with `""` on load at `:235`; Ruvio preserves the original value, suppresses edits over it, blocks sync — safety divergence) | >4 Mi chars → empty state, stored value preserved across loads/edits, sync blocked |
+| `watched_corrupt_payload_preserved_and_sync_blocked` | `WatchedRepository.kt:238-240` (corrupt → empty, no write-back) + same Ruvio preserve/block rule | corrupt JSON → empty state, original preserved across edits, sync blocked |
 | `watched_provider_snapshots_isolated_and_preserved` | `WatchedRepository.kt:723,731-745`; test `WatchedRepositoryTest.kt:244` | provider items never leak into Nuvio source; payload round-trips (§6.1) |
 | `playback_completion_mark_skips_tracker_mirror` | `WatchedRepository.kt:789-794`; test `WatchedRepositoryTest.kt:222` | completion marks carry tracker-skip |
 | `poster_toggle_meta_missing_paths` | `WatchingActions.kt:29` | meta-null / no-released-episodes branches (§4.1) |

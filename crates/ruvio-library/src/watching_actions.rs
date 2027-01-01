@@ -4,9 +4,11 @@
 //! directions), series reconciliation, and the playback-completion
 //! cascade into watched marks.
 //!
-//! The progress repository lands in step 3; until then the clearing
-//! side effect goes through [`ProgressClearHook`] (the production
-//! wiring passes the real repository, tests a recording fake).
+//! The clearing side effect goes through [`ProgressClearHook`];
+//! step 3 wires the real `WatchProgressRepository` behind it
+//! (`WatchProgressClearHook`), and completion cascades from
+//! playback upserts enter through
+//! [`WatchingActions::record_playback_progress`].
 //! Meta fetching stays shell-side: callers pass the fetched
 //! `MetaDetails` (or `None` when the fetch failed), exactly the
 //! branch points Kotlin's `MetaDetailsRepository.fetch` produces.
@@ -26,9 +28,12 @@ use crate::watched_repository::{
     watched_item_from_progress_entry, ProfileToken, WatchedError, WatchedRepository,
     WatchedResult,
 };
+use crate::watch_progress_repository::{
+    PlaybackProgressInput, UpsertOutcome, WatchProgressRepository,
+};
 
-/// Progress-clearing side effect of watched toggles (step 3 wires
-/// the real `WatchProgressRepository`; see module doc).
+/// Progress-clearing side effect of watched toggles (the real
+/// `WatchProgressRepository` is wired behind this in step 3).
 #[async_trait]
 pub trait ProgressClearHook: Send + Sync {
     async fn clear_progress(
@@ -38,7 +43,7 @@ pub trait ProgressClearHook: Send + Sync {
     ) -> Result<(), WatchedError>;
 }
 
-/// No-op hook (pre-step-3 wiring and tests that don't assert clears).
+/// No-op hook (tests that don't assert clears).
 #[derive(Debug, Default)]
 pub struct NoopProgressClearHook;
 
@@ -279,6 +284,46 @@ impl WatchingActions {
                 .await?;
         }
         Ok(())
+    }
+
+    /// Playback upsert + completion cascade (Kotlin
+    /// `WatchProgressRepository.upsert` calling
+    /// `WatchingActions.onProgressEntryUpdated`, :1482-1489 and the
+    /// no-duration special case :1463-1467). The progress write
+    /// itself lives in [`WatchProgressRepository`]; this performs
+    /// the watched-side cascade the outcome calls for. `token` is
+    /// the watched repository token.
+    pub async fn record_playback_progress(
+        &self,
+        token: &ProfileToken,
+        progress: &WatchProgressRepository,
+        input: &PlaybackProgressInput,
+        persist: bool,
+        sync_remote: bool,
+        meta: Option<&MetaDetails>,
+        ctx: &ReleaseContext<'_>,
+        is_episode_completed: &dyn Fn(&MetaVideo) -> bool,
+    ) -> WatchedResult<UpsertOutcome> {
+        let outcome = progress
+            .upsert_playback_progress(input, persist, sync_remote)
+            .await
+            .map_err(|e| match e {
+                crate::watch_progress_repository::ProgressError::Store(store_error) => {
+                    WatchedError::Store(store_error)
+                }
+            })?;
+        let cascade_entry = match &outcome {
+            UpsertOutcome::Stored { entry, cascade_to_watched } if *cascade_to_watched => {
+                Some(entry.clone())
+            }
+            UpsertOutcome::CompletedCleared { entry } => Some(entry.clone()),
+            _ => None,
+        };
+        if let Some(entry) = cascade_entry {
+            self.on_progress_entry_updated(token, &entry, sync_remote, meta, ctx, is_episode_completed)
+                .await?;
+        }
+        Ok(outcome)
     }
 }
 
@@ -527,5 +572,131 @@ mod tests {
             .expect("cascade 2");
         assert!(repo.is_fully_watched_series("tt-show", "series"));
         assert!(repo.is_watched("tt-show", "series", None, None));
+    }
+    fn progress_sut() -> Arc<crate::watch_progress_repository::WatchProgressRepository> {
+        let clock: Arc<dyn Clock> = Arc::new(ManualClock::at_epoch_ms(NOW));
+        let store: Arc<dyn ruvio_storage::KeyValueStore> = Arc::new(MemoryStore::new());
+        Arc::new(crate::watch_progress_repository::WatchProgressRepository::new(store, clock, 1))
+    }
+
+    fn playback_input(video_id: &str, episode: i64, position_ms: i64, duration_ms: i64, ended: bool) -> PlaybackProgressInput {
+        PlaybackProgressInput {
+            target_profile_id: 1,
+            content_type: "series".to_string(),
+            parent_meta_id: "tt-show".to_string(),
+            parent_meta_type: "series".to_string(),
+            video_id: video_id.to_string(),
+            title: "Show".to_string(),
+            season_number: Some(1),
+            episode_number: Some(episode),
+            position_ms,
+            duration_ms,
+            is_ended: ended,
+            ..Default::default()
+        }
+    }
+
+    // NOT execution-compared — step-3 wiring: the real
+    // WatchProgressRepository behind ProgressClearHook removes
+    // actual progress rows on watched toggles in both directions
+    // (mirrors WatchingActions.kt:95 via clearProgress).
+    #[tokio::test]
+    async fn watched_toggles_clear_real_progress_both_directions() {
+        use crate::watch_progress_repository::WatchProgressClearHook;
+        let progress = progress_sut();
+        let clock: Arc<dyn Clock> = Arc::new(ManualClock::at_epoch_ms(NOW));
+        let store: Arc<dyn ruvio_storage::KeyValueStore> = Arc::new(MemoryStore::new());
+        let watched_repo = Arc::new(WatchedRepository::new(store, clock, 1));
+        let actions = WatchingActions::new(
+            watched_repo.clone(),
+            Arc::new(WatchProgressClearHook::new(progress.clone())),
+        );
+        let token = token(&watched_repo).await;
+        let e1 = video("ep1", 1, 1, "2024-01-01");
+        let meta = series_meta(vec![e1.clone()]);
+
+        // Seed real progress, then mark watched: progress cleared.
+        progress
+            .upsert_playback_progress(&playback_input("tt-show:1:1", 1, 500_000, 3_600_000, false), true, false)
+            .await
+            .expect("seed progress");
+        assert!(progress.progress_for_video("tt-show:1:1", None, None, None).await.expect("lookup").is_some());
+        actions
+            .toggle_episode_watched(&token, &meta, &e1, false, &ctx(), &|_| false)
+            .await
+            .expect("mark ep");
+        assert!(watched_repo.is_watched("tt-show", "series", Some(1), Some(1)));
+        assert!(progress.progress_for_video("tt-show:1:1", None, None, None).await.expect("lookup").is_none(),
+            "marking watched clears real progress");
+
+        // Seed again, then unmark: progress cleared in this direction too.
+        progress
+            .upsert_playback_progress(&playback_input("tt-show:1:1", 1, 500_000, 3_600_000, false), true, false)
+            .await
+            .expect("seed progress 2");
+        actions
+            .toggle_episode_watched(&token, &meta, &e1, true, &ctx(), &|_| false)
+            .await
+            .expect("unmark ep");
+        assert!(!watched_repo.is_watched("tt-show", "series", Some(1), Some(1)));
+        assert!(progress.progress_for_video("tt-show:1:1", None, None, None).await.expect("lookup").is_none(),
+            "unmarking clears real progress too");
+    }
+
+    // NOT execution-compared — mirrors WatchProgressRepository.kt:1408,1482
+    // + WatchingActions.kt:161: completed playback upserts cascade
+    // into watched marks through WatchingActions.
+    #[tokio::test]
+    async fn record_playback_progress_cascades_completion_to_watched() {
+        use crate::watch_progress_repository::WatchProgressClearHook;
+        let progress = progress_sut();
+        let clock: Arc<dyn Clock> = Arc::new(ManualClock::at_epoch_ms(NOW));
+        let store: Arc<dyn ruvio_storage::KeyValueStore> = Arc::new(MemoryStore::new());
+        let watched_repo = Arc::new(WatchedRepository::new(store, clock, 1));
+        let actions = WatchingActions::new(
+            watched_repo.clone(),
+            Arc::new(WatchProgressClearHook::new(progress.clone())),
+        );
+        let token = token(&watched_repo).await;
+
+        // 95% completion while not syncing remotely: stored
+        // completed, cascade marks the episode watched.
+        let outcome = actions
+            .record_playback_progress(
+                &token,
+                &progress,
+                &playback_input("tt-show:1:1", 1, 3_420_000, 3_600_000, false),
+                true,
+                false,
+                None,
+                &ctx(),
+                &|_| false,
+            )
+            .await
+            .expect("record");
+        assert!(matches!(outcome, UpsertOutcome::Stored { cascade_to_watched: true, .. }));
+        assert!(watched_repo.is_watched("tt-show", "series", Some(1), Some(1)));
+        let row = progress.progress_for_video("tt-show:1:1", None, None, None).await.expect("lookup").expect("row");
+        assert!(row.is_completed);
+        assert_eq!(row.last_position_ms, 3_600_000);
+
+        // Completed with no duration while syncing: progress row is
+        // cleared instead of stored, watched still marked.
+        let outcome = actions
+            .record_playback_progress(
+                &token,
+                &progress,
+                &playback_input("tt-show:1:2", 2, 0, 0, true),
+                true,
+                true,
+                None,
+                &ctx(),
+                &|_| false,
+            )
+            .await
+            .expect("record 2");
+        assert!(matches!(outcome, UpsertOutcome::CompletedCleared { .. }));
+        assert!(watched_repo.is_watched("tt-show", "series", Some(1), Some(2)));
+        assert!(progress.progress_for_video("tt-show:1:2", None, None, None).await.expect("lookup").is_none());
     }
 }
