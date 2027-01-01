@@ -70,7 +70,7 @@ blockers. Phase 3 added no new entries to this file; its
 close-out inventory lives in `docs/phase3-design.md` §7.1.
 Two Phase-3 findings recorded there (no mappings changed):
 
-- 15 legacy stores remain unmapped in
+- 14 legacy stores remain unmapped in
   `crates/ruvio-storage/src/migration.rs` (`UNMAPPED_STORES`),
   blocking migration completeness: user-data stores
   (`nuvio_custom_poster_url`, `nuvio_episode_release_notifications`,
@@ -79,8 +79,13 @@ Two Phase-3 findings recorded there (no mappings changed):
   holds user-imported font bytes and is **not** droppable
   (needs a binary-aware import mapping or explicit
   user-consented discard); `nuvio_member_access` was assessed
-  as server-derived cache only (recreatable) but is **not**
-  declared droppable pending explicit approval.
+  as server-derived cache only (recreatable) and was **declared
+  droppable at Phase 3 close (2027-01-01, user-approved)** —
+  recorded with full justification in `DROPPABLE_STORES`
+  (`crates/ruvio-storage/src/migration.rs`): sole writer is
+  `MemberAccessRepository.saveRemote` from RPC
+  `get_my_member_access`, re-fetched on auth change + 15-min
+  verification; nothing user-authored or secret.
 - Full sync wiring (pull/push/delta application) is a later
   phase; until then the Phase-2 migration gate remains the
   protection against pushing over unimported legacy data.

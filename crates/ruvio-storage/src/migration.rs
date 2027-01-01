@@ -14,10 +14,12 @@
 //! preferences and resume-prompt stores were mapped in Phase 3
 //! step 4) are listed in [`UNMAPPED_STORES`]; an
 //! unmapped store file in the legacy dir keeps the state `incomplete`
-//! and is named in the state and the report. No store is declared
-//! droppable in Phase 2 — caches (`nuvio_binge_group_cache`,
-//! `nuvio_stream_link_cache`, `nuvio_avatar_cache`) remain blocking
-//! until mapped or explicitly declared droppable with justification.
+//! and is named in the state and the report. One store is declared
+//! droppable (Phase 3 close, user-approved): `nuvio_member_access`
+//! (see [`DROPPABLE_STORES`]) — other caches
+//! (`nuvio_binge_group_cache`, `nuvio_stream_link_cache`,
+//! `nuvio_avatar_cache`) remain blocking until mapped or explicitly
+//! declared droppable with justification.
 //!
 //! Secrets (G2): keys classified as token/credential/password/PIN
 //! material — and every key of the secure-mapped stores — go to the
@@ -275,12 +277,14 @@ pub const STORE_MAPPINGS: &[StoreMapping] = &[
 ];
 
 /// Kotlin stores with no Rust mapping yet (inventory). Their presence
-/// in a legacy dir blocks migration completeness (G3). The 15th,
+/// in a legacy dir blocks migration completeness (G3). The last,
 /// `SubtitleFontStorage`, keeps no prefs file and so cannot appear in
 /// discovery; it still blocks any future "all stores mapped" claim.
 /// (`nuvio_continue_watching_preferences` and `nuvio_resume_prompt`
 /// left this list in Phase 3 step 4 — mapped with `""` prefixes per
-/// Q1-A; `nuvio_cw_enrichment` stays unmapped until its own step.)
+/// Q1-A; `nuvio_cw_enrichment` stays unmapped until its own step;
+/// `nuvio_member_access` left this list at Phase 3 close — declared
+/// droppable, see [`DROPPABLE_STORES`].)
 pub const UNMAPPED_STORES: &[&str] = &[
     "nuvio_avatar_cache",
     "nuvio_binge_group_cache",
@@ -290,7 +294,6 @@ pub const UNMAPPED_STORES: &[&str] = &[
     "nuvio_discover_selection",
     "nuvio_episode_release_notifications",
     "episode_shuffle",
-    "nuvio_member_access",
     "nuvio_poster_card_style",
     "nuvio_search_history",
     "nuvio_season_view_mode",
@@ -300,10 +303,29 @@ pub const UNMAPPED_STORES: &[&str] = &[
 ];
 
 /// Stores explicitly declared droppable (prefs file, justification).
-/// Empty in Phase 2: declaring a store droppable requires recorded
-/// per-store justification that it holds no user data (G3); cache
-/// candidates stay unmapped-blocking until that evidence exists.
-pub const DROPPABLE_STORES: &[(&str, &str)] = &[];
+/// Declaring a store droppable requires recorded per-store
+/// justification that it holds no user data (G3); cache candidates
+/// stay unmapped-blocking until that evidence exists.
+pub const DROPPABLE_STORES: &[(&str, &str)] = &[
+    (
+        "nuvio_member_access",
+        "Declared droppable at Phase 3 close (user-approved, \
+         2027-01-01): server-derived cache only. Its sole writer for \
+         `access_payload` is MemberAccessRepository.saveRemote \
+         (MemberAccessRepository.kt:154), persisting \
+         StoredMemberAccess{userId, tier, entitlements} (enum names \
+         only) fetched from RPC get_my_member_access \
+         (MemberAccessRemoteDataSource.kt:8); the stored value is \
+         re-fetched on auth change and on a 15-minute verification \
+         loop (MemberAccessRepository.kt:41-63), and \
+         `background_catalog_payload`/images are server assets in \
+         OS-evictable cacheDir (MemberAssetStorage.android.kt). \
+         Nothing user-authored, secret, or irreplaceable; worst case \
+         on drop is cosmetic entitlements unavailable until the next \
+         successful fetch. See docs/phase3-design.md §7.1 and \
+         docs/release-blockers.md Phase 3 addendum.",
+    ),
+];
 
 /// Classify a key as secret material (G2): segment match (split on
 /// non-alphanumerics and camelCase humps) against

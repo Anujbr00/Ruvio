@@ -867,6 +867,9 @@ pre-existing Phase-2 migration-salt entropy seed in
 
 - `EpisodeShuffleRepository` (shuffle resume; the resume
   prompt's shuffle branch stays a caller-supplied hint).
+  **Update at Phase 3 close (2027-01-01):** assigned to the
+  backlog as BL-1 with proposed phase 4.5 (see
+  `docs/backlog.md`).
 - Account-wipe wiring (`clear_local_state` is ported; the shell
   hook is not) and `localStartOfDayEpochMs` (Q2: no consumer).
 
@@ -914,16 +917,20 @@ the Q3 forced-source rule (approved divergence).
 
 **Remaining release blockers** — see `docs/release-blockers.md`
 (RB-1 secure OS secret storage; RB-2 SharedPreferences
-extraction), plus: 15 legacy stores still unmapped (user-data
+extraction), plus: 14 legacy stores still unmapped (user-data
 stores need their own import steps); full sync wiring is a
 later phase (the migration gate protects data meanwhile).
-Store assessments recorded at close-out (mappings unchanged):
+Store assessments recorded at close-out:
 `nuvio_member_access` holds only server-derived cache
 (`StoredMemberAccess{userId,tier,entitlements}` written by
 `MemberAccessRepository.saveRemote` from RPC
 `get_my_member_access`; background catalog/images are
-server assets in OS-evictable `cacheDir`) — recreatable, safe
-to declare droppable when instructed. `SubtitleFontStorage`
+server assets in OS-evictable `cacheDir`) — recreatable, and
+**declared droppable at Phase 3 close (2027-01-01,
+user-approved)**: moved from `UNMAPPED_STORES` to
+`DROPPABLE_STORES` with justification in `migration.rs`
+(no other mappings changed; `SubtitleFontStorage` below is
+unaffected). `SubtitleFontStorage`
 holds *user-imported* font bytes (`filesDir/subtitle-fonts/`,
 written by `SubtitleFonts.import` from the system document
 picker) — **not** recreatable and **not** droppable as-is; it

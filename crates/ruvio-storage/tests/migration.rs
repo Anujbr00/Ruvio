@@ -326,6 +326,46 @@ async fn unmapped_store_blocks_completeness_g3() {
 }
 
 #[tokio::test]
+async fn droppable_member_access_store_does_not_block_completeness() {
+    // Phase 3 close (user-approved): `nuvio_member_access` holds only
+    // server-derived cache (see DROPPABLE_STORES justification), so a
+    // legacy dir containing it imports complete and sync is allowed;
+    // a still-unmapped store alongside it still blocks (G3).
+    use ruvio_storage::DROPPABLE_STORES;
+    assert!(DROPPABLE_STORES.iter().any(|(name, why)| {
+        *name == "nuvio_member_access" && why.contains("get_my_member_access")
+    }));
+
+    let tmp = TempDir::new();
+    let dir = legacy_dir(&tmp);
+    write_store(&dir, "nuvio_library.json", r#"{"item1": "a"}"#);
+    write_store(
+        &dir,
+        "nuvio_member_access.json",
+        r#"{"access_payload_1": "{\"userId\":\"u1\",\"tier\":\"PREMIUM\"}"}"#,
+    );
+
+    let target = SqliteStore::open(tmp.file("dest.sqlite3")).await.unwrap();
+    let secure = InMemorySecureStore::default();
+    let report = import_legacy_dir(&dir, &target, &secure).await.unwrap();
+    assert!(report.complete, "droppable store must not block G3: {report:?}");
+    assert!(report.unmapped_stores.is_empty());
+    assert_sync_allowed(&target, false).await.unwrap();
+    // Nothing from the droppable store was imported.
+    assert_eq!(
+        target.get("access_payload_1").await.unwrap(),
+        None,
+        "droppable payload must not land in the kv store"
+    );
+
+    // A still-unmapped neighbour still blocks completeness.
+    write_store(&dir, "nuvio_search_history.json", r#"{"q1": "dune"}"#);
+    let report2 = import_legacy_dir(&dir, &target, &secure).await.unwrap();
+    assert!(!report2.complete);
+    assert_eq!(report2.unmapped_stores, ["nuvio_search_history"]);
+}
+
+#[tokio::test]
 async fn continue_watching_and_resume_prompt_stores_import_step4() {
     // Phase 3 step 4 (Q1-A): the two stores are mapped with ""
     // prefixes, so their keys land verbatim and they no longer
