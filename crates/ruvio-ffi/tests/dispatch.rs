@@ -335,3 +335,35 @@ fn async_invoke_completes_and_cancel_suppresses_callback() {
     assert_eq!(ruvio_invoke_async(handle.0, req.as_ptr(), None, ptr::null_mut()), 0);
     assert!(!last_error().is_empty());
 }
+
+#[test]
+fn uniffi_surface_invoke_and_async() {
+    // Typed-error UniFFI surface over the same dispatch core.
+    let handle = ruvio_ffi::RuvioHandle::new(String::new()).expect("uniffi ctor (defaults)");
+    let out = handle.invoke(r#"{"method":"ping"}"#.to_string()).expect("ping invoke");
+    let v: Value = serde_json::from_str(&out).expect("ping json");
+    assert_eq!(v["pong"], json!(true));
+    // Dispatch failures map to the one error enum, text preserved.
+    let err = handle.invoke(r#"{"method":"nope"}"#.to_string()).unwrap_err();
+    assert_eq!(err.to_string(), "unknown method: nope");
+    let err = handle.invoke("not json".to_string()).unwrap_err();
+    assert!(err.to_string().contains("invalid request JSON"), "unexpected: {err}");
+    // Async completion runs on the handle runtime.
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .expect("test runtime");
+    let out = rt
+        .block_on(handle.invoke_async(
+            r#"{"method":"smoke_delay","params":{"ms":10}}"#.to_string(),
+        ))
+        .expect("async smoke_delay");
+    let v: Value = serde_json::from_str(&out).expect("async json");
+    assert_eq!(v["delayed_ms"], json!(10));
+    // smoke_delay completion marker reached kv.
+    let out = handle
+        .invoke(r#"{"method":"kv_get","params":{"key":"smoke_delay_done"}}"#.to_string())
+        .expect("kv_get marker");
+    let v: Value = serde_json::from_str(&out).expect("marker json");
+    assert_eq!(v["value"], json!("10"));
+}

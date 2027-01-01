@@ -11,6 +11,11 @@
 //!
 //! Dispatch protocol: request JSON `{"method": "...", "params": {...}?}`;
 //! response is the method payload as JSON, or `{"error": "..."}` on failure.
+//!
+//! A UniFFI surface (`RuvioHandle` object, typed `RuvioError`) wraps the
+//! same dispatch core for generated Kotlin bindings. It coexists with
+//! the C ABI until the on-device smoke test passes on UniFFI alone;
+//! then the C ABI is deleted.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -23,6 +28,52 @@ use serde_json::{json, Value};
 
 use ruvio_app::{AppConfig, RuvioApp};
 
+uniffi::setup_scaffolding!();
+
+/// The one typed error enum for the UniFFI surface. Every failure
+/// path (config, envelope, dispatch) maps here. Messages are
+/// internal diagnostics only: they must never contain request
+/// URLs, bodies, or secrets (standing rule). Display text mirrors
+/// the legacy C-ABI JSON error strings so the `{"error": ...}`
+/// payloads stay byte-identical during the transition.
+#[derive(Debug, uniffi::Error)]
+pub enum RuvioError {
+    InvalidConfig(String),
+    InvalidRequest(String),
+    UnknownMethod(String),
+    Internal(String),
+    Cancelled,
+}
+
+impl std::fmt::Display for RuvioError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            RuvioError::InvalidConfig(m) => write!(f, "{m}"),
+            RuvioError::InvalidRequest(m) => write!(f, "{m}"),
+            RuvioError::UnknownMethod(m) => write!(f, "unknown method: {m}"),
+            RuvioError::Internal(m) => write!(f, "{m}"),
+            RuvioError::Cancelled => write!(f, "cancelled"),
+        }
+    }
+}
+
+impl std::error::Error for RuvioError {}
+
+/// Abort-on-drop guard around a spawned dispatch task: when the
+/// UniFFI future is dropped (foreign coroutine cancellation
+/// freeing the RustFuture), the task is aborted. Spike: the
+/// emulator smoke test proves whether UniFFI 0.33's generated
+/// Kotlin cancellation drops the future promptly; if not, an
+/// explicit `cancel(id)` export is added (see docs/backlog.md
+/// BL-8 / upstream uniffi-rs#3009).
+struct AbortOnDrop(tokio::task::AbortHandle);
+
+impl Drop for AbortOnDrop {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
 thread_local! {
     static LAST_ERROR: RefCell<CString> = RefCell::new(CString::new("").unwrap());
 }
@@ -34,6 +85,7 @@ fn set_error(message: &str) {
 }
 
 /// Opaque handle: runtime + opened app.
+#[derive(uniffi::Object)]
 pub struct RuvioHandle {
     runtime: tokio::runtime::Runtime,
     app: Arc<RuvioApp>,
@@ -62,41 +114,49 @@ fn into_raw_string(text: String) -> *mut c_char {
     CString::new(text).unwrap_or_else(|_| CString::new("{}").unwrap()).into_raw()
 }
 
+fn parse_config(config_json: Option<String>) -> Result<AppConfig, RuvioError> {
+    match config_json {
+        Some(text) if !text.trim().is_empty() => serde_json::from_str(&text)
+            .map_err(|e| RuvioError::InvalidConfig(format!("invalid config JSON: {e}"))),
+        _ => Ok(AppConfig::default()),
+    }
+}
+
+fn open_handle(config: AppConfig) -> Result<RuvioHandle, RuvioError> {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .map_err(|e| RuvioError::Internal(format!("runtime build failed: {e}")))?;
+    let app = runtime
+        .block_on(RuvioApp::open(config))
+        .map_err(|e| RuvioError::Internal(format!("app open failed: {e:#}")))?;
+    Ok(RuvioHandle {
+        runtime,
+        app: Arc::new(app),
+        invoke_lock: std::sync::Mutex::new(()),
+        next_request_id: AtomicU64::new(1),
+        in_flight: Arc::new(Mutex::new(HashMap::new())),
+    })
+}
+
 /// Create a handle from a JSON [`AppConfig`] (`null`/empty = defaults).
 /// Returns null on failure; see `ruvio_last_error`.
 #[no_mangle]
 pub extern "C" fn ruvio_create(config_json: *const c_char) -> *mut RuvioHandle {
-    let config: AppConfig = match read_cstr(config_json) {
-        Some(text) if !text.trim().is_empty() => match serde_json::from_str(&text) {
-            Ok(c) => c,
-            Err(e) => {
-                set_error(&format!("invalid config JSON: {e}"));
-                return std::ptr::null_mut();
-            }
-        },
-        _ => AppConfig::default(),
-    };
-    let runtime = match tokio::runtime::Builder::new_multi_thread().enable_all().build() {
-        Ok(rt) => rt,
+    let config = match parse_config(read_cstr(config_json)) {
+        Ok(c) => c,
         Err(e) => {
-            set_error(&format!("runtime build failed: {e}"));
+            set_error(&e.to_string());
             return std::ptr::null_mut();
         }
     };
-    let app = match runtime.block_on(RuvioApp::open(config)) {
-        Ok(app) => Arc::new(app),
+    match open_handle(config) {
+        Ok(handle) => Box::into_raw(Box::new(handle)),
         Err(e) => {
-            set_error(&format!("app open failed: {e:#}"));
-            return std::ptr::null_mut();
+            set_error(&e.to_string());
+            std::ptr::null_mut()
         }
-    };
-    Box::into_raw(Box::new(RuvioHandle {
-        runtime,
-        app,
-        invoke_lock: std::sync::Mutex::new(()),
-        next_request_id: AtomicU64::new(1),
-        in_flight: Arc::new(Mutex::new(HashMap::new())),
-    }))
+    }
 }
 
 /// Destroy a handle created by `ruvio_create`.
@@ -164,7 +224,7 @@ pub extern "C" fn ruvio_invoke(handle: *mut RuvioHandle, request_json: *const c_
     let result = handle_ref.runtime.block_on(dispatch(handle_ref.app.clone(), &request));
     let payload = match result {
         Ok(value) => value,
-        Err(message) => json!({ "error": message }),
+        Err(e) => json!({ "error": e.to_string() }),
     };
     into_raw_string(payload.to_string())
 }
@@ -221,7 +281,7 @@ pub extern "C" fn ruvio_invoke_async(
         let result = dispatch(app, &request).await;
         let payload = match result {
             Ok(value) => value,
-            Err(message) => json!({ "error": message }),
+            Err(e) => json!({ "error": e.to_string() }),
         };
         in_flight
             .lock()
@@ -262,7 +322,45 @@ pub extern "C" fn ruvio_cancel(handle: *mut RuvioHandle, request_id: u64) -> i32
     }
 }
 
-async fn dispatch(app: Arc<RuvioApp>, request: &Value) -> Result<Value, String> {
+#[uniffi::export]
+impl RuvioHandle {
+    #[uniffi::constructor]
+    pub fn new(config_json: String) -> Result<Arc<Self>, RuvioError> {
+        Ok(Arc::new(open_handle(parse_config(Some(config_json))?)?))
+    }
+
+    pub fn invoke(&self, request_json: String) -> Result<String, RuvioError> {
+        let request: Value = serde_json::from_str(&request_json)
+            .map_err(|e| RuvioError::InvalidRequest(format!("invalid request JSON: {e}")))?;
+        // Same per-handle serialization as `ruvio_invoke`.
+        let _guard = self
+            .invoke_lock
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let value = self.runtime.block_on(dispatch(self.app.clone(), &request))?;
+        Ok(value.to_string())
+    }
+
+    pub async fn invoke_async(&self, request_json: String) -> Result<String, RuvioError> {
+        let request: Value = serde_json::from_str(&request_json)
+            .map_err(|e| RuvioError::InvalidRequest(format!("invalid request JSON: {e}")))?;
+        // Spawn onto the handle-owned runtime; never block the
+        // polling thread. The abort-on-drop guard lives across
+        // the await: dropping this future aborts the task.
+        let task = self.runtime.spawn(dispatch(self.app.clone(), &request));
+        let _guard = AbortOnDrop(task.abort_handle());
+        let joined = task.await;
+        drop(_guard);
+        match joined {
+            Ok(Ok(value)) => Ok(value.to_string()),
+            Ok(Err(e)) => Err(e),
+            Err(e) if e.is_cancelled() => Err(RuvioError::Cancelled),
+            Err(e) => Err(RuvioError::Internal(format!("dispatch task failed: {e}"))),
+        }
+    }
+}
+
+async fn dispatch(app: Arc<RuvioApp>, request: &Value) -> Result<Value, RuvioError> {
     let method = request.get("method").and_then(|m| m.as_str()).unwrap_or("");
     let params = request.get("params").cloned().unwrap_or(Value::Null);
     match method {
@@ -272,25 +370,28 @@ async fn dispatch(app: Arc<RuvioApp>, request: &Value) -> Result<Value, String> 
             "ffi": "ruvio-ffi/0.1",
         })),
         "app_info" => Ok(app.info_json()),
-        "health" => app.health().await.map_err(|e| format!("{e:#}")),
+        "health" => app
+            .health()
+            .await
+            .map_err(|e| RuvioError::Internal(format!("{e:#}"))),
         "auth_load_session" => {
             let session = app.auth_storage.load_session().await;
             Ok(serde_json::to_value(session).unwrap_or(Value::Null))
         }
         "auth_save_session" => {
             let session: ruvio_auth::Session = serde_json::from_value(params)
-                .map_err(|e| format!("invalid session: {e}"))?;
+                .map_err(|e| RuvioError::InvalidRequest(format!("invalid session: {e}")))?;
             app.auth_storage
                 .save_session(&session)
                 .await
-                .map_err(|e| format!("{e:#}"))?;
+                .map_err(|e| RuvioError::Internal(format!("{e:#}")))?;
             Ok(json!({ "saved": true }))
         }
         "auth_clear_session" => {
             app.auth_storage
                 .clear_session()
                 .await
-                .map_err(|e| format!("{e:#}"))?;
+                .map_err(|e| RuvioError::Internal(format!("{e:#}")))?;
             Ok(json!({ "cleared": true }))
         }
         "profiles_state" => {
@@ -307,50 +408,67 @@ async fn dispatch(app: Arc<RuvioApp>, request: &Value) -> Result<Value, String> 
             let text = params
                 .get("text")
                 .and_then(Value::as_str)
-                .ok_or("manifest_parse requires params.text (string)")?;
+                .ok_or_else(|| {
+                    RuvioError::InvalidRequest(
+                        "manifest_parse requires params.text (string)".to_string(),
+                    )
+                })?;
             let manifest = ruvio_plugins::manifest::parse_manifest(text)
-                .map_err(|e| format!("{e:#}"))?;
+                .map_err(|e| RuvioError::Internal(format!("{e:#}")))?;
             Ok(serde_json::to_value(manifest).unwrap_or(Value::Null))
         }
         "kv_put" => {
             let key = params
                 .get("key")
                 .and_then(Value::as_str)
-                .ok_or("kv_put requires params.key (string)")?;
+                .ok_or_else(|| {
+                    RuvioError::InvalidRequest("kv_put requires params.key (string)".to_string())
+                })?;
             let value = params
                 .get("value")
                 .and_then(Value::as_str)
-                .ok_or("kv_put requires params.value (string)")?;
+                .ok_or_else(|| {
+                    RuvioError::InvalidRequest("kv_put requires params.value (string)".to_string())
+                })?;
             app.store
                 .put(key, value)
                 .await
-                .map_err(|e| format!("{e:#}"))?;
+                .map_err(|e| RuvioError::Internal(format!("{e:#}")))?;
             Ok(json!({ "stored": true }))
         }
         "kv_get" => {
             let key = params
                 .get("key")
                 .and_then(Value::as_str)
-                .ok_or("kv_get requires params.key (string)")?;
+                .ok_or_else(|| {
+                    RuvioError::InvalidRequest("kv_get requires params.key (string)".to_string())
+                })?;
             let value = app
                 .store
                 .get(key)
                 .await
-                .map_err(|e| format!("{e:#}"))?;
+                .map_err(|e| RuvioError::Internal(format!("{e:#}")))?;
             Ok(json!({ "value": value }))
         }
         "smoke_delay" => {
             // Diagnostics/smoke: genuinely awaits, so embedders
             // can exercise async completion and cancellation.
+            // On completion it records a marker in kv (used by the
+            // on-device cancellation probe to prove aborted work
+            // never reaches the write); aborted delays never do.
             let ms = params
                 .get("ms")
                 .and_then(Value::as_u64)
                 .unwrap_or(0)
                 .min(120_000);
             tokio::time::sleep(std::time::Duration::from_millis(ms)).await;
+            app.store
+                .put("smoke_delay_done", &ms.to_string())
+                .await
+                .map_err(|e| RuvioError::Internal(format!("{e:#}")))?;
             Ok(json!({ "delayed_ms": ms }))
         }
-        other => Err(format!("unknown method: {other}")),
+        other => Err(RuvioError::UnknownMethod(other.to_string())),
     }
 }
 

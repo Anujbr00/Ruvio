@@ -59,7 +59,7 @@ jobs:
           tool: cargo-ndk
 
       - name: Build ruvio-ffi (x86_64 emulator + arm64-v8a phones)
-        run: cargo ndk -t x86_64 -t arm64-v8a -o ./jniLibs build -p ruvio-ffi --release
+        run: cargo ndk -t x86_64 -t arm64-v8a -o ./jniLibs build -p ruvio-ffi --lib --release
 
       - name: Stage .so into full-flavor jniLibs
         run: |

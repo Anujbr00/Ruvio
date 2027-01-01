@@ -243,3 +243,25 @@ future work.
 - **Risks:** low — `UNKNOWN` is non-final, so the next
   successful check re-annotates; worst case is badges flicker
   to unknown after a transient provider error.
+
+## BL-8 — UniFFI 0.33 Kotlin async cancel does not drop the Rust future promptly (upstream #3009)
+
+- **What:** UniFFI 0.33.0's generated Kotlin async helper
+  (`uniffiRustCallAsync`) uses `suspendCancellableCoroutine`
+  without wiring `invokeOnCancellation` to the FFI cancel
+  function, so a cancelled coroutine's Rust future is freed
+  only when it next completes and resumes; a result that
+  completes in the same instant as cancellation can leak its
+  already-lowered buffer (mozilla/uniffi-rs#3009). The
+  `ruvio-ffi` async export wraps the spawned Tokio task in an
+  abort-on-drop guard; an emulator spike decides whether an
+  explicit `cancel(id)` channel (request-id abort map, per
+  UniFFI's own futures guidance) is also needed. Recorded at
+  UniFFI adoption (post-Phase-5 step 3 follow-up).
+- **Proposed phase:** UniFFI bump — re-check #3009 and the
+  generated cancellation wiring on every version bump; drop
+  workarounds only when upstream propagates coroutine
+  cancellation promptly.
+- **Risks:** low — worst case is one leaked result buffer per
+  cancel/completion race, plus Rust work running to
+  completion after the Kotlin caller stopped waiting.

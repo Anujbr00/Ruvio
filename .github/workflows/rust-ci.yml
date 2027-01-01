@@ -139,10 +139,10 @@ jobs:
           tool: cargo-ndk
 
       - name: Build ruvio-ffi for arm64-v8a
-        run: cargo ndk -t arm64-v8a -o ./jniLibs build -p ruvio-ffi --release
+        run: cargo ndk -t arm64-v8a -o ./jniLibs build -p ruvio-ffi --lib --release
 
       - name: Build ruvio-ffi for x86_64 (emulator)
-        run: cargo ndk -t x86_64 -o ./jniLibs build -p ruvio-ffi --release
+        run: cargo ndk -t x86_64 -o ./jniLibs build -p ruvio-ffi --lib --release
 
       - name: Report library size
         run: ls -lhR jniLibs && du -h jniLibs/arm64-v8a/*.so jniLibs/x86_64/*.so

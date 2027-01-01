@@ -227,6 +227,13 @@ dependencies {
     // FFI smoke test only (RuvioFfiSmokeTest): the app itself does
     // not call Rust yet. @aar carries the Android native libs.
     androidTestImplementation("net.java.dev.jna:jna:5.14.0@aar")
+    // UniFFI generated bindings live in src/full/kotlin (full
+    // flavor only): JNA + coroutines are their runtime deps.
+    // Playstore must stay free of both. (The androidTest JNA
+    // above remains until the smoke test moves to the
+    // generated bindings.)
+    add("fullImplementation", "net.java.dev.jna:jna:5.14.0@aar")
+    add("fullImplementation", libs.kotlinx.coroutines.core)
     debugImplementation("androidx.compose.ui:ui-test-manifest:${libs.versions.composeMultiplatform.get()}")
 }
 

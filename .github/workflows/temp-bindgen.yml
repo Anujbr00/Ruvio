@@ -1,0 +1,43 @@
+name: TEMP bindgen commit-back (delete after UniFFI settles)
+
+on:
+  push:
+    branches: [arena/34f0dc40-ruvio]
+    paths: [".github/workflows/temp-bindgen.yml", "crates/ruvio-ffi/**"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: temp-bindgen
+  cancel-in-progress: false
+
+jobs:
+  bindgen:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build host library (for bindgen --library)
+        run: cargo build -p ruvio-ffi --lib
+
+      - name: Generate Kotlin bindings
+        run: |
+          cargo run --quiet -p ruvio-ffi --bin uniffi-bindgen -- generate --language kotlin --library target/debug/libruvio_ffi.so --out-dir androidApp/src/full/kotlin
+          find androidApp/src/full/kotlin -type f | sort
+
+      - name: Commit bindings + lockfile back if changed
+        run: |
+          git add Cargo.lock androidApp/src/full/kotlin
+          if git diff --cached --quiet; then
+            echo "no changes to commit"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "TEMP: UniFFI Kotlin bindings + Cargo.lock (commit-back)"
+          git push origin HEAD:${{ github.ref_name }}
