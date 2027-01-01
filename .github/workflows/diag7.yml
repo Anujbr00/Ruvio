@@ -12,7 +12,7 @@ jobs:
       - name: cargo test totals + parity diffs
         run: |
           set -uo pipefail
-          cargo test --workspace > /tmp/test.log 2>&1 || true
+          cargo test --workspace --no-fail-fast > /tmp/test.log 2>&1 || true
           echo "result-lines: $(grep -c '^test result' /tmp/test.log || true)"
           P=$(grep -oE "[0-9]+ passed" /tmp/test.log | awk '{s+=$1} END {print s+0}')
           F=$(grep -oE "[0-9]+ failed" /tmp/test.log | awk '{s+=$1} END {print s+0}')
@@ -22,7 +22,7 @@ jobs:
           import json, re
           log = open("/tmp/test.log", encoding="utf-8", errors="replace").read()
           # extract assert messages: "<case>: result mismatch\n  rust: <json>\n  kt:   <json>"
-          pat = re.compile(r"\n\s*(\w[\w-]*): result mismatch\n\s*rust: (.+)\n\s*kt:\s+(.+)\n")
+          pat = re.compile(r"([\w-]+): result mismatch\n\s*rust: (.+)\n\s*kt:\s+(.+)")
           def diff(a, b, path, out, limit=6):
               if len(out) >= limit: return
               if type(a) != type(b):
