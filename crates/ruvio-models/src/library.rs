@@ -202,7 +202,7 @@ pub fn watched_key(media_type: &str, id: &str, season: Option<i64>, episode: Opt
     )
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct WatchProgressEntry {
     #[serde(rename = "contentType")]
     pub content_type: String,

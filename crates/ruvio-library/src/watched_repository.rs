@@ -27,7 +27,8 @@ use std::sync::{Arc, RwLock};
 
 use ruvio_config::Clock;
 use ruvio_models::{
-    MetaDetails, MetaVideo, StoredWatchedPayload, WatchProgressEntry, WatchProgressSource,
+    MetaDetails, MetaVideo, StoredWatchedPayload, WatchedItem, WatchProgressEntry,
+    WatchProgressSource,
 };
 use ruvio_storage::{KeyValueStore, StoreError};
 
@@ -35,7 +36,7 @@ use crate::release_dates::ReleaseContext;
 use crate::watched::{
     is_episodic_type, meta_has_watched_all_main_season_episodes, normalized_marked_at,
     should_restore_watched_payload, to_series_watched_item, watched_item_key, watched_item_keys,
-    WatchedItem, WatchedTrackerHistorySync,
+    WatchedTrackerHistorySync,
 };
 
 /// Errors returned by the repository's async operations.
@@ -617,7 +618,7 @@ impl WatchedRepository {
     /// unavailable episodes never count.
     pub fn calculate_fully_watched_series_state(
         meta: &MetaDetails,
-        ctx: &ReleaseContext,
+        ctx: &ReleaseContext<'_>,
         is_episode_watched: &dyn Fn(&MetaVideo) -> bool,
         is_episode_completed: &dyn Fn(&MetaVideo) -> bool,
     ) -> bool {
@@ -638,7 +639,7 @@ impl WatchedRepository {
         &self,
         token: &ProfileToken,
         meta: &MetaDetails,
-        ctx: &ReleaseContext,
+        ctx: &ReleaseContext<'_>,
         is_episode_completed: &dyn Fn(&MetaVideo) -> bool,
     ) -> WatchedResult<bool> {
         if !is_episodic_type(Some(&meta.media_type)) {
@@ -672,7 +673,7 @@ impl WatchedRepository {
         &self,
         token: &ProfileToken,
         meta: &MetaDetails,
-        ctx: &ReleaseContext,
+        ctx: &ReleaseContext<'_>,
         is_episode_completed: &dyn Fn(&MetaVideo) -> bool,
     ) -> WatchedResult<bool> {
         if !is_episodic_type(Some(&meta.media_type)) {
@@ -887,8 +888,9 @@ mod tests {
         let watched_pred = |ep: &MetaVideo| {
             repo.is_watched("tt-show", "series", ep.season, ep.episode)
         };
-        assert!(!repo
-            .calculate_fully_watched_series_state(&meta3, &ctx(), &watched_pred, &|_| false));
+        assert!(!WatchedRepository::calculate_fully_watched_series_state(
+            &meta3, &ctx(), &watched_pred, &|_| false
+        ));
         repo.mark_watched(&token, &[
             crate::watched::to_episode_watched_item(&meta3, &e1, 0),
             crate::watched::to_episode_watched_item(&meta3, &e2, 0),
