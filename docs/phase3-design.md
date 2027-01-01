@@ -53,6 +53,10 @@ Out of scope (named now so nothing is silently half-ported):
 - **UI**: all Composables, localized label strings, list
   management dialogs, library screen, display-settings screen.
   Continuity returns an action enum; wording stays in the shell.
+  Per direction, **UI design is skipped wholesale in this phase**:
+  UI files are inventoried in §2 only to mark them excluded; no
+  screen or UI-state design is made here. UI is handled
+  separately, later.
 - **Addon events** (`AddonEventDispatcher.library*` on
   save/remove/watch): emitted by a later addons phase; Phase 3
   repositories expose the same mutation points as callbacks-free
@@ -594,6 +598,132 @@ toggle persistence, `LibraryStatusSyncTest` pending-key
 bookkeeping, `WatchProgressRulesTest` repository-adjacent
 cases, `ContinueWatchingEnrichmentCacheTest` stays deferred.
 
+### 6.1 Import-through-repositories test (required gate)
+
+A test that imports **real-shaped Kotlin payloads** through the
+Phase 2 importer and loads them through the new repositories,
+using the correct profile keys (whatever Q1/Appendix A settles —
+the test never hand-copies payloads under repo-chosen keys, so it
+pins importer↔repository key agreement):
+
+- **Location/shape:** `crates/ruvio-library/tests/import_repositories.rs`,
+  run against all three store impls (Memory, JsonFile, SQLite via
+  the existing test harness), repositories constructed over the
+  import target wrapped as in `ruvio-app::open`. Grows per step:
+  watched assertions land step 2, progress step 3, library step 5;
+  it gates completion of each.
+- **Fixture:** a legacy dir with `<prefs_file>.json` files whose
+  root object maps Kotlin prefs keys to payload JSON *strings*
+  (the SharedPreferences shape the importer consumes):
+  - `nuvio_library.json`: `library_payload_1` → `StoredLibraryPayload`
+    (items with Kotlin field names/`encodeDefaults` shape,
+    `pendingUpsertKeys: [{content_id, content_type}]`,
+    `snapshotVersion: 1`) and `library_payload_2` → a different item
+    (profile-isolation control).
+  - `nuvio_watched.json`: `watched_payload_1` → `StoredWatchedPayload`
+    (a movie item, an S1E2 episode item, one compact-timestamp
+    legacy row, `fullyWatchedSeriesKeys: ["series:<id>:-1:-1"]`,
+    `dirtyWatchedKeys`, and a `providerPayloads` entry with a
+    provider item that must survive untouched — Q3).
+  - `nuvio_watch_progress.json`: `watch_progress_payload_1` →
+    `StoredWatchProgressPayload` (in-progress and completed entries,
+    one with an opaque server `progressKey`, `dirtyProgressKeys`,
+    delta cursor fields).
+- **Flow:** `import_legacy_dir` → construct profile-1 (and
+  profile-2) repositories → assert through normal APIs only:
+  library `is_saved`/status/`savedAt` preserved and profile 2 sees
+  only its own item; watched `is_watched` true for the movie and
+  the episode (including via an alias type spelling),
+  fully-watched series true, compact timestamp normalised;
+  progress `progress_for_video`/`resume_entry_for_series`/
+  `continue_watching` correct, dirty keys intact. Then mutate via
+  the repositories (mark watched, upsert progress, toggle library
+  off), **restart** (drop + reopen file/SQLite stores), re-assert,
+  and re-run the importer: repository edits must win (manifest
+  dirty protection) and the toggled-off item must stay deleted.
+  Profile 3 (absent payloads) loads empty. Finally assert the
+  provider watched payload survived a decode→persist→reload cycle
+  byte-for-byte at field level (read back raw via the store in the
+  test — the one deliberate non-API read, guarding Q3), and that
+  legacy source files are byte-identical throughout.
+
+### 6.2 Rust-only repository tests (not execution-compared)
+
+Every test below mirrors the cited Kotlin line(s). Expected
+values are derived from reading Kotlin; the Kotlin is **not
+executed** for these (repository singletons depend on
+Compose/flows/platform, outside the parity harness closure).
+Each such test carries a module comment
+`NOT execution-compared — mirrors <file>:<line>`.
+Execution-compared: **No** for every row.
+
+| Proposed Rust test | Mirrors (Kotlin) | Behaviour |
+|---|---|---|
+| `watched_mark_unmark_toggle_and_batch_timestamp` | `WatchedRepository.kt:757,772,813` | toggle dispatches mark/unmark; one batch timestamp overwrites caller timestamps |
+| `watched_unmark_first_alias_match` | `WatchedRepository.kt:897,910-916`; `WatchedModels.kt:97,103` | unmark removes the first alias key present |
+| `watched_fully_series_ignores_specials_unavailable` | `WatchedRepository.kt:1035`; test `WatchedRepositoryTest.kt:87` | fully-watched needs all released main-season episodes watched-or-completed |
+| `watched_oversized_payload_discarded_and_cleared` | `WatchedRepository.kt:117-118,234-237`; test `WatchedRepositoryTest.kt:18` | >4 Mi chars → empty state, payload overwritten empty on disk |
+| `watched_provider_snapshots_isolated_and_preserved` | `WatchedRepository.kt:723,731-745`; test `WatchedRepositoryTest.kt:244` | provider items never leak into Nuvio source; payload round-trips (§6.1) |
+| `playback_completion_mark_skips_tracker_mirror` | `WatchedRepository.kt:789-794`; test `WatchedRepositoryTest.kt:222` | completion marks carry tracker-skip |
+| `poster_toggle_meta_missing_paths` | `WatchingActions.kt:29` | meta-null / no-released-episodes branches (§4.1) |
+| `episode_toggle_clears_progress_both_directions` | `WatchingActions.kt:95` | mark and unmark both clear the episode's progress |
+| `cw_mark_watched_guards` | `WatchingActions.kt:188,227`; tests `ContinueWatchingMarkWatchedTest.kt:43,54,59` | cloud items never; unaired next-up never; conversions correct |
+| `progress_upsert_thresholds_and_completion` | `WatchProgressRepository.kt:1363,1385` | store gate, placeholder, credits fraction (pure parts also parity, §6) |
+| `progress_completed_upsert_and_cascade` | `WatchProgressRepository.kt:1408,1482`; `WatchingActions.kt:161` | completed→position=duration at upsert; cascade marks watched |
+| `progress_apply_external_only_when_fresher` | `WatchProgressRepository.kt:1225-1232` | stale/equal external rows skipped |
+| `progress_clear_remove_scoping` | `WatchProgressRepository.kt:1241,1245,1280` | video-id clearing vs content/season-scoped removal |
+| `progress_non_active_profile_upsert` | `WatchProgressRepository.kt:1421,1491` | flush for another profile writes that profile's payload |
+| `progress_normalized_94_survives_reload` | `WatchProgressModels.kt:136` | persist→reload keeps 94% (no 94↔100 oscillation) |
+| `library_toggle_pending_keys` | `LibraryLocalState.kt:268,278`; `LibraryRepository.kt:336` | toggle moves keys between pending upsert/delete sets |
+| `library_save_saved_at_and_initial_status` | `LibraryRepository.kt:337-339,365`; `LibraryLocalState.kt:448` | `savedAt=now`, status materialised per `withLocalStatus` |
+| `library_remove_by_id_across_types` | `LibraryLocalState.kt:299` | all type variants removed, per-key pending deletes |
+| `library_automation_once_token_guard` | `LibraryStatusAutomation.kt:22,28`; `LibraryRepository.kt:580` | run-once equals debounced flow result; stale token dropped |
+| `library_profile_switch_discards_stale` | `LibraryLocalState.kt:136` | `beginProfileLoad` generation invalidates prior writes |
+| `cw_preferences_defaults_and_dismissed_keys` | `ContinueWatchingPreferencesRepository.kt:16-31,184,197` | defaults (§4.3); normalisation = trim, drop blanks, strip after `|` |
+| `cw_dismissed_cleared_on_mark_and_completion` | `WatchedRepository.kt:777-779`; `WatchProgressRepository.kt:1459-1461`; `ContinueWatchingPreferencesRepository.kt:184` | episode marks and completed series upserts clear the content's dismissed key |
+| `resume_prompt_lifecycle` | `ResumePromptRepository.kt:14,19,24` | entered/exited-normally/consume semantics |
+
+### 6.3 Saved watched keys — statement and handling
+
+**Do any saved bare `type:id` watched keys exist? No** — not in
+Kotlin-persisted data, and not in anything current Rust persists:
+
+- Kotlin stores watched *items as fields* (`StoredWatchedPayload.items:
+  List<WatchedItem>`, `StoredWatchedPayload.kt:44-56`); map keys are
+  derived on load through `watchedKey`, which always emits
+  `type:id:season:episode` with `-1` per absent coordinate
+  (`WatchingPolicies.kt:21-27`; test expectation
+  `"movie:tt1:-1:-1"`, `WatchedRepositoryTest.kt:70`).
+- Every persisted watched *key set* is also full-format:
+  fully-watched keys are built with `watchedItemKey(type, id)`
+  (`WatchedRepository.kt:1057`), dirty keys are map keys,
+  expanded sibling keys are rebuilt via `watchedItemKey`
+  (`WatchedBadgeBulkResolver.kt:171-175`), and the parsers
+  require ≥4 colon-separated parts with integer tail
+  (`StoredWatchedPayload.kt:207`, `WatchedBadgeBulkResolver.kt:156-166`).
+- Current Rust writes no watched keys anywhere: `watched_key`
+  (`crates/ruvio-models/src/library.rs:121`) is used only
+  in-memory by `ruvio-library` helpers and the `ruvio-sync`
+  merge placeholders (`crates/ruvio-sync/src/engine.rs:184-191`);
+  no repository, fixture or seed data persists watched keys.
+
+**Handling after the format change (step 1, D1):** nothing needs
+migration for genuine Kotlin or current Rust data. Defensively,
+repository load normalises persisted watched key *sets*
+(fully-watched, dirty, extra, expanded): a key that does not
+parse as full-format (last two segments not integers) is treated
+as bare `type:id` — first segment is the type, the remainder
+(colons included, e.g. `tmdb:123`) is the id — and rewritten to
+`type:id:-1:-1` on next persist. Lookup paths generate only
+full-format keys, so normalised sets match immediately. This
+deviates from Kotlin in exactly one hypothetical case (a bare
+key would be *dropped* by Kotlin's compaction,
+`StoredWatchedPayload.kt:120-123`) and only affects data no
+shipped build has ever written. Two lookalike keyspaces are
+**not** watched keys and stay unchanged: library item keys are
+bare `type:id` by design (`LibraryLocalState.kt:455`), and
+progress keys are the `parentMetaId_s{S}e{E}` identity (§4.2).
+
 ## 7. Implementation sequence (after approval, one step at a
 time, report + stop between steps per standing instruction)
 
@@ -627,6 +757,9 @@ untouched, fixtures regenerated only through the parity capture
 workflow (never hand-edited expected values).
 
 ## 8. Decisions requested (defaults proposed — approve or amend)
+
+Full options, supporting Kotlin lines and data-risk analysis for
+each question: Appendix A.
 
 - **Q1 (storage keys).** Repositories store payloads under
   `profile_scoped_key("<base>", profile_id)` with bases
@@ -664,3 +797,181 @@ No sync implementation, no provider adapters, no metadata
 fetching, no UI, no addon events, no new dependencies, no
 Kotlin changes, no Phase 4+ modules. Release blockers RB-1/RB-2
 are recorded, not solved, by this phase.
+
+## Appendix A — Q1–Q6 evidence
+
+Each decision: options, proposed default, supporting Kotlin
+lines, and risk to existing/imported data.
+
+### Q1 — Storage payload keys vs importer-produced keys
+
+**Facts.** Kotlin keys: `library_payload_<id>`
+(`LibraryStorage.android.kt:7-8`), `watched_payload_<id>`
+(`WatchedStorage.android.kt:7-8`), `watch_progress_payload_<id>`
+(`WatchProgressStorage.android.kt:7-8,17`), CW preferences via
+`ProfileScopedKey.of("continue_watching_preferences_payload")`
+(`ContinueWatchingPreferencesStorage.android.kt:18`;
+`ProfileScopedKey.kt:7-8`). The Phase 2 importer writes dest
+keys as `"{prefix}{key}"` (`migration.rs:773`) with prefixes
+`library_` / `watched_` / `watch_progress_` (`migration.rs:250,269,270`),
+so imported payloads land at `library_library_payload_<id>`,
+`watched_watched_payload_<id>`,
+`watch_progress_watch_progress_payload_<id>`. CW-preferences and
+resume-prompt files are currently **unmapped**
+(`migration.rs:277,282,289`) — not imported at all today.
+
+- **A. Repositories adopt importer-produced keys as canonical**
+  (double-prefixed for the three mapped stores; add `""`-prefix
+  mappings for CW prefs/resume prompt when steps 2–4 land, giving
+  them exact Kotlin keys). *Proposed default.*
+- **B. Clean repo keys + one-time adoption copy** from the
+  importer keys on first load. Cleaner names; creates two copies
+  that diverge — importer reruns keep rewriting the legacy copy
+  (then ignored), source changes stop propagating after adoption,
+  and a payload-key wipe could resurrect the legacy copy.
+- **C. Change importer prefixes to `""`** so fresh imports land
+  on clean keys (+ B-style fallback for already-imported data).
+  Cleanest end state, but edits shipped Phase 2 code, strands
+  existing double-prefixed keys as manifest-foreign (reruns
+  never clean them), and still needs the fallback — most moving
+  parts for a cosmetic win.
+
+**Data risk:** A — none (reads exactly where the importer wrote;
+manifest ownership and repository writes share one key, so
+tombstones/dirty-hash protection compose). B — medium
+(dual-copy divergence, §6.1 restart+rerun assertions exist
+precisely to catch this). C — medium-high for existing dev
+installs (orphaned keys) unless the fallback is permanent.
+
+### Q2 — `todayIsoDate` / timezone handling
+
+**Facts.** `todayIsoDate()` is the *local* date
+(`CurrentDateProvider.android.kt:7`, system zone at :9-15).
+Released-by checks use exact instants (date-only = UTC midnight,
+zoned = exact, naive = viewer zone), and only `daysUntil…`
+consumes `todayIsoDate`
+(`EpisodeReleaseDateParser.kt:48-63`; `WatchingPolicies.kt:76-84,86-126,128-133`).
+Kotlin itself injects the conversion: `localDateAtEpochMs`
+defaults to the platform expect object
+(`EpisodeReleaseDateParser.kt:17-20,55-63`;
+`EpisodeReleaseDatePlatform.kt:3-7`). `localStartOfDayEpochMs`
+has **no consumers** in commonMain today.
+
+- **A (proposed).** Mirror Kotlin: composition root injects
+  `todayIsoDate` + `localDateAt(epochMs)` (shell timezone,
+  DST-correct) next to the `Clock`; pure functions take both as
+  parameters exactly as Kotlin signatures do; tests inject UTC.
+  `localStartOfDayEpochMs` deferred until a consumer exists.
+- **B. UTC-only in core.** No tz plumbing; `daysUntil` rollover
+  window and zoned-timestamp local dates can differ by one day
+  near local midnight (release-day surfacing off by a day).
+- **C. `chrono-tz` in core.** Exact zone names/DST, but a new
+  dependency plus tz-data upkeep, and the shell must still
+  supply the correct zone.
+
+**Data risk:** none under any option — dates are recomputed per
+call, nothing date-derived is persisted. Risk is behavioural
+parity only (B), or dependency weight (C).
+
+### Q3 — Provider sources (Trakt/SimKL/MDBList) in Phase 3
+
+**Facts.** Kotlin's default source is **TRAKT**, not Nuvio
+(`TrackingSources.kt:27-28`), with unauthenticated fallback to
+`NUVIO_SYNC` (`TrackingSources.kt:41-49`). Projection is a pure
+either/or (`WatchProgressSourceProjection.kt:5-13`); watched
+state is per-source maps/sets
+(`WatchedRepository.kt:723,731-745`;
+`StoredWatchedPayload.kt:34-56` provider payloads).
+
+- **A (proposed).** Nuvio source active only; provider payload
+  shapes carried and round-tripped untouched; port the pure
+  `effectiveWatchProgressSource` fallback so Phase 4 flips one
+  switch. Provider *data already in an imported payload* stays
+  invisible until its provider phase — preserved, not lost.
+- **B. A + project imported provider snapshots** (selectable
+  source over static payloads, no refresh). More faithful to
+  imported Trakt-era data; adds source-selection state now for
+  data no Phase 3 code can refresh.
+- **C. Implement providers now.** Rejected: needs auth/provider
+  phases (4/6), outside Phase 3 scope.
+
+**Data risk:** A/B zero *if* payload structs include every
+provider field — the one real hazard is serde decode→encode
+dropping omitted fields on first persist, which is why §6.1
+asserts provider-payload round-trip. C's risk is scope, not data.
+
+### Q4 — Continue-watching enrichment cache & metadata projection
+
+**Facts.** The cache is a derived snapshot store keyed by
+profile+source (`ContinueWatchingEnrichmentCache.kt:79,210-219`),
+written only after meta enrichment (`saveSnapshots` generation
+guard, :107+; callers `HomeScreen.kt:396,407,2111,2116`, readers
+`CalendarRepository.kt:144-147`), and cleared on profile/source
+change (`WatchProgressRepository.kt:455`). Its prefs file is
+unmapped in the importer today (`migration.rs:281`), so legacy
+cache data is not imported regardless.
+
+- **A (proposed).** Defer cache + metadata projection to Phase 4
+  (they are only meaningful once meta fetching exists); CW
+  projection uses stored entry fields.
+- **B. Port the storage-only cache now.** Possible (pure
+  get/save/invalidate + generation), but nothing in Phase 3
+  computes or displays its contents (UI + home/calendar are
+  later), so it would store imported snapshots nobody reads.
+- **C. Drop permanently.** Phase 4 recomputes from
+  progress+watched; loses only the cold-start shortcut.
+
+**Data risk:** A/C — none to user data (cache is derivable from
+progress/watched/meta; worst case CW enriches on first Phase 4
+run). B — stale-snapshot risk if any invalidation path is
+missed (deleted progress resurrecting as next-up cards).
+
+### Q5 — Localized action labels
+
+**Facts.** `decideSeriesPrimaryAction` embeds a ready-made
+`label: String` (`WatchingModels.kt:50`, built at
+`SeriesContinuity.kt:204,472-484`) via Compose-resource-backed
+helpers (`LocalizedUiText.kt:100-127`: `getString(Res.string…)`
+with English `resourceString` fallbacks). Labels are computed
+on demand and never persisted.
+
+- **A (proposed).** Core returns action kind
+  (Play/Resume/UpNext/WatchAgain) + episode + resume position;
+  wording is shell/UI. Parity fixtures compare non-label fields
+  (documented exclusion, same pattern as subtitles).
+- **B. English label strings in core.** Fixtures could compare
+  labels, but core then owns copy that the shell must override
+  per-locale — duplication and drift risk.
+- **C. Resource keys in core.** Middle ground; still couples
+  core to UI resource naming for zero behavioural gain.
+
+**Data risk:** none under any option (nothing persisted).
+Risk is parity coverage (A excludes label text) vs duplication
+(B/C).
+
+### Q6 — Library display settings (pure functions vs repository)
+
+**Facts.** Pure sort/projection/codec functions
+(`LibraryDisplaySettings.kt:125,133,143,188,198,312,322`) sit
+above a `StateFlow` repository object (:40, load :89, persist
+:94) backed by `nuvio_library_display_settings` /
+`library_display_settings_payload_<id>`
+(`LibraryDisplaySettingsStorage.android.kt:7-9,17-23`). The
+importer already maps that file (`migration.rs:249`), landing
+the payload at `library_library_display_settings_payload_<id>`
+(Q1). Per direction, UI is skipped wholesale this phase.
+
+- **A (proposed).** Port the pure functions now (parity
+  `library/sort-*`); repository/state deferred with the later
+  UI work. Imported settings payload stays untouched at its
+  importer key until then — nothing overwrites it.
+- **B. Port the repository too** (RwLock state, setters,
+  persist). Small and pattern-consistent, but it is UI state
+  with no UI consumer in this phase.
+- **C. Defer everything** including sorting. Loses parity
+  coverage for sorting that is pure and testable today.
+
+**Data risk:** cosmetic only (layout/sort/filter prefs).
+A — none. B — if it read a clean key instead of the Q1 importer
+key, imported settings would silently reset to defaults
+(annoying, not destructive). C — none.
