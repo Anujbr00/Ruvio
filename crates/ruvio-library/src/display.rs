@@ -2,7 +2,7 @@
 //! pure parts of `features/library/LibraryDisplaySettings.kt`
 //! (approved Q6-A). The Flow-backed repository is deferred with the UI.
 
-use ruvio_models::{LibraryItem, LibrarySection, LibrarySourceMode};
+use ruvio_models::{LibraryItem, LibrarySection, LibrarySourceMode, TrackingListStatus};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::collections::BTreeMap;

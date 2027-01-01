@@ -885,15 +885,6 @@ mod tests {
         );
     }
 
-    fn seeded_item(repo: &LibraryRepository, token: &LibraryProfileToken, id: &str, media_type: &str, status: TrackingListStatus, stamp: i64) {
-        let mut item = litem(id, media_type);
-        item.status = Some(status);
-        item.status_updated_at_epoch_ms = stamp;
-        // save() is sync in effect here via block_on-free path: tests
-        // call this from async contexts through save().await instead.
-        let _ = (repo, token, item);
-    }
-
     // NOT execution-compared — ★ statusUpdatedAt + 1ms tie-break
     // (LibraryStatusRules.change): activity exactly at the stored
     // stamp, WATCHING -> COMPLETED, stamps lastActivity + 1.
@@ -1103,11 +1094,10 @@ mod tests {
 
         let token = repo.token();
         let item = litem("tt-a", "movie");
-        for result in [
-            repo.save(&token, &item).await.map(|_| ()),
-        ] {
-            assert!(matches!(result, Err(LibraryError::PayloadUnreadable(_))), "{result:?}");
-        }
+        assert!(matches!(
+            repo.save(&token, &item).await,
+            Err(LibraryError::PayloadUnreadable(_))
+        ));
         assert!(matches!(
             repo.toggle_saved(&token, &item, &[], &[], &BTreeSet::new()).await,
             Err(LibraryError::PayloadUnreadable(_))
@@ -1202,7 +1192,6 @@ mod tests {
         repo.ensure_loaded().await.expect("load p1");
         assert!(repo.is_saved("tt-p1", Some("movie")));
         assert!(!repo.is_saved("tt-p2", Some("movie")));
-        let p2_before = store.get(&library_payload_key(2)).await.unwrap().expect("p2 raw");
 
         let token2 = repo.on_profile_changed(2).await.expect("switch p2");
         assert!(repo.is_saved("tt-p2", Some("movie")));

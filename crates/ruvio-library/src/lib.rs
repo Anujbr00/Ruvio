@@ -40,6 +40,7 @@ pub use continuity::*;
 pub use continue_watching::*;
 pub use continue_watching_preferences::*;
 pub use display::*;
+pub use library_repository::*;
 pub use library_rules::*;
 pub use policies::*;
 pub use progress::*;
