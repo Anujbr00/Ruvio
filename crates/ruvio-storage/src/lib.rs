@@ -32,10 +32,11 @@ pub mod sqlite_store;
 pub use migration::{
     assert_sync_allowed, assert_sync_allowed_for_platform, import_legacy_dir,
     import_ruvio_kv_file, is_secret_key, legacy_data_present,
-    read_migration_state, run_one_time_secret_kv_scrub, write_migration_state,
-    MigrationError, MigrationReport, MigrationState, SecretKvScrubReport,
-    StoreMapping, StoreTarget, DROPPABLE_STORES, MIGRATION_MANIFEST_KEY,
-    MIGRATION_SALT_KEY, MIGRATION_STATE_KEY, RUVIO_KV_STORE, SECRET_KV_SCRUB_V1_KEY,
+    read_migration_state, run_one_time_secret_kv_scrub, run_one_time_secret_kv_scrub_v2,
+    write_migration_state, MigrationError, MigrationReport, MigrationState,
+    SecretKvScrubReport, StoreMapping, StoreTarget, DROPPABLE_STORES,
+    MIGRATION_MANIFEST_KEY, MIGRATION_SALT_KEY, MIGRATION_STATE_KEY, RUVIO_KV_STORE,
+    SECRET_KV_SCRUB_V1_KEY, SECRET_KV_SCRUB_V2_KEY,
     SECRET_MARKER_PREFIX, SECRET_REF_KEY, STORE_MAPPINGS, UNMAPPED_STORES,
 };
 pub use rehydrate::{stitch_value_text, RehydratingStore};
@@ -240,6 +241,55 @@ pub async fn clear_tmdb_api_key(secure: &dyn SecureStore, profile_id: i64) -> St
         .await
 }
 
+/// Normalized debrid provider ids whose per-profile SecureStore
+/// entries exist. Storage cannot depend on `ruvio-models`, so the
+/// closed registry ids are spelled out (mirrors
+/// `ruvio-debrid::settings::normalize_provider_id` output).
+const DEBRID_PROVIDER_IDS: [&str; 3] = ["torbox", "premiumize", "realdebrid"];
+
+/// SecureStore base key (unscoped) for a normalized provider's API
+/// key — the torbox/realdebrid special cases plus the generic
+/// fallback, mirroring `ruvio-debrid::settings`.
+fn debrid_api_key_base_key(normalized: &str) -> String {
+    match normalized {
+        "torbox" => "debrid_torbox_api_key".to_string(),
+        "realdebrid" => "debrid_real_debrid_api_key".to_string(),
+        other => format!("debrid_{other}_api_key"),
+    }
+}
+
+/// Remove profile `<pid>`'s debrid credentials from the
+/// SecureStore: every registered provider's API key
+/// (`debrid_torbox_api_key_<pid>`, `debrid_premiumize_api_key_<pid>`,
+/// `debrid_real_debrid_api_key_<pid>`) and every pending
+/// device-authorization payload
+/// (`debrid_pending_device_authorization_<provider>_<pid>`).
+///
+/// Called on profile deletion (alongside [`clear_tmdb_api_key`]),
+/// so a deleted profile's personal provider keys and in-flight
+/// sign-in sessions do not persist on the device or get inherited
+/// by a reused profile index. Account wipe uses
+/// [`LocalAccountDataCleaner::wipe_debrid_api_keys`] for every
+/// profile index.
+pub async fn clear_debrid_profile_secrets(
+    secure: &dyn SecureStore,
+    profile_id: i64,
+) -> StoreResult<()> {
+    let pid = profile_id.to_string();
+    for provider in DEBRID_PROVIDER_IDS {
+        secure
+            .remove(&profile_scoped_key(&debrid_api_key_base_key(provider), &pid))
+            .await?;
+        secure
+            .remove(&profile_scoped_key(
+                &format!("debrid_pending_device_authorization_{provider}"),
+                &pid,
+            ))
+            .await?;
+    }
+    Ok(())
+}
+
 /// Ports `core/storage/LocalAccountDataCleaner`: wipe every account-scoped
 /// store on sign-out / lost session. Callers pass the stores they own; the
 /// cleaner only knows key prefixes, exactly like the Kotlin object.
@@ -272,6 +322,21 @@ impl LocalAccountDataCleaner {
     ) -> anyhow::Result<usize> {
         for profile_id in profile_ids {
             clear_tmdb_api_key(secure, *profile_id).await?;
+        }
+        Ok(profile_ids.len())
+    }
+
+    /// Clear every listed profile's debrid API keys and pending
+    /// device-authorization payloads from the SecureStore (see
+    /// [`clear_debrid_profile_secrets`]). Returns how many ids
+    /// were processed.
+    pub async fn wipe_debrid_api_keys(
+        &self,
+        secure: &dyn SecureStore,
+        profile_ids: &[i64],
+    ) -> anyhow::Result<usize> {
+        for profile_id in profile_ids {
+            clear_debrid_profile_secrets(secure, *profile_id).await?;
         }
         Ok(profile_ids.len())
     }
@@ -344,5 +409,98 @@ mod tests {
         assert!(secure.get("tmdb_api_key_1").await.unwrap().is_none());
         assert!(secure.get("tmdb_api_key_2").await.unwrap().is_none());
         assert_eq!(secure.get("tmdb_api_key_3").await.unwrap().as_deref(), Some("k3"));
+    }
+
+    const DEBRID_SECURE_KEYS: [&str; 6] = [
+        "debrid_torbox_api_key",
+        "debrid_premiumize_api_key",
+        "debrid_real_debrid_api_key",
+        "debrid_pending_device_authorization_torbox",
+        "debrid_pending_device_authorization_premiumize",
+        "debrid_pending_device_authorization_realdebrid",
+    ];
+
+    #[tokio::test]
+    async fn clear_debrid_profile_secrets_only_removes_that_profile() {
+        let secure = InMemorySecureStore::default();
+        for base in DEBRID_SECURE_KEYS {
+            for pid in [1, 2] {
+                secure
+                    .put(&profile_scoped_key(base, &pid.to_string()), "v")
+                    .await
+                    .unwrap();
+            }
+        }
+        secure.put("supabase_session", "s").await.unwrap();
+
+        clear_debrid_profile_secrets(&secure, 1).await.unwrap();
+
+        for base in DEBRID_SECURE_KEYS {
+            assert!(
+                secure.get(&profile_scoped_key(base, "1")).await.unwrap().is_none(),
+                "{base}_1 must be cleared"
+            );
+            assert_eq!(
+                secure.get(&profile_scoped_key(base, "2")).await.unwrap().as_deref(),
+                Some("v"),
+                "{base}_2 must survive"
+            );
+        }
+        assert_eq!(
+            secure.get("supabase_session").await.unwrap().as_deref(),
+            Some("s")
+        );
+    }
+
+    #[tokio::test]
+    async fn account_wipe_clears_debrid_secrets_for_listed_profiles_only() {
+        let secure = InMemorySecureStore::default();
+        for pid in [1, 2, 3] {
+            secure
+                .put(
+                    &profile_scoped_key("debrid_torbox_api_key", &pid.to_string()),
+                    "k",
+                )
+                .await
+                .unwrap();
+            secure
+                .put(
+                    &profile_scoped_key(
+                        "debrid_pending_device_authorization_torbox",
+                        &pid.to_string(),
+                    ),
+                    "p",
+                )
+                .await
+                .unwrap();
+        }
+        let cleared = LocalAccountDataCleaner::new()
+            .wipe_debrid_api_keys(&secure, &[1, 2])
+            .await
+            .unwrap();
+        assert_eq!(cleared, 2);
+        for pid in [1, 2] {
+            assert!(secure
+                .get(&profile_scoped_key("debrid_torbox_api_key", &pid.to_string()))
+                .await
+                .unwrap()
+                .is_none());
+            assert!(secure
+                .get(&profile_scoped_key(
+                    "debrid_pending_device_authorization_torbox",
+                    &pid.to_string()
+                ))
+                .await
+                .unwrap()
+                .is_none());
+        }
+        assert_eq!(
+            secure
+                .get(&profile_scoped_key("debrid_torbox_api_key", "3"))
+                .await
+                .unwrap()
+                .as_deref(),
+            Some("k")
+        );
     }
 }

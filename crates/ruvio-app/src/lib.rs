@@ -280,6 +280,22 @@ impl RuvioApp {
                 "startup secret scrub removed plaintext from kv"
             );
         }
+        // V2 pass (step-2 acceptance check): the deleted
+        // whole-snapshot debrid blob held plaintext API keys
+        // under a non-secret-classified key, so v1 never touched
+        // it — including on installs that already ran v1. Extract
+        // keys to the SecureStore and delete the blob.
+        let blob_scrub = ruvio_storage::run_one_time_secret_kv_scrub_v2(
+            raw_store.as_ref(),
+            secure.as_ref(),
+        )
+        .await?;
+        if blob_scrub.scrubbed_keys > 0 {
+            tracing::info!(
+                scrubbed_keys = blob_scrub.scrubbed_keys,
+                "startup debrid blob scrub removed plaintext from kv"
+            );
+        }
         let store = raw_store;
 
         // Normal-API reads go through RehydratingStore so secret value
@@ -303,6 +319,12 @@ impl RuvioApp {
                     (1..=ruvio_models::MAX_PROFILES as i64).collect();
                 LocalAccountDataCleaner::new()
                     .wipe_tmdb_api_keys(secure.as_ref(), &tmdb_profile_ids)
+                    .await?;
+                // Phase 5 step 3 acceptance check: account wipe
+                // also clears every profile's debrid API keys and
+                // pending device-authorization payloads.
+                LocalAccountDataCleaner::new()
+                    .wipe_debrid_api_keys(secure.as_ref(), &tmdb_profile_ids)
                     .await?;
                 Ok(())
             }

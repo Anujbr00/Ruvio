@@ -117,6 +117,14 @@ pub const RUVIO_KV_STORE: &str = "ruvio-kv";
 /// and its own one-time pass; v1 never reruns.
 pub const SECRET_KV_SCRUB_V1_KEY: &str = "__ruvio_secret_kv_scrub_v1__";
 
+/// v2 marker: the deleted whole-snapshot debrid blob (`debrid_settings`,
+/// Phase 5 step 2 acceptance check). The blob's own key is not
+/// secret-classified, so v1 never considered it — yet it serialized
+/// provider API keys into kv. Installs that already ran v1 carry the
+/// v1 marker but still hold the blob, hence a separate v2 pass:
+/// extract keys to the SecureStore, delete the blob, mark v2 last.
+pub const SECRET_KV_SCRUB_V2_KEY: &str = "__ruvio_secret_kv_scrub_v2__";
+
 /// Persisted migration state. `NotStarted` is never written — it is
 /// what an absent state key reads as (fresh install / never attempted).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1001,6 +1009,153 @@ pub async fn run_one_time_secret_kv_scrub(
     })
 }
 
+/// Whole-snapshot debrid settings blob kv keys (deleted in Phase 5
+/// step 2): the Rust-native identity shape (`debrid_settings`, the
+/// removed `save_debrid_settings` helper) and the importer-prefixed
+/// shape (`settings_debrid_settings`).
+const DEBRID_BLOB_KEYS: &[&str] = &["debrid_settings", "settings_debrid_settings"];
+
+/// Normalize a provider id the way `ruvio-debrid::settings` does
+/// (registered ids canonicalize; anything else is trimmed,
+/// lowercased, runs of `[^a-z0-9_]` collapsed to one `_`). Storage
+/// cannot depend on the debrid crate, so the registered-id
+/// canonicalization is spelled out here (torbox/premiumize/
+/// realdebrid — the same closed registry the settings repository
+/// canonicalizes through).
+fn normalize_debrid_provider_id(provider_id: &str) -> String {
+    let trimmed = provider_id.trim();
+    for known in ["torbox", "premiumize", "realdebrid"] {
+        if trimmed.eq_ignore_ascii_case(known) {
+            return known.to_string();
+        }
+    }
+    let mut out = String::new();
+    let mut in_run = false;
+    for ch in trimmed.to_lowercase().chars() {
+        if ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '_' {
+            out.push(ch);
+            in_run = false;
+        } else if !in_run {
+            out.push('_');
+            in_run = true;
+        }
+    }
+    out
+}
+
+/// SecureStore base key (unscoped) for a provider API key: the
+/// torbox/realdebrid special cases from
+/// `ruvio-debrid::settings::provider_api_key_base_key`, generic
+/// fallback otherwise. Callers append the profile scope.
+fn debrid_api_key_base_key(normalized: &str) -> String {
+    match normalized {
+        "torbox" => "debrid_torbox_api_key".to_string(),
+        "realdebrid" => "debrid_real_debrid_api_key".to_string(),
+        other => format!("debrid_{other}_api_key"),
+    }
+}
+
+/// Extract `(provider_id, api_key)` pairs from a deleted
+/// whole-snapshot debrid blob (`DebridSettings` JSON:
+/// `provider_api_keys` map). Tolerant: non-JSON or shapeless blobs
+/// yield no pairs (the caller still deletes the blob — stranded
+/// plaintext is worse than unrecoverable keys).
+fn extract_debrid_blob_keys(blob_text: &str) -> Vec<(String, String)> {
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(blob_text) else {
+        return Vec::new();
+    };
+    let Some(map) = value.get("provider_api_keys").and_then(|v| v.as_object()) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for (provider_id, key_value) in map {
+        if let Some(key) = key_value.as_str() {
+            let key = key.trim();
+            if !key.is_empty() {
+                out.push((provider_id.clone(), key.to_string()));
+            }
+        }
+    }
+    out
+}
+
+/// One-time v2 startup scrub: the deleted whole-snapshot debrid
+/// blob (see [`SECRET_KV_SCRUB_V2_KEY`]). Runs independently of the
+/// v1 pass so installs that already completed v1 (marker present)
+/// still get scrubbed. Composition roots call this at open, on the
+/// **base** kv store, right after [`run_one_time_secret_kv_scrub`].
+///
+/// The removed blob helper was profile-agnostic (a single global
+/// `debrid_settings` entry), so extracted keys land under profile
+/// index 1 — the default/first profile every install starts with —
+/// and only where no SecureStore value exists yet (an existing
+/// value wins; the blob copy is deleted either way). Tombstoned
+/// blob keys are deleted without extracting. The blob entry is
+/// removed from the migration manifest when manifested, the v2
+/// marker is written last, and the report carries counts only.
+pub async fn run_one_time_secret_kv_scrub_v2(
+    target: &dyn KeyValueStore,
+    secure: &dyn SecureStore,
+) -> StoreResult<SecretKvScrubReport> {
+    if target.get(SECRET_KV_SCRUB_V2_KEY).await?.is_some() {
+        return Ok(SecretKvScrubReport {
+            already_ran: true,
+            scrubbed_keys: 0,
+        });
+    }
+
+    let mut manifest = load_manifest(target).await?;
+    let mut tombstoned_dest: HashSet<String> = HashSet::new();
+    for entry in manifest.stores.values() {
+        tombstoned_dest.extend(entry.deleted_kv.iter().cloned());
+    }
+
+    let mut scrubbed_keys = 0usize;
+    let mut manifest_changed = false;
+    for blob_key in DEBRID_BLOB_KEYS.iter().copied() {
+        let Some(kv_text) = target.get(blob_key).await? else {
+            continue;
+        };
+        if !tombstoned_dest.contains(blob_key) {
+            // Stitch first: a blob that passed through the importer
+            // may carry inline secret markers instead of plaintext.
+            let stitched = crate::stitch_value_text(&kv_text, secure).await?;
+            for (provider_id, api_key) in extract_debrid_blob_keys(&stitched) {
+                let normalized = normalize_debrid_provider_id(&provider_id);
+                if normalized.is_empty() {
+                    continue;
+                }
+                let base = debrid_api_key_base_key(&normalized);
+                let dest_key = crate::profile_scoped_key(&base, "1");
+                if secure.get(&dest_key).await?.is_none() {
+                    secure.put(&dest_key, &api_key).await?;
+                }
+            }
+        }
+        target.remove(blob_key).await?;
+        scrubbed_keys += 1;
+        for entry in manifest.stores.values_mut() {
+            if entry.kv.remove(blob_key).is_some() {
+                manifest_changed = true;
+            }
+        }
+    }
+    if manifest_changed {
+        save_manifest(target, &manifest).await?;
+    }
+
+    // Marker last: any earlier failure reruns the whole (idempotent) pass.
+    target.put(SECRET_KV_SCRUB_V2_KEY, "complete").await?;
+    tracing::info!(
+        scrubbed_keys,
+        "one-time debrid blob scrub complete"
+    );
+    Ok(SecretKvScrubReport {
+        already_ran: false,
+        scrubbed_keys,
+    })
+}
+
 /// One planned destination write (kv xor SecureStore). Plans are built
 /// purely from the parsed source document, then applied with manifest
 /// reconciliation (see module docs).
@@ -1721,5 +1876,142 @@ mod scrub_tests {
         assert_eq!(report.scrubbed_keys, 1);
         assert!(secure.get(SRC).await.unwrap().is_none());
         assert!(target.get(&dest()).await.unwrap().is_none());
+    }
+
+    const BLOB: &str = r#"{"enabled":true,"provider_api_keys":{"torbox":"TB-BLOB-KEY","premiumize":"PM-BLOB-KEY","realdebrid":"RD-BLOB-KEY"},"preferred_resolver_provider_id":"torbox"}"#;
+
+    /// V2 blob scrub (step-2 acceptance check): an install that
+    /// already ran v1 (v1 marker present) still holds the deleted
+    /// whole-snapshot blob with plaintext API keys. The v2 pass
+    /// moves the keys to the SecureStore under profile-1 names,
+    /// deletes the blob, and sets its own marker.
+    #[tokio::test]
+    async fn blob_scrub_moves_keys_even_when_v1_marker_preset() {
+        let target = MemoryStore::new();
+        let secure = InMemorySecureStore::default();
+        target.put(SECRET_KV_SCRUB_V1_KEY, "complete").await.unwrap();
+        target.put("debrid_settings", BLOB).await.unwrap();
+
+        let report = run_one_time_secret_kv_scrub_v2(&target, &secure)
+            .await
+            .unwrap();
+        assert!(!report.already_ran);
+        assert_eq!(report.scrubbed_keys, 1);
+        assert_eq!(
+            secure.get("debrid_torbox_api_key_1").await.unwrap().as_deref(),
+            Some("TB-BLOB-KEY")
+        );
+        assert_eq!(
+            secure.get("debrid_premiumize_api_key_1").await.unwrap().as_deref(),
+            Some("PM-BLOB-KEY")
+        );
+        assert_eq!(
+            secure.get("debrid_real_debrid_api_key_1").await.unwrap().as_deref(),
+            Some("RD-BLOB-KEY")
+        );
+        assert!(
+            target.get("debrid_settings").await.unwrap().is_none(),
+            "blob plaintext must be gone"
+        );
+        assert_eq!(
+            target.get(SECRET_KV_SCRUB_V2_KEY).await.unwrap().as_deref(),
+            Some("complete")
+        );
+
+        let report2 = run_one_time_secret_kv_scrub_v2(&target, &secure)
+            .await
+            .unwrap();
+        assert!(report2.already_ran);
+        assert_eq!(report2.scrubbed_keys, 0);
+    }
+
+    /// V2 blob scrub: an existing SecureStore value wins over the
+    /// blob copy; the blob is still deleted.
+    #[tokio::test]
+    async fn blob_scrub_existing_secure_key_wins() {
+        let target = MemoryStore::new();
+        let secure = InMemorySecureStore::default();
+        target.put("debrid_settings", BLOB).await.unwrap();
+        secure
+            .put("debrid_torbox_api_key_1", "EXISTING-TB")
+            .await
+            .unwrap();
+
+        let report = run_one_time_secret_kv_scrub_v2(&target, &secure)
+            .await
+            .unwrap();
+        assert_eq!(report.scrubbed_keys, 1);
+        assert_eq!(
+            secure.get("debrid_torbox_api_key_1").await.unwrap().as_deref(),
+            Some("EXISTING-TB")
+        );
+        assert_eq!(
+            secure.get("debrid_premiumize_api_key_1").await.unwrap().as_deref(),
+            Some("PM-BLOB-KEY")
+        );
+        assert!(target.get("debrid_settings").await.unwrap().is_none());
+    }
+
+    /// V2 blob scrub: the importer-prefixed blob shape
+    /// (`settings_debrid_settings`) is scrubbed too.
+    #[tokio::test]
+    async fn blob_scrub_importer_prefixed_shape() {
+        let target = MemoryStore::new();
+        let secure = InMemorySecureStore::default();
+        target.put("settings_debrid_settings", BLOB).await.unwrap();
+
+        let report = run_one_time_secret_kv_scrub_v2(&target, &secure)
+            .await
+            .unwrap();
+        assert_eq!(report.scrubbed_keys, 1);
+        assert_eq!(
+            secure.get("debrid_torbox_api_key_1").await.unwrap().as_deref(),
+            Some("TB-BLOB-KEY")
+        );
+        assert!(target.get("settings_debrid_settings").await.unwrap().is_none());
+    }
+
+    /// V2 blob scrub: a malformed blob is deleted without
+    /// extracting anything (unrecoverable, but plaintext must not
+    /// be stranded), and the marker still lands.
+    #[tokio::test]
+    async fn blob_scrub_malformed_blob_deleted() {
+        let target = MemoryStore::new();
+        let secure = InMemorySecureStore::default();
+        target.put("debrid_settings", "not json at all").await.unwrap();
+
+        let report = run_one_time_secret_kv_scrub_v2(&target, &secure)
+            .await
+            .unwrap();
+        assert_eq!(report.scrubbed_keys, 1);
+        assert!(secure.get("debrid_torbox_api_key_1").await.unwrap().is_none());
+        assert!(target.get("debrid_settings").await.unwrap().is_none());
+        assert_eq!(
+            target.get(SECRET_KV_SCRUB_V2_KEY).await.unwrap().as_deref(),
+            Some("complete")
+        );
+    }
+
+    /// V2 blob scrub: a tombstoned blob key is deleted without
+    /// extracting keys into the SecureStore.
+    #[tokio::test]
+    async fn blob_scrub_tombstone_deletes_without_extracting() {
+        let target = MemoryStore::new();
+        let secure = InMemorySecureStore::default();
+        target.put("debrid_settings", BLOB).await.unwrap();
+
+        let mut entry = StoreManifest {
+            prefix: String::new(),
+            ..Default::default()
+        };
+        entry.deleted_kv.insert("debrid_settings".to_string());
+        save_manifest(&target, &manifest_with(entry)).await.unwrap();
+
+        let report = run_one_time_secret_kv_scrub_v2(&target, &secure)
+            .await
+            .unwrap();
+        assert_eq!(report.scrubbed_keys, 1);
+        assert!(secure.get("debrid_torbox_api_key_1").await.unwrap().is_none());
+        assert!(target.get("debrid_settings").await.unwrap().is_none());
     }
 }

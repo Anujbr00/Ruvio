@@ -153,12 +153,25 @@ impl ProfileRepository {
         // (only after the remote delete succeeded; other
         // profiles' keys are untouched).
         self.clear_profile_tmdb_api_key(profile_index).await?;
+        // Phase 5 step 3 acceptance check: also clear the deleted
+        // profile's debrid API keys and pending device-
+        // authorization payloads from SecureStore, so they do not
+        // persist or get inherited by a reused profile index.
+        self.clear_profile_debrid_secrets(profile_index).await?;
         Ok(())
     }
 
     async fn clear_profile_tmdb_api_key(&self, profile_index: i64) -> Result<()> {
         if let Some(secure) = &self.secure {
             ruvio_storage::clear_tmdb_api_key(secure.as_ref(), profile_index).await?;
+        }
+        Ok(())
+    }
+
+    async fn clear_profile_debrid_secrets(&self, profile_index: i64) -> Result<()> {
+        if let Some(secure) = &self.secure {
+            ruvio_storage::clear_debrid_profile_secrets(secure.as_ref(), profile_index)
+                .await?;
         }
         Ok(())
     }
@@ -396,5 +409,46 @@ mod tests {
 
         assert!(secure.get("tmdb_api_key_1").await.unwrap().is_none());
         assert_eq!(secure.get("tmdb_api_key_2").await.unwrap().as_deref(), Some("k2"));
+    }
+
+    #[tokio::test]
+    async fn profile_deletion_clears_only_that_profiles_debrid_secrets() {
+        let secure = std::sync::Arc::new(InMemorySecureStore::default());
+        const BASES: [&str; 6] = [
+            "debrid_torbox_api_key",
+            "debrid_premiumize_api_key",
+            "debrid_real_debrid_api_key",
+            "debrid_pending_device_authorization_torbox",
+            "debrid_pending_device_authorization_premiumize",
+            "debrid_pending_device_authorization_realdebrid",
+        ];
+        for base in BASES {
+            for pid in [1, 2] {
+                secure
+                    .put(&format!("{base}_{pid}"), "v")
+                    .await
+                    .unwrap();
+            }
+        }
+        secure.put("supabase_session", "s").await.unwrap();
+        let repo = repo_with_secure(secure.clone());
+
+        repo.clear_profile_debrid_secrets(1).await.unwrap();
+
+        for base in BASES {
+            assert!(
+                secure.get(&format!("{base}_1")).await.unwrap().is_none(),
+                "{base}_1 must be cleared"
+            );
+            assert_eq!(
+                secure.get(&format!("{base}_2")).await.unwrap().as_deref(),
+                Some("v"),
+                "{base}_2 must survive"
+            );
+        }
+        assert_eq!(
+            secure.get("supabase_session").await.unwrap().as_deref(),
+            Some("s")
+        );
     }
 }
