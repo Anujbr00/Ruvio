@@ -8,6 +8,10 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
+use crate::library::{
+    ContinueWatchingClickAction, ContinueWatchingSectionStyle, ContinueWatchingSortMode,
+};
+
 /// Ports `WatchingContentRef`. `type` is the media type string.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct WatchingContentRef {
@@ -200,34 +204,10 @@ pub struct ProgressDeltaEvent {
     pub last_watched: i64,
 }
 
-/// Ports `ContinueWatchingSectionStyle`
-/// (WatchProgressModels.kt:22-26).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub enum ContinueWatchingSectionStyle {
-    #[default]
-    Card,
-    Wide,
-    Poster,
-}
-
-/// Ports `ContinueWatchingSortMode` (WatchProgressModels.kt:29-33).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub enum ContinueWatchingSortMode {
-    #[default]
-    DEFAULT,
-    STREAMING_STYLE,
-    SPLIT_UPCOMING,
-}
-
-/// Ports `ContinueWatchingClickAction`
-/// (WatchProgressModels.kt:36-40).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub enum ContinueWatchingClickAction {
-    #[default]
-    STREAM,
-    DETAILS,
-    DETAILS_FOR_UPCOMING,
-}
+// The ContinueWatching{SectionStyle,SortMode,ClickAction} enums
+// live in `library.rs` (Phase 1): `ContinueWatchingSectionStyle`
+// (WatchProgressModels.kt:22-26), `ContinueWatchingSortMode` (:29-33),
+// `ContinueWatchingClickAction` (:36-40).
 
 /// Ports `StoredContinueWatchingPreferences`
 /// (ContinueWatchingPreferencesRepository.kt:13-31), the persisted

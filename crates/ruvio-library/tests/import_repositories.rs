@@ -410,8 +410,8 @@ async fn run_scenario(kind: StoreKind) {
         "dismissed keys normalized on load (trim, cut at |, drop blanks)"
     );
     assert!(!snap.show_resume_prompt_on_launch);
-    assert_eq!(snap.sort_mode, ContinueWatchingSortMode::STREAMING_STYLE);
-    assert_eq!(snap.click_action, ContinueWatchingClickAction::DETAILS);
+    assert_eq!(snap.sort_mode, ContinueWatchingSortMode::StreamingStyle);
+    assert_eq!(snap.click_action, ContinueWatchingClickAction::Details);
 
     let cw2 = cw_repo_for(store.clone(), 2);
     cw2.ensure_loaded().await.expect("load cw p2");
@@ -426,8 +426,8 @@ async fn run_scenario(kind: StoreKind) {
     cw3.ensure_loaded().await.expect("load cw p3");
     assert!(cw3.snapshot().is_visible);
     assert_eq!(cw3.snapshot().style, ContinueWatchingSectionStyle::Card);
-    assert_eq!(cw3.snapshot().sort_mode, ContinueWatchingSortMode::DEFAULT);
-    assert_eq!(cw3.snapshot().click_action, ContinueWatchingClickAction::STREAM);
+    assert_eq!(cw3.snapshot().sort_mode, ContinueWatchingSortMode::Default);
+    assert_eq!(cw3.snapshot().click_action, ContinueWatchingClickAction::Stream);
     assert!(cw3.snapshot().dismissed_next_up_keys.is_empty());
 
     let resume1 = resume_repo_for(store.clone(), 1);
@@ -515,7 +515,7 @@ async fn run_scenario(kind: StoreKind) {
     cw1.add_dismissed_next_up_key(&cw_token, "tt-ruvio-edit")
         .await
         .expect("add dismissed");
-    cw1.set_sort_mode(&cw_token, ContinueWatchingSortMode::SPLIT_UPCOMING)
+    cw1.set_sort_mode(&cw_token, ContinueWatchingSortMode::SplitUpcoming)
         .await
         .expect("set sort mode");
     resume1.mark_player_entered("tt-brand-new").await.expect("entered");
@@ -550,7 +550,7 @@ async fn run_scenario(kind: StoreKind) {
     cw1b.ensure_loaded().await.expect("reload cw p1");
     assert_eq!(
         cw1b.snapshot().sort_mode,
-        ContinueWatchingSortMode::SPLIT_UPCOMING
+        ContinueWatchingSortMode::SplitUpcoming
     );
     assert!(cw1b.snapshot().dismissed_next_up_keys.contains("tt-ruvio-edit"));
     assert!(
@@ -594,7 +594,7 @@ async fn run_scenario(kind: StoreKind) {
     cw1c.ensure_loaded().await.expect("cw after re-import");
     assert_eq!(
         cw1c.snapshot().sort_mode,
-        ContinueWatchingSortMode::SPLIT_UPCOMING,
+        ContinueWatchingSortMode::SplitUpcoming,
         "CW edit wins over re-import"
     );
     assert!(cw1c.snapshot().dismissed_next_up_keys.contains("tt-ruvio-edit"));

@@ -623,8 +623,8 @@ mod tests {
         assert!(!snap.blur_next_up);
         assert!(snap.dismissed_next_up_keys.is_empty());
         assert!(snap.show_resume_prompt_on_launch);
-        assert_eq!(snap.sort_mode, ContinueWatchingSortMode::DEFAULT);
-        assert_eq!(snap.click_action, ContinueWatchingClickAction::STREAM);
+        assert_eq!(snap.sort_mode, ContinueWatchingSortMode::Default);
+        assert_eq!(snap.click_action, ContinueWatchingClickAction::Stream);
 
         // Load normalises dismissed keys: trim, cut at `|`, drop blanks.
         store
@@ -685,7 +685,7 @@ mod tests {
         repo.set_style(&token, ContinueWatchingSectionStyle::Wide)
             .await
             .expect("set style");
-        repo.set_sort_mode(&token, ContinueWatchingSortMode::SPLIT_UPCOMING)
+        repo.set_sort_mode(&token, ContinueWatchingSortMode::SplitUpcoming)
             .await
             .expect("set sort");
         let repo2 = ContinueWatchingPreferencesRepository::new(store.clone(), 1);
@@ -696,7 +696,7 @@ mod tests {
         );
         assert_eq!(
             repo2.snapshot().sort_mode,
-            ContinueWatchingSortMode::SPLIT_UPCOMING
+            ContinueWatchingSortMode::SplitUpcoming
         );
         assert!(repo2.snapshot().dismissed_next_up_keys.contains("tt-new"));
 
@@ -708,7 +708,7 @@ mod tests {
         repo3.ensure_loaded().await.expect("load3");
         let token3 = repo3.token();
         repo3
-            .set_sort_mode(&token3, ContinueWatchingSortMode::DEFAULT)
+            .set_sort_mode(&token3, ContinueWatchingSortMode::Default)
             .await
             .expect("set same sort");
         assert_eq!(
@@ -757,9 +757,9 @@ mod tests {
         );
         // Untouched fields survive.
         assert!(!snap.show_premieres_in_cw);
-        assert_eq!(snap.sort_mode, ContinueWatchingSortMode::STREAMING_STYLE);
+        assert_eq!(snap.sort_mode, ContinueWatchingSortMode::StreamingStyle);
         assert!(!snap.show_resume_prompt_on_launch);
-        assert_eq!(snap.click_action, ContinueWatchingClickAction::DETAILS);
+        assert_eq!(snap.click_action, ContinueWatchingClickAction::Details);
     }
 
     // NOT execution-compared — Part A rule applied to this store:

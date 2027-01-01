@@ -439,15 +439,17 @@ pub fn is_watch_progress_complete(
     watched_fraction >= completion_fraction.unwrap_or(0.90)
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum ContinueWatchingSectionStyle {
+    #[default]
     Card,
     Wide,
     Poster,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum ContinueWatchingSortMode {
+    #[default]
     #[serde(rename = "DEFAULT")]
     Default,
     #[serde(rename = "STREAMING_STYLE")]
@@ -456,10 +458,14 @@ pub enum ContinueWatchingSortMode {
     SplitUpcoming,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum ContinueWatchingClickAction {
+    #[default]
+    #[serde(rename = "STREAM")]
     Stream,
+    #[serde(rename = "DETAILS")]
     Details,
+    #[serde(rename = "DETAILS_FOR_UPCOMING")]
     DetailsForUpcoming,
 }
 
