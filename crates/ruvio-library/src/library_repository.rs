@@ -966,7 +966,7 @@ mod tests {
             .await
             .expect("seed f");
 
-        let progress = vec![
+        let mut entries = vec![
             progress("tt-a", 600_000, 200, false),
             progress("tt-b", 600_000, 200, false),
             progress("tt-c", 600_000, 200, false),
@@ -975,10 +975,9 @@ mod tests {
         ];
         // Same videoId for tt-d's second row would collide in real
         // stores; rules group by parentMetaId, so two rows are fine.
-        let mut progress = progress;
         let mut played_after = progress("tt-d", 600_000, 500, false);
         played_after.video_id = "tt-d:alt".to_string();
-        progress.push(played_after);
+        entries.push(played_after);
         let watched = vec![WatchedItem {
             id: "tt-f".to_string(),
             media_type: "movie".to_string(),
@@ -988,7 +987,7 @@ mod tests {
         }];
 
         let affected = repo
-            .run_status_automation_once(&token, &progress, &watched, &BTreeSet::new())
+            .run_status_automation_once(&token, &entries, &watched, &BTreeSet::new())
             .await
             .expect("automation");
         assert_eq!(affected, 2, "only A and F change");
@@ -1017,7 +1016,7 @@ mod tests {
 
         // Second pass: no further changes (idempotent).
         assert_eq!(
-            repo.run_status_automation_once(&token, &progress, &watched, &BTreeSet::new())
+            repo.run_status_automation_once(&token, &entries, &watched, &BTreeSet::new())
                 .await
                 .expect("automation 2"),
             0
