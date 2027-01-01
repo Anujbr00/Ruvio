@@ -846,6 +846,30 @@ mod tests {
         assert_eq!(kv.keys().await.unwrap().len(), 4, "no keys added or lost");
     }
 
+    /// BL-4: clearing one profile's key (profile deletion)
+    /// leaves other profiles' keys intact, and the reused
+    /// profile id starts with no key (bundled fallback).
+    #[tokio::test]
+    async fn profile_deletion_clearing_is_profile_scoped_and_reused_id_starts_empty() {
+        let s = stores();
+        s.secure.put("tmdb_api_key_1", PERSONAL).await.unwrap();
+        s.secure.put("tmdb_api_key_2", "other-key").await.unwrap();
+
+        ruvio_storage::clear_tmdb_api_key(s.secure.as_ref(), 1).await.unwrap();
+
+        let repo1 = repo(&s.kv, &s.secure);
+        assert_eq!(repo1.personal_api_key().await.unwrap(), "");
+        assert_eq!(repo1.effective_api_key().await.unwrap(), BUNDLED);
+        let repo2 = TmdbSettingsRepository::new(
+            s.kv.clone(),
+            s.secure.clone(),
+            2,
+            BUNDLED.to_string(),
+        );
+        assert_eq!(repo2.personal_api_key().await.unwrap(), "other-key");
+        assert_eq!(repo2.effective_api_key().await.unwrap(), "other-key");
+    }
+
     #[tokio::test]
     async fn snapshot_defaults_and_stored_blank_language() {
         let s = stores();

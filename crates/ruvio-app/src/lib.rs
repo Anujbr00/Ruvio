@@ -157,6 +157,13 @@ impl RuvioApp {
             async move {
                 LocalAccountDataCleaner::new().wipe(store.as_ref()).await?;
                 secure.clear_all(&["supabase_session"]).await?;
+                // BL-4 divergence: also clear every profile's TMDB
+                // API key from SecureStore on account wipe.
+                let tmdb_profile_ids: Vec<i64> =
+                    (1..=ruvio_models::MAX_PROFILES as i64).collect();
+                LocalAccountDataCleaner::new()
+                    .wipe_tmdb_api_keys(secure.as_ref(), &tmdb_profile_ids)
+                    .await?;
                 Ok(())
             }
             .boxed()
@@ -165,7 +172,8 @@ impl RuvioApp {
         let auth_storage = Arc::new(AuthStorage::new(secure.clone(), store.clone()));
         let auth = AuthRepository::new(http.clone(), auth_storage.clone(), wipe_hook);
         let supabase = SupabaseClient::new(http.clone());
-        let profiles = ProfileRepository::new(supabase.clone(), store.clone());
+        let profiles = ProfileRepository::new(supabase.clone(), store.clone())
+            .with_secure_store(secure.clone());
         let usenet_states = NewznabIndexerStates::load(store.clone()).await;
         let tmdb_api_key = configs.tmdb_api_key.clone();
 

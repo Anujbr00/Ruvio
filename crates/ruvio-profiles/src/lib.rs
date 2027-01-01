@@ -22,7 +22,7 @@ use serde_json::{json, Value};
 use std::sync::RwLock;
 
 use ruvio_models::*;
-use ruvio_storage::{profile_scoped_key, KeyValueStore};
+use ruvio_storage::{profile_scoped_key, KeyValueStore, SecureStore};
 use ruvio_supabase::SupabaseClient;
 
 pub const MOBILE_SYNC_PLATFORM: &str = "mobile";
@@ -38,6 +38,7 @@ struct PinCacheEntry {
 pub struct ProfileRepository {
     supabase: SupabaseClient,
     store: std::sync::Arc<dyn KeyValueStore>,
+    secure: Option<std::sync::Arc<dyn SecureStore>>,
     state: RwLock<ProfileState>,
     active_index: RwLock<i64>,
 }
@@ -47,9 +48,18 @@ impl ProfileRepository {
         Self {
             supabase,
             store,
+            secure: None,
             state: RwLock::new(ProfileState::default()),
             active_index: RwLock::new(1),
         }
+    }
+
+    /// Attach the SecureStore so profile deletion can clear the
+    /// profile's TMDB API key (BL-4 divergence — see
+    /// `ruvio_storage::clear_tmdb_api_key`).
+    pub fn with_secure_store(mut self, secure: std::sync::Arc<dyn SecureStore>) -> Self {
+        self.secure = Some(secure);
+        self
     }
 
     pub fn state(&self) -> ProfileState {
@@ -138,6 +148,18 @@ impl ProfileRepository {
         self.supabase
             .rpc("sync_delete_profile_data", json!({ "p_profile_id": profile_index }))
             .await?;
+        // BL-4 divergence from Kotlin: clear the deleted
+        // profile's TMDB API key from SecureStore locally too
+        // (only after the remote delete succeeded; other
+        // profiles' keys are untouched).
+        self.clear_profile_tmdb_api_key(profile_index).await?;
+        Ok(())
+    }
+
+    async fn clear_profile_tmdb_api_key(&self, profile_index: i64) -> Result<()> {
+        if let Some(secure) = &self.secure {
+            ruvio_storage::clear_tmdb_api_key(secure.as_ref(), profile_index).await?;
+        }
         Ok(())
     }
 
@@ -343,4 +365,36 @@ fn decode_avatars(value: &Value) -> Vec<AvatarCatalogItem> {
             member_only: false,
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ruvio_net::HttpCore;
+    use ruvio_storage::InMemorySecureStore;
+
+    fn repo_with_secure(secure: std::sync::Arc<dyn SecureStore>) -> ProfileRepository {
+        let configs = ruvio_config::RuntimeConfigs::from_env();
+        let http = HttpCore::new(configs.official_configuration(), "ruvio-profiles-test".to_string())
+            .expect("http core");
+        let supabase = SupabaseClient::new(http);
+        ProfileRepository::new(
+            supabase,
+            std::sync::Arc::new(ruvio_storage::MemoryStore::new()),
+        )
+        .with_secure_store(secure)
+    }
+
+    #[tokio::test]
+    async fn profile_deletion_clears_only_that_profiles_tmdb_key() {
+        let secure = std::sync::Arc::new(InMemorySecureStore::default());
+        secure.put("tmdb_api_key_1", "k1").await.unwrap();
+        secure.put("tmdb_api_key_2", "k2").await.unwrap();
+        let repo = repo_with_secure(secure.clone());
+
+        repo.clear_profile_tmdb_api_key(1).await.unwrap();
+
+        assert!(secure.get("tmdb_api_key_1").await.unwrap().is_none());
+        assert_eq!(secure.get("tmdb_api_key_2").await.unwrap().as_deref(), Some("k2"));
+    }
 }

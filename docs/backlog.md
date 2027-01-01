@@ -118,6 +118,37 @@ future work.
   orphaning vs deliberate clearing (a deviation needs
   approval), then `SecureStore::clear_all(["tmdb_api_key_<pid>"])`
   at both deletion points.
+- **Decision (2027-01-01, user):** clear deliberately, as a
+  documented divergence from Kotlin. Implemented in Phase 4
+  step 4 pre-step: `ruvio_storage::clear_tmdb_api_key` called
+  from `delete_profile_data` (after the remote delete) and
+  from the account-wipe hook for every profile index
+  (`LocalAccountDataCleaner::wipe_tmdb_api_keys`). Tests pin
+  profile-scoped clearing and reused-id-starts-empty.
 - **Risks:** a deleted profile's personal TMDB key persists
   on the device indefinitely; a future profile reusing the
   same index would inherit it (wrong account's key).
+
+## BL-5 — TMDB sync replace is rollback-atomic, not crash-atomic
+
+- **What:** `TmdbSettingsRepository::replace_from_sync_payload`
+  (Phase 4 steps 2–3) snapshots the 13 sync keys and restores
+  them on a *runtime* write failure, but a process crash
+  between the removes and the rewrites leaves partial state
+  (keys removed, new values not yet written; defaults apply
+  on next load). There is no journal/intent record, and
+  `KeyValueStore` has no multi-key transaction or rename.
+  (Kotlin's Android actual applies one SharedPreferences
+  editor transaction — in-memory atomic, disk-async; iOS
+  removes then sets individually, also non-atomic.)
+- **Proposed phase:** **sync phase** (Phase 6, with RB-3):
+  when sync wiring lands, decide whether replace needs a
+  write-ahead intent entry (store pending payload, apply,
+  clear intent; replay on load) or a storage-level
+  transaction API. Until then the rollback covers the
+  realistic single-write-failure case only.
+- **Risks:** crash mid-replace silently drops synced settings
+  to defaults (including other devices' later writes being
+  needed to restore); low severity — settings only, no user
+  content — but non-atomicity should be a conscious sync-phase
+  decision, not an accident.

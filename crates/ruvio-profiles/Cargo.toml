@@ -14,3 +14,7 @@ chrono.workspace = true
 ruvio-models = { path = "../ruvio-models" }
 ruvio-storage = { path = "../ruvio-storage" }
 ruvio-supabase = { path = "../ruvio-supabase" }
+
+[dev-dependencies]
+ruvio-config = { path = "../ruvio-config" }
+ruvio-net = { path = "../ruvio-net" }

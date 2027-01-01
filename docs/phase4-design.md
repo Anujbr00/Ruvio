@@ -174,6 +174,10 @@ Platform actuals (`AddonStorage` + HTTP):
 - Release guard: persisting a user key through
   `FileSecureStore` is refused unless the composition root
   explicitly enables the dev store (RB-1).
+- Divergence (BL-4, user-approved 2027-01-01): profile
+  deletion and account wipe clear `tmdb_api_key_<pid>` from
+  SecureStore. Kotlin clears it nowhere; Ruvio clears it at
+  both points (documented in `docs/backlog.md` BL-4).
 
 ### 3.2 Addon URLs — byte-exact
 

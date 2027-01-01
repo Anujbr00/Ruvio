@@ -224,6 +224,22 @@ pub fn profile_scoped_key(base_key: &str, profile_id: &str) -> String {
     format!("{base_key}_{profile_id}")
 }
 
+/// Remove profile `<pid>`'s TMDB user API key (`tmdb_api_key_<pid>`,
+/// the name `ruvio-metadata`'s settings repository and the importer
+/// whole-key-secret passthrough use) from the SecureStore.
+///
+/// Documented divergence from Kotlin (BL-4, `docs/backlog.md`):
+/// Kotlin clears this key nowhere — `deleteProfile` and
+/// `LocalAccountDataCleaner` never touch TMDB settings. Ruvio
+/// clears it on profile deletion and account wipe instead, so a
+/// deleted profile's personal key does not persist on the device
+/// (or get inherited by a reused profile index).
+pub async fn clear_tmdb_api_key(secure: &dyn SecureStore, profile_id: i64) -> StoreResult<()> {
+    secure
+        .remove(&profile_scoped_key("tmdb_api_key", &profile_id.to_string()))
+        .await
+}
+
 /// Ports `core/storage/LocalAccountDataCleaner`: wipe every account-scoped
 /// store on sign-out / lost session. Callers pass the stores they own; the
 /// cleaner only knows key prefixes, exactly like the Kotlin object.
@@ -242,6 +258,22 @@ impl LocalAccountDataCleaner {
                 "calendar_".into(), "downloads_".into(), "provider_credentials_".into(),
             ],
         }
+    }
+
+    /// BL-4 divergence (see [`clear_tmdb_api_key`]): also clear
+    /// the SecureStore TMDB API keys for the given profiles.
+    /// The SecureStore trait cannot enumerate keys, so callers
+    /// pass the profile ids to clear (account wipe passes every
+    /// profile index). Returns how many ids were processed.
+    pub async fn wipe_tmdb_api_keys(
+        &self,
+        secure: &dyn SecureStore,
+        profile_ids: &[i64],
+    ) -> anyhow::Result<usize> {
+        for profile_id in profile_ids {
+            clear_tmdb_api_key(secure, *profile_id).await?;
+        }
+        Ok(profile_ids.len())
     }
 
     pub async fn wipe(&self, store: &dyn KeyValueStore) -> anyhow::Result<usize> {
@@ -277,5 +309,40 @@ mod tests {
         assert!(store.get("library_1").await.unwrap().is_none());
         assert_eq!(store.get("other").await.unwrap().as_deref(), Some("keep"));
         assert_eq!(profile_scoped_key("library", "42"), "library_42");
+    }
+
+    #[tokio::test]
+    async fn clear_tmdb_api_key_only_removes_that_profile() {
+        let secure = InMemorySecureStore::default();
+        secure.put("tmdb_api_key_1", "k1").await.unwrap();
+        secure.put("tmdb_api_key_2", "k2").await.unwrap();
+        secure.put("supabase_session", "s").await.unwrap();
+
+        clear_tmdb_api_key(&secure, 1).await.unwrap();
+        assert!(secure.get("tmdb_api_key_1").await.unwrap().is_none());
+        assert_eq!(secure.get("tmdb_api_key_2").await.unwrap().as_deref(), Some("k2"));
+        assert_eq!(
+            secure.get("supabase_session").await.unwrap().as_deref(),
+            Some("s")
+        );
+    }
+
+    #[tokio::test]
+    async fn account_wipe_clears_tmdb_keys_for_listed_profiles_only() {
+        let secure = InMemorySecureStore::default();
+        for id in [1, 2, 3] {
+            secure
+                .put(&format!("tmdb_api_key_{id}"), &format!("k{id}"))
+                .await
+                .unwrap();
+        }
+        let cleared = LocalAccountDataCleaner::new()
+            .wipe_tmdb_api_keys(&secure, &[1, 2])
+            .await
+            .unwrap();
+        assert_eq!(cleared, 2);
+        assert!(secure.get("tmdb_api_key_1").await.unwrap().is_none());
+        assert!(secure.get("tmdb_api_key_2").await.unwrap().is_none());
+        assert_eq!(secure.get("tmdb_api_key_3").await.unwrap().as_deref(), Some("k3"));
     }
 }
