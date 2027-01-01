@@ -62,7 +62,7 @@ use ruvio_net::HttpClient;
 
 use crate::images::{select_best_localized_image_path, TmdbImage, tmdb_image_languages};
 use crate::settings::{normalize_tmdb_language, preferred_age_rating_regions, TmdbSettings};
-use crate::TmdbClient;
+use crate::{KeyStamp, TmdbClient};
 
 // Localized strings: the real English `values/strings.xml` texts
 // the Kotlin `getString(Res.string.*)` calls resolve to. App-level
@@ -2127,20 +2127,20 @@ const BACKDROP_CACHE_CAP: usize = 256;
 /// retry — or a corrected/changed API key — always re-requests
 /// instead of serving a stale failure.
 pub(crate) struct TmdbCaches {
-    enrichment: Mutex<HashMap<String, TmdbEnrichment>>,
-    episodes: Mutex<HashMap<String, HashMap<(i64, i64), TmdbEpisodeEnrichment>>>,
-    more_like_this: Mutex<HashMap<String, Vec<MetaPreview>>>,
-    collections: Mutex<HashMap<String, (Option<String>, Vec<MetaPreview>)>>,
-    trailers: Mutex<HashMap<String, Vec<MetaTrailer>>>,
-    persons: Mutex<HashMap<String, PersonDetail>>,
-    entity_browse: Mutex<HashMap<String, TmdbEntityBrowseData>>,
-    entity_headers: Mutex<HashMap<String, TmdbEntityHeader>>,
-    entity_rails: Mutex<HashMap<String, Vec<MetaPreview>>>,
+    enrichment: Mutex<HashMap<String, (KeyStamp, TmdbEnrichment)>>,
+    episodes: Mutex<HashMap<String, (KeyStamp, HashMap<(i64, i64), TmdbEpisodeEnrichment>)>>,
+    more_like_this: Mutex<HashMap<String, (KeyStamp, Vec<MetaPreview>)>>,
+    collections: Mutex<HashMap<String, (KeyStamp, (Option<String>, Vec<MetaPreview>))>>,
+    trailers: Mutex<HashMap<String, (KeyStamp, Vec<MetaTrailer>)>>,
+    persons: Mutex<HashMap<String, (KeyStamp, PersonDetail)>>,
+    entity_browse: Mutex<HashMap<String, (KeyStamp, TmdbEntityBrowseData)>>,
+    entity_headers: Mutex<HashMap<String, (KeyStamp, TmdbEntityHeader)>>,
+    entity_rails: Mutex<HashMap<String, (KeyStamp, Vec<MetaPreview>)>>,
     backdrops: Mutex<BackdropCache>,
 }
 
 struct BackdropCache {
-    map: HashMap<String, Option<String>>,
+    map: HashMap<String, (KeyStamp, Option<String>)>,
     /// Insertion order, eldest first (Kotlin linked-map order;
     /// re-inserting an existing key does not refresh it).
     order: VecDeque<String>,
@@ -2169,16 +2169,20 @@ impl TmdbCaches {
     /// value is the cached result (`None` = the images fetch
     /// succeeded but no backdrop matched — Kotlin negative
     /// caching, L67/L78).
-    fn backdrop_get(&self, key: &str) -> Option<Option<String>> {
-        self.backdrops.lock().ok()?.map.get(key).cloned()
+    fn backdrop_get(&self, key: &str, stamp: &KeyStamp) -> Option<Option<String>> {
+        let guard = self.backdrops.lock().ok()?;
+        match guard.map.get(key) {
+            Some((entry_stamp, value)) if entry_stamp == stamp => Some(value.clone()),
+            _ => None,
+        }
     }
 
-    fn backdrop_put(&self, key: String, value: Option<String>) {
+    fn backdrop_put(&self, key: String, stamp: KeyStamp, value: Option<String>) {
         if let Ok(mut guard) = self.backdrops.lock() {
             if !guard.map.contains_key(&key) {
                 guard.order.push_back(key.clone());
             }
-            guard.map.insert(key, value);
+            guard.map.insert(key, (stamp, value));
             while guard.map.len() > BACKDROP_CACHE_CAP {
                 match guard.order.pop_front() {
                     Some(eldest) => {
@@ -2191,13 +2195,26 @@ impl TmdbCaches {
     }
 }
 
-fn map_get<T: Clone>(map: &Mutex<HashMap<String, T>>, key: &str) -> Option<T> {
-    map.lock().ok()?.get(key).cloned()
+fn map_get<T: Clone>(
+    map: &Mutex<HashMap<String, (KeyStamp, T)>>,
+    key: &str,
+    stamp: &KeyStamp,
+) -> Option<T> {
+    let guard = map.lock().ok()?;
+    match guard.get(key) {
+        Some((entry_stamp, value)) if entry_stamp == stamp => Some(value.clone()),
+        _ => None,
+    }
 }
 
-fn map_put<T>(map: &Mutex<HashMap<String, T>>, key: String, value: T) {
+fn map_put<T>(
+    map: &Mutex<HashMap<String, (KeyStamp, T)>>,
+    key: String,
+    stamp: KeyStamp,
+    value: T,
+) {
     if let Ok(mut guard) = map.lock() {
-        guard.insert(key, value);
+        guard.insert(key, (stamp, value));
     }
 }
 
@@ -2232,7 +2249,8 @@ impl<H: HttpClient> TmdbClient<H> {
                 .join(","),
             normalized_language
         );
-        if let Some(cached) = map_get(&self.caches.episodes, &cache_key) {
+        let stamp = self.key_stamp().await;
+        if let Some(cached) = map_get(&self.caches.episodes, &cache_key, &stamp) {
             return cached;
         }
 
@@ -2278,8 +2296,8 @@ impl<H: HttpClient> TmdbClient<H> {
         }
         // Kotlin inserts only a non-empty merge (L1191-1193): an
         // all-seasons-failed result is not cached.
-        if !merged.is_empty() {
-            map_put(&self.caches.episodes, cache_key, merged.clone());
+        if !merged.is_empty() && self.stamp_is_current(&stamp).await {
+            map_put(&self.caches.episodes, cache_key, stamp, merged.clone());
         }
         merged
     }
@@ -2373,7 +2391,8 @@ impl<H: HttpClient> TmdbClient<H> {
         // response caches even if every item maps out (empty
         // list); a failed fetch returns empty uncached (L1222).
         let cache_key = format!("{tmdb_id}:{media_type}:{language}:recommendations");
-        if let Some(cached) = map_get(&self.caches.more_like_this, &cache_key) {
+        let stamp = self.key_stamp().await;
+        if let Some(cached) = map_get(&self.caches.more_like_this, &cache_key, &stamp) {
             return cached;
         }
         let response = self
@@ -2385,7 +2404,9 @@ impl<H: HttpClient> TmdbClient<H> {
         match response {
             Some(response) => {
                 let items = map_recommendations(&response.results, media_type);
-                map_put(&self.caches.more_like_this, cache_key, items.clone());
+                if self.stamp_is_current(&stamp).await {
+                    map_put(&self.caches.more_like_this, cache_key, stamp, items.clone());
+                }
                 items
             }
             None => Vec::new(),
@@ -2400,7 +2421,8 @@ impl<H: HttpClient> TmdbClient<H> {
         // Kotlin collectionCache key (L1263); a failed fetch
         // returns (null, empty) uncached (L1270).
         let cache_key = format!("{collection_id}:{language}:collection");
-        if let Some(cached) = map_get(&self.caches.collections, &cache_key) {
+        let stamp = self.key_stamp().await;
+        if let Some(cached) = map_get(&self.caches.collections, &cache_key, &stamp) {
             return cached;
         }
         let Some(response) = self
@@ -2414,7 +2436,9 @@ impl<H: HttpClient> TmdbClient<H> {
         };
         let items = map_collection_parts(&response.parts);
         let pair = (trim_non_blank(response.name.as_deref()), items);
-        map_put(&self.caches.collections, cache_key, pair.clone());
+        if self.stamp_is_current(&stamp).await {
+            map_put(&self.caches.collections, cache_key, stamp, pair.clone());
+        }
         pair
     }
 
@@ -2443,7 +2467,8 @@ impl<H: HttpClient> TmdbClient<H> {
     ) -> Vec<MetaTrailer> {
         // Kotlin trailerCache key (L1300).
         let cache_key = format!("{tmdb_id}:{media_type}:{language}:trailers");
-        if let Some(cached) = map_get(&self.caches.trailers, &cache_key) {
+        let stamp = self.key_stamp().await;
+        if let Some(cached) = map_get(&self.caches.trailers, &cache_key, &stamp) {
             return cached;
         }
         let Some(primary_videos) = self
@@ -2503,7 +2528,9 @@ impl<H: HttpClient> TmdbClient<H> {
         }
 
         let result = sort_trailers(all_videos, language);
-        map_put(&self.caches.trailers, cache_key, result.clone());
+        if self.stamp_is_current(&stamp).await {
+            map_put(&self.caches.trailers, cache_key, stamp, result.clone());
+        }
         result
     }
 
@@ -2533,7 +2560,8 @@ impl<H: HttpClient> TmdbClient<H> {
             "{numeric_id}:{media_type}:{normalized_language}:collections={}:mlt={}:trailers={}",
             settings.use_collections, settings.use_more_like_this, settings.use_trailers
         );
-        if let Some(cached) = map_get(&self.caches.enrichment, &cache_key) {
+        let stamp = self.key_stamp().await;
+        if let Some(cached) = map_get(&self.caches.enrichment, &cache_key, &stamp) {
             return Some(cached);
         }
 
@@ -2745,7 +2773,9 @@ impl<H: HttpClient> TmdbClient<H> {
         // Kotlin inserts exactly here (L1088): details succeeded
         // and content is non-empty. Partial sub-fetch failures
         // still cache, as in Kotlin.
-        map_put(&self.caches.enrichment, cache_key, enrichment.clone());
+        if self.stamp_is_current(&stamp).await {
+            map_put(&self.caches.enrichment, cache_key, stamp, enrichment.clone());
+        }
         Some(enrichment)
     }
 
@@ -2855,7 +2885,8 @@ impl<H: HttpClient> TmdbClient<H> {
             None => "auto",
         };
         let cache_key = format!("{person_id}:{prefer_crew_key}:{language}");
-        if let Some(cached) = map_get(&self.caches.persons, &cache_key) {
+        let stamp = self.key_stamp().await;
+        if let Some(cached) = map_get(&self.caches.persons, &cache_key, &stamp) {
             return Some(cached);
         }
 
@@ -2965,7 +2996,9 @@ impl<H: HttpClient> TmdbClient<H> {
         // Kotlin inserts at the end of the try block (L234);
         // every early return above (person null, disabled)
         // leaves the cache untouched.
-        map_put(&self.caches.persons, cache_key, detail.clone());
+        if self.stamp_is_current(&stamp).await {
+            map_put(&self.caches.persons, cache_key, stamp, detail.clone());
+        }
         Some(detail)
     }
 
@@ -2992,8 +3025,9 @@ impl<H: HttpClient> TmdbClient<H> {
             Err(_) => return None,
         };
         let tmdb_id = self.ensure_tmdb_id(id, &normalized_type, None).await?;
+        let stamp = self.key_stamp().await;
         let cache_key = format!("{tmdb_id}:{normalized_type}:{normalized_language}");
-        if let Some(cached) = self.caches.backdrop_get(&cache_key) {
+        if let Some(cached) = self.caches.backdrop_get(&cache_key, &stamp) {
             return cached;
         }
         let include_image_language = tmdb_image_languages(&normalized_language);
@@ -3007,7 +3041,9 @@ impl<H: HttpClient> TmdbClient<H> {
             select_best_localized_image_path(&images.backdrops, &normalized_language).as_deref(),
             "w1280",
         );
-        self.caches.backdrop_put(cache_key, backdrop.clone());
+        if self.stamp_is_current(&stamp).await {
+            self.caches.backdrop_put(cache_key, stamp, backdrop.clone());
+        }
         backdrop
     }
 
@@ -3027,7 +3063,8 @@ impl<H: HttpClient> TmdbClient<H> {
             "{}:{entity_id}:{language}:header:{fallback_name:?}",
             entity_kind.route_value()
         );
-        if let Some(cached) = map_get(&self.caches.entity_headers, &cache_key) {
+        let stamp = self.key_stamp().await;
+        if let Some(cached) = map_get(&self.caches.entity_headers, &cache_key, &stamp) {
             return Some(cached);
         }
 
@@ -3086,7 +3123,9 @@ impl<H: HttpClient> TmdbClient<H> {
         // Kotlin inserts any non-null header (incl. the
         // fallback-substituted one, L637-639).
         if let Some(header) = &header {
-            map_put(&self.caches.entity_headers, cache_key, header.clone());
+            if self.stamp_is_current(&stamp).await {
+                map_put(&self.caches.entity_headers, cache_key, stamp, header.clone());
+            }
         }
         header
     }
@@ -3119,7 +3158,8 @@ impl<H: HttpClient> TmdbClient<H> {
             media_type.value(),
             rail_type.value()
         );
-        if let Some(cached_items) = map_get(&self.caches.entity_rails, &cache_key) {
+        let stamp = self.key_stamp().await;
+        if let Some(cached_items) = map_get(&self.caches.entity_rails, &cache_key, &stamp) {
             let has_more = !cached_items.is_empty();
             return TmdbEntityRailPageResult {
                 items: cached_items,
@@ -3210,8 +3250,8 @@ impl<H: HttpClient> TmdbClient<H> {
             items,
         };
         // Kotlin inserts only non-empty items (L572-574).
-        if !result.items.is_empty() {
-            map_put(&self.caches.entity_rails, cache_key, result.items.clone());
+        if !result.items.is_empty() && self.stamp_is_current(&stamp).await {
+            map_put(&self.caches.entity_rails, cache_key, stamp, result.items.clone());
         }
         result
     }
@@ -3241,7 +3281,8 @@ impl<H: HttpClient> TmdbClient<H> {
             "{}:{entity_id}:{normalized_source_type}:{language}:{fallback_name:?}",
             entity_kind.route_value()
         );
-        if let Some(cached) = map_get(&self.caches.entity_browse, &cache_key) {
+        let stamp = self.key_stamp().await;
+        if let Some(cached) = map_get(&self.caches.entity_browse, &cache_key, &stamp) {
             return Some(cached);
         }
 
@@ -3302,7 +3343,9 @@ impl<H: HttpClient> TmdbClient<H> {
         // Kotlin inserts the (possibly fallback-substituted)
         // browse data here (L473); the header-null-and-no-rails
         // case returned above uncached.
-        map_put(&self.caches.entity_browse, cache_key, data.clone());
+        if self.stamp_is_current(&stamp).await {
+            map_put(&self.caches.entity_browse, cache_key, stamp, data.clone());
+        }
         Some(data)
     }
 }

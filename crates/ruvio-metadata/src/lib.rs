@@ -87,17 +87,43 @@ fn has_tt_prefix(value: &str) -> bool {
     value.get(..2).is_some_and(|p| p.eq_ignore_ascii_case("tt"))
 }
 
+/// Cache-entry epoch for key/profile changes: every cache
+/// entry is stored with the stamp resolved when its fetch
+/// started, and reads only serve entries whose stamp equals
+/// the current one. A key change/removal or a profile switch
+/// (client rebuilt with the new profile's repository, hence a
+/// new profile id) therefore makes prior entries unreachable,
+/// and in-flight fetches finishing after the change cannot
+/// refill the caches (inserts are stamp-checked). Fixed-key
+/// clients stamp `(None, key)` forever, so their behaviour is
+/// unchanged.
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) struct KeyStamp {
+    profile_id: Option<i64>,
+    key: String,
+}
+
+#[derive(Clone)]
+enum ApiKeySource {
+    /// Construction-time key (tests, env-only composition).
+    Fixed(String),
+    /// Per-request resolution through a profile's settings
+    /// repository, mirroring Kotlin's `effectiveApiKey()` call
+    /// inside every fetch (TmdbMetadataService.kt:1201).
+    Settings(crate::settings::TmdbSettingsRepository),
+}
+
 #[derive(Clone)]
 pub struct TmdbClient<H = ReqwestHttpClient> {
-    api_key: String,
+    key_source: ApiKeySource,
     http: H,
     /// Kotlin `imdbToTmdbCache` (shared across clones, like the
     /// Kotlin singleton object): `"<imdbId>:<normalizedType>"` →
     /// tmdb id digits.
-    imdb_to_tmdb_cache: Arc<Mutex<HashMap<String, String>>>,
+    imdb_to_tmdb_cache: Arc<Mutex<HashMap<String, (KeyStamp, String)>>>,
     /// Kotlin `tmdbToImdbCache`: `"<tmdbId>:<normalizedType>"` →
     /// imdb id. Populated alongside the reverse cache.
-    tmdb_to_imdb_cache: Arc<Mutex<HashMap<String, String>>>,
+    tmdb_to_imdb_cache: Arc<Mutex<HashMap<String, (KeyStamp, String)>>>,
     /// Step-5 metadata caches (Kotlin object caches in
     /// `TmdbMetadataService`; bounds per Q7-A).
     caches: Arc<crate::metadata::TmdbCaches>,
@@ -108,7 +134,7 @@ pub struct TmdbClient<H = ReqwestHttpClient> {
 impl TmdbClient<ReqwestHttpClient> {
     pub fn new(api_key: String) -> Self {
         Self {
-            api_key,
+            key_source: ApiKeySource::Fixed(api_key),
             http: ReqwestHttpClient::new(),
             imdb_to_tmdb_cache: Arc::new(Mutex::new(HashMap::new())),
             tmdb_to_imdb_cache: Arc::new(Mutex::new(HashMap::new())),
@@ -119,6 +145,15 @@ impl TmdbClient<ReqwestHttpClient> {
         }
     }
 
+    /// Client resolving the effective TMDB key per request from
+    /// a profile's settings repository (Kotlin parity). Key
+    /// changes/removals within the profile, account wipes, and
+    /// (via rebuild with the new profile's repository) profile
+    /// switches/deletions never leave a stale key in use.
+    pub fn with_settings(repo: crate::settings::TmdbSettingsRepository) -> Self {
+        Self::with_settings_http(repo, ReqwestHttpClient::new())
+    }
+
 }
 
 impl<H: HttpClient> TmdbClient<H> {
@@ -126,7 +161,7 @@ impl<H: HttpClient> TmdbClient<H> {
     /// raw reqwest::Client was removed in Phase 4 step 1.)
     pub fn with_http(api_key: String, http: H) -> Self {
         Self {
-            api_key,
+            key_source: ApiKeySource::Fixed(api_key),
             http,
             imdb_to_tmdb_cache: Arc::new(Mutex::new(HashMap::new())),
             tmdb_to_imdb_cache: Arc::new(Mutex::new(HashMap::new())),
@@ -137,25 +172,94 @@ impl<H: HttpClient> TmdbClient<H> {
         }
     }
 
-    fn cache_get(cache: &Arc<Mutex<HashMap<String, String>>>, key: &str) -> Option<String> {
-        cache.lock().ok()?.get(key).cloned()
-    }
-
-    fn cache_put(cache: &Arc<Mutex<HashMap<String, String>>>, key: String, value: &str) {
-        if let Ok(mut guard) = cache.lock() {
-            guard.insert(key, value.to_string());
+    /// Settings-repository client over an already-configured
+    /// trait transport (see `TmdbClient::with_settings`).
+    pub fn with_settings_http(repo: crate::settings::TmdbSettingsRepository, http: H) -> Self {
+        Self {
+            key_source: ApiKeySource::Settings(repo),
+            http,
+            imdb_to_tmdb_cache: Arc::new(Mutex::new(HashMap::new())),
+            tmdb_to_imdb_cache: Arc::new(Mutex::new(HashMap::new())),
+            caches: Arc::new(crate::metadata::TmdbCaches::new()),
+            backdrop_semaphore: Arc::new(tokio::sync::Semaphore::new(
+                crate::metadata::BACKDROP_PERMITS,
+            )),
         }
     }
 
-    pub fn is_configured(&self) -> bool {
-        !self.api_key.trim().is_empty()
+    fn cache_get(
+        cache: &Arc<Mutex<HashMap<String, (KeyStamp, String)>>>,
+        key: &str,
+        stamp: &KeyStamp,
+    ) -> Option<String> {
+        let guard = cache.lock().ok()?;
+        match guard.get(key) {
+            Some((entry_stamp, value)) if entry_stamp == stamp => Some(value.clone()),
+            _ => None,
+        }
+    }
+
+    fn cache_put(
+        cache: &Arc<Mutex<HashMap<String, (KeyStamp, String)>>>,
+        key: String,
+        stamp: KeyStamp,
+        value: &str,
+    ) {
+        if let Ok(mut guard) = cache.lock() {
+            guard.insert(key, (stamp, value.to_string()));
+        }
+    }
+
+    /// The key a request right now would use (Kotlin
+    /// `effectiveApiKey()`): the profile's trimmed personal key
+    /// when set, else the bundled fallback, resolved from the
+    /// stores on every call.
+    pub(crate) async fn effective_api_key(&self) -> String {
+        match &self.key_source {
+            ApiKeySource::Fixed(key) => key.clone(),
+            ApiKeySource::Settings(repo) => {
+                repo.effective_api_key().await.unwrap_or_default()
+            }
+        }
+    }
+
+    /// Current cache stamp (see `KeyStamp`).
+    pub(crate) async fn key_stamp(&self) -> KeyStamp {
+        match &self.key_source {
+            ApiKeySource::Fixed(key) => KeyStamp {
+                profile_id: None,
+                key: key.clone(),
+            },
+            ApiKeySource::Settings(repo) => KeyStamp {
+                profile_id: Some(repo.profile_id()),
+                key: repo.effective_api_key().await.unwrap_or_default(),
+            },
+        }
+    }
+
+    /// Whether `stamp` still describes the current
+    /// (profile, key) — checked before cache inserts so
+    /// in-flight fetches finishing after a key/profile change
+    /// do not refill the caches.
+    pub(crate) async fn stamp_is_current(&self, stamp: &KeyStamp) -> bool {
+        &self.key_stamp().await == stamp
+    }
+
+    pub async fn is_configured(&self) -> bool {
+        !self.effective_api_key().await.trim().is_empty()
     }
 
     async fn fetch_json<T: serde::de::DeserializeOwned>(&self, endpoint: &str, query: &[(String, String)]) -> Option<T> {
-        if !self.is_configured() {
+        // Kotlin resolves the key per request
+        // (TmdbMetadataService.kt:1201 `effectiveApiKey()`;
+        // TmdbService.kt:19/48 likewise): a key change,
+        // removal, profile switch or account wipe takes effect
+        // on the very next request, with no client rebuild.
+        let api_key = self.effective_api_key().await;
+        if api_key.trim().is_empty() {
             return None;
         }
-        let url = build_tmdb_url(endpoint, &self.api_key, query);
+        let url = build_tmdb_url(endpoint, &api_key, query);
         // Trait transport: errors already have the api_key redacted
         // (ruvio_net maps transport errors through `redacted`); the
         // log line carries the endpoint only (Kotlin:
@@ -205,8 +309,9 @@ impl<H: HttpClient> TmdbClient<H> {
     /// other types; ids must be `> 0`.
     pub async fn imdb_to_tmdb(&self, imdb_id: &str, media_type: &str) -> Option<i64> {
         let normalized_type = normalize_media_type(media_type);
+        let stamp = self.key_stamp().await;
         let cache_key = format!("{imdb_id}:{normalized_type}");
-        if let Some(hit) = Self::cache_get(&self.imdb_to_tmdb_cache, &cache_key) {
+        if let Some(hit) = Self::cache_get(&self.imdb_to_tmdb_cache, &cache_key, &stamp) {
             return hit.parse::<i64>().ok();
         }
         let find: TmdbFindResponse = self
@@ -226,16 +331,20 @@ impl<H: HttpClient> TmdbClient<H> {
         }
         .filter(|id| *id > 0);
         if let Some(id) = result_id {
-            Self::cache_put(
-                &self.imdb_to_tmdb_cache,
-                cache_key,
-                &id.to_string(),
-            );
-            Self::cache_put(
-                &self.tmdb_to_imdb_cache,
-                format!("{id}:{normalized_type}"),
-                imdb_id,
-            );
+            if self.stamp_is_current(&stamp).await {
+                Self::cache_put(
+                    &self.imdb_to_tmdb_cache,
+                    cache_key,
+                    stamp.clone(),
+                    &id.to_string(),
+                );
+                Self::cache_put(
+                    &self.tmdb_to_imdb_cache,
+                    format!("{id}:{normalized_type}"),
+                    stamp,
+                    imdb_id,
+                );
+            }
         }
         result_id
     }
@@ -246,8 +355,9 @@ impl<H: HttpClient> TmdbClient<H> {
     /// are populated on success.
     pub async fn tmdb_to_imdb(&self, tmdb_id: i64, media_type: &str) -> Option<String> {
         let normalized_type = normalize_media_type(media_type);
+        let stamp = self.key_stamp().await;
         let cache_key = format!("{tmdb_id}:{normalized_type}");
-        if let Some(hit) = Self::cache_get(&self.tmdb_to_imdb_cache, &cache_key) {
+        if let Some(hit) = Self::cache_get(&self.tmdb_to_imdb_cache, &cache_key, &stamp) {
             return Some(hit);
         }
         let kind = if normalized_type == "tv" { "tv" } else { "movie" };
@@ -257,12 +367,15 @@ impl<H: HttpClient> TmdbClient<H> {
             .imdb_id
             .map(|v| v.trim().to_string())
             .filter(|v| !v.is_empty())?;
-        Self::cache_put(&self.tmdb_to_imdb_cache, cache_key, &imdb_id);
-        Self::cache_put(
-            &self.imdb_to_tmdb_cache,
-            format!("{imdb_id}:{normalized_type}"),
-            &tmdb_id.to_string(),
-        );
+        if self.stamp_is_current(&stamp).await {
+            Self::cache_put(&self.tmdb_to_imdb_cache, cache_key, stamp.clone(), &imdb_id);
+            Self::cache_put(
+                &self.imdb_to_tmdb_cache,
+                format!("{imdb_id}:{normalized_type}"),
+                stamp,
+                &tmdb_id.to_string(),
+            );
+        }
         Some(imdb_id)
     }
 
@@ -459,7 +572,7 @@ mod phase4_step1_tests {
     async fn unconfigured_client_never_touches_transport() {
         let shared = Arc::new(MockHttpClient::new());
         let client = TmdbClient::with_http("  ".to_string(), shared.clone());
-        assert!(!client.is_configured());
+        assert!(!client.is_configured().await);
         assert_eq!(client.imdb_to_tmdb("tt1", "movie").await, None);
         assert!(shared.requests().is_empty());
     }

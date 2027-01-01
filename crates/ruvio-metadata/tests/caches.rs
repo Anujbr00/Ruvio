@@ -611,3 +611,174 @@ async fn entity_browse_result_is_cached() {
         "browse cache hit: no rail refetch"
     );
 }
+
+// ---------- step-5 fix: per-request effective key + cache stamps ----------
+
+use ruvio_metadata::settings::TmdbSettingsRepository;
+use ruvio_storage::{InMemorySecureStore, MemoryStore, SecureStore as _};
+
+fn settings_repo(
+    secure: &Arc<InMemorySecureStore>,
+    pid: i64,
+    bundled: &str,
+) -> TmdbSettingsRepository {
+    TmdbSettingsRepository::new(
+        Arc::new(MemoryStore::new()),
+        secure.clone() as Arc<dyn ruvio_storage::SecureStore>,
+        pid,
+        bundled.to_string(),
+    )
+}
+
+fn backdrop_url_for(key: &str, id: i64) -> String {
+    u(
+        key,
+        &format!("movie/{id}/images"),
+        "include_image_language=de,en,null",
+    )
+}
+
+#[tokio::test]
+async fn profile_switch_uses_new_profiles_key() {
+    let secure = Arc::new(InMemorySecureStore::default());
+    secure.put("tmdb_api_key_1", "K1").await.unwrap();
+    secure.put("tmdb_api_key_2", "K2").await.unwrap();
+    let mock = Arc::new(MockHttpClient::new());
+    mock.get(&backdrop_url_for("K1", 801), ok(&backdrop_body(801, "/b801.jpg")));
+    mock.get(&backdrop_url_for("K2", 802), ok(&backdrop_body(802, "/b802.jpg")));
+
+    // Profile 1's client (app rebuilds on switch: new repo).
+    let client1 = TmdbClient::with_settings_http(
+        settings_repo(&secure, 1, "bundled"),
+        mock.clone(),
+    );
+    assert_eq!(
+        client1
+            .fetch_localized_backdrop("801", "movie", "de")
+            .await
+            .as_deref(),
+        Some("https://image.tmdb.org/t/p/w1280/b801.jpg")
+    );
+
+    // After the switch, requests carry profile 2's key only.
+    let client2 = TmdbClient::with_settings_http(
+        settings_repo(&secure, 2, "bundled"),
+        mock.clone(),
+    );
+    assert_eq!(
+        client2
+            .fetch_localized_backdrop("802", "movie", "de")
+            .await
+            .as_deref(),
+        Some("https://image.tmdb.org/t/p/w1280/b802.jpg")
+    );
+
+    let urls: Vec<String> = mock.requests().iter().map(|r| r.url.clone()).collect();
+    assert!(urls[0].contains("api_key=K1"), "{urls:?}");
+    assert!(urls[1].contains("api_key=K2"), "{urls:?}");
+    assert!(
+        urls[1..].iter().all(|u| !u.contains("api_key=K1")),
+        "no later request may use the old profile's key: {urls:?}"
+    );
+}
+
+#[tokio::test]
+async fn key_removal_takes_effect_on_next_request_without_rebuild() {
+    let secure = Arc::new(InMemorySecureStore::default());
+    secure.put("tmdb_api_key_1", "K1").await.unwrap();
+    let mock = Arc::new(MockHttpClient::new());
+    mock.get(&backdrop_url_for("K1", 900), ok(&backdrop_body(900, "/b900.jpg")));
+    mock.get(
+        &backdrop_url_for("bundled-key", 900),
+        ok(&backdrop_body(900, "/b900.jpg")),
+    );
+    mock.get(
+        &backdrop_url_for("bundled-key", 901),
+        ok(&backdrop_body(901, "/b901.jpg")),
+    );
+    let client = TmdbClient::with_settings_http(
+        settings_repo(&secure, 1, "bundled-key"),
+        mock.clone(),
+    );
+
+    assert!(
+        client
+            .fetch_localized_backdrop("900", "movie", "de")
+            .await
+            .is_some()
+    );
+    assert_eq!(count(&mock, &backdrop_url_for("K1", 900)), 1);
+
+    // Remove the personal key: same client, next requests must
+    // use the bundled fallback — even for the just-cached id
+    // (its cache entry is stamp-mismatched and unreachable).
+    secure.remove("tmdb_api_key_1").await.unwrap();
+    assert!(
+        client
+            .fetch_localized_backdrop("901", "movie", "de")
+            .await
+            .is_some()
+    );
+    assert!(
+        client
+            .fetch_localized_backdrop("900", "movie", "de")
+            .await
+            .is_some()
+    );
+    assert_eq!(
+        count(&mock, &backdrop_url_for("K1", 900)),
+        1,
+        "no later request used the removed key"
+    );
+    assert_eq!(count(&mock, &backdrop_url_for("bundled-key", 900)), 1);
+    assert_eq!(count(&mock, &backdrop_url_for("bundled-key", 901)), 1);
+}
+
+#[tokio::test]
+async fn inflight_fetch_does_not_refill_cache_after_key_removal() {
+    let secure = Arc::new(InMemorySecureStore::default());
+    secure.put("tmdb_api_key_1", "K1").await.unwrap();
+    let mock = Arc::new(MockHttpClient::new());
+    let k1_url = backdrop_url_for("K1", 700);
+    mock.get(
+        &k1_url,
+        ok(&backdrop_body(700, "/bd700.jpg")).delay(Duration::from_millis(300)),
+    );
+    let client = TmdbClient::with_settings_http(
+        settings_repo(&secure, 1, "bundled"),
+        mock.clone(),
+    );
+
+    // Start a fetch under K1; remove the key mid-flight.
+    let spawned = client.clone();
+    let handle = tokio::spawn(async move {
+        spawned.fetch_localized_backdrop("700", "movie", "de").await
+    });
+    for _ in 0..500 {
+        if count(&mock, &k1_url) == 1 {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(count(&mock, &k1_url), 1, "in-flight fetch started under K1");
+    secure.remove("tmdb_api_key_1").await.unwrap();
+
+    // The in-flight caller still receives its result...
+    let inflight = handle.await.expect("task finished");
+    assert_eq!(
+        inflight.as_deref(),
+        Some("https://image.tmdb.org/t/p/w1280/bd700.jpg")
+    );
+
+    // ...but nothing was cached: restoring K1 and fetching the
+    // same id re-requests instead of serving the in-flight entry.
+    secure.put("tmdb_api_key_1", "K1").await.unwrap();
+    mock.get(&k1_url, ok(&backdrop_body(700, "/bd700.jpg")));
+    assert!(
+        client
+            .fetch_localized_backdrop("700", "movie", "de")
+            .await
+            .is_some()
+    );
+    assert_eq!(count(&mock, &k1_url), 2, "in-flight result must not refill the cache");
+}

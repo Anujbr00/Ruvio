@@ -245,6 +245,7 @@ pub fn decode_sync_boolean(payload: &Value, key: &str) -> Option<bool> {
 /// Per-profile TMDB settings over kv + SecureStore. Stateless:
 /// every read hits the stores (Kotlin keeps an in-memory mirror;
 /// the Rust composition root caches snapshots if it wants).
+#[derive(Clone)]
 pub struct TmdbSettingsRepository {
     kv: Arc<dyn KeyValueStore>,
     secure: Arc<dyn SecureStore>,
@@ -265,6 +266,14 @@ impl TmdbSettingsRepository {
             profile_id,
             bundled_api_key,
         }
+    }
+
+    /// The profile whose settings (and personal key) this
+    /// repository resolves. Used by `TmdbClient` cache stamps:
+    /// a profile switch rebuilds the client with the new
+    /// profile's repository, changing the stamp.
+    pub fn profile_id(&self) -> i64 {
+        self.profile_id
     }
 
     fn kv_key(&self, base_key: &str) -> String {

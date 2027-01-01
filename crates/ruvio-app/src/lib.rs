@@ -22,6 +22,7 @@ use tokio::sync::RwLock;
 use ruvio_addons::AddonHttpClient;
 use ruvio_auth::{AuthRepository, AuthStorage};
 use ruvio_config::{app_user_agent, ServerConfiguration};
+use ruvio_metadata::settings::TmdbSettingsRepository;
 use ruvio_metadata::TmdbClient;
 use ruvio_net::HttpCore;
 use ruvio_plugins::PluginRepository;
@@ -174,8 +175,19 @@ impl RuvioApp {
         let supabase = SupabaseClient::new(http.clone());
         let profiles = ProfileRepository::new(supabase.clone(), store.clone())
             .with_secure_store(secure.clone());
+        let active_pid = profiles.load_active_index().await;
+        // TMDB client resolves the effective key per request from
+        // the active profile's settings repository (Kotlin
+        // TmdbMetadataService.kt:1201), so key changes, removals
+        // and account wipes apply without a rebuild; profile
+        // switches rebuild via set_active_profile below.
+        let tmdb = TmdbClient::with_settings(TmdbSettingsRepository::new(
+            store.clone(),
+            secure.clone(),
+            active_pid,
+            configs.tmdb_api_key.clone(),
+        ));
         let usenet_states = NewznabIndexerStates::load(store.clone()).await;
-        let tmdb_api_key = configs.tmdb_api_key.clone();
 
         Ok(Self {
             configs,
@@ -187,26 +199,55 @@ impl RuvioApp {
             auth,
             profiles,
             addons_http: AddonHttpClient::new(),
-            tmdb: TmdbClient::new(tmdb_api_key),
+            tmdb,
             plugins: PluginRepository::new(store.clone(), config.platform.clone()),
             usenet_states,
             app_version: version,
         })
     }
 
-    /// In-memory app (tests, scripting). TMDB key comes from the environment.
+    /// In-memory app (tests, scripting). The TMDB key comes
+    /// from the environment via configs (the bundled fallback);
+    /// per-profile personal keys resolve per request.
     pub async fn in_memory() -> Result<Self> {
         let mut config = AppConfig::default();
         config.app_version = Some(DEFAULT_APP_VERSION.to_string());
-        let mut app = Self::open(config).await?;
-        let key = std::env::var("TMDB_API_KEY").unwrap_or_else(|_| app.configs.tmdb_api_key.clone());
-        app.tmdb = TmdbClient::new(key);
-        Ok(app)
+        Self::open(config).await
     }
 
-    /// Replace the TMDB client once a key is known (settings / env).
-    pub fn with_tmdb_key(&mut self, api_key: String) {
-        self.tmdb = TmdbClient::new(api_key);
+    /// Rebuild the TMDB client for the active profile (fresh
+    /// caches, that profile's settings repository). Called on
+    /// profile switch/deletion; key changes, removals and
+    /// account wipes need no rebuild — the client resolves the
+    /// effective key per request and cache entries are
+    /// stamp-guarded, so pre-change entries become unreachable
+    /// and in-flight inserts after a change are dropped.
+    pub fn refresh_tmdb_client(&mut self) {
+        self.tmdb = TmdbClient::with_settings(TmdbSettingsRepository::new(
+            self.store.clone(),
+            self.secure.clone(),
+            self.profiles.active_profile_id(),
+            self.configs.tmdb_api_key.clone(),
+        ));
+    }
+
+    /// Switch the active profile and rebuild the TMDB client
+    /// for it (new settings repository, hence a new cache
+    /// stamp: no later request uses the old profile's key).
+    pub async fn set_active_profile(&mut self, index: i64) -> Result<()> {
+        self.profiles.set_active_index(index).await?;
+        self.refresh_tmdb_client();
+        Ok(())
+    }
+
+    /// Delete a profile's data (remote RPC + SecureStore TMDB
+    /// key clear, BL-4) and rebuild the TMDB client so no key
+    /// or cached state of the deleted profile survives. Switch
+    /// the active profile first if the deleted one was active.
+    pub async fn delete_profile_data(&mut self, index: i64) -> Result<()> {
+        self.profiles.delete_profile_data(index).await?;
+        self.refresh_tmdb_client();
+        Ok(())
     }
 
     /// JSON summary for diagnostics / FFI `app_info`.
@@ -231,6 +272,34 @@ impl RuvioApp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn tmdb_client_follows_profile_keys_and_switches() {
+        let mut app = RuvioApp::in_memory().await.unwrap();
+        let bundled_configured = !app.configs.tmdb_api_key.trim().is_empty();
+        assert_eq!(app.tmdb.is_configured().await, bundled_configured);
+
+        // Personal key set for the active profile: picked up
+        // with no client rebuild (per-request resolution).
+        let pid = app.profiles.active_profile_id();
+        let key_name = format!("tmdb_api_key_{pid}");
+        app.secure.put(&key_name, "personal-one").await.unwrap();
+        assert!(app.tmdb.is_configured().await);
+
+        // Removal: bundled fallback decides again immediately.
+        app.secure.remove(&key_name).await.unwrap();
+        assert_eq!(app.tmdb.is_configured().await, bundled_configured);
+
+        // Switch: client rebuilt for profile 2; its key rules.
+        app.set_active_profile(2).await.unwrap();
+        assert_eq!(app.tmdb.is_configured().await, bundled_configured);
+        app.secure.put("tmdb_api_key_2", "personal-two").await.unwrap();
+        assert!(app.tmdb.is_configured().await);
+
+        // Switch back: profile 1 has no key anymore.
+        app.set_active_profile(pid).await.unwrap();
+        assert_eq!(app.tmdb.is_configured().await, bundled_configured);
+    }
 
     #[test]
     fn logging_capture_via_local_subscriber() {
