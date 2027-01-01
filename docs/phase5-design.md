@@ -653,6 +653,28 @@ applicable), totals read from CI, push to the phase branch.
    debrid export/replace callers outside the repository) —
    real credential sync remains Phase 6 / RB-3.
 
+   Post-Phase-5 steps 2–3: BL-5 fixed (sync-replace via a
+   single storage transaction; crash tests reopen to complete
+   old XOR new state, including through `RehydratingStore`
+   over `JsonFileStore`). Step 3 on-device FFI smoke test
+   done: `Cargo.lock` committed; FFI gained
+   `ruvio_invoke_async`/`ruvio_cancel` plus `manifest_parse`,
+   `kv_put`/`kv_get`, `smoke_delay` dispatch methods
+   (host-tested, 647/0/0). `RuvioFfiSmokeTest` (androidTest
+   only; JNA as a test-only dependency) runs on an x86_64
+   emulator in CI (`.github/workflows/android-smoke.yml`;
+   arm64-v8a is built and staged for real phones in the same
+   run) and passed — library load, init over a filesDir
+   config, ping, one manifest parse, one kv round trip,
+   async completion + cancellation, error mapping. Debug
+   variants use applicationId `com.nuviodebug.com`, so the
+   instrumented package is discovered dynamically at
+   runtime. Honest status: no app Kotlin calls Rust yet;
+   the only Kotlin→Rust calls are in the smoke test.
+   (CI note: the android-emulator-runner executes each
+   script line in a fresh `sh -c`, so its script is one
+   line.)
+
 ## 5. Executed-Kotlin comparison and secret handling
 
 Correction (step-6 verification gate): unlike Phases 1–4,
