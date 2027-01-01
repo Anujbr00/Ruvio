@@ -39,7 +39,7 @@ fn ping_and_app_info() {
 
     let pong = invoke(&handle, json!({"method": "ping"}));
     assert_eq!(pong["pong"], json!(true));
-    assert_eq!(pong["ffi"], json!(true));
+    assert_eq!(pong["ffi"], json!("ruvio-ffi/0.1"));
     assert!(pong["version"].as_str().is_some_and(|v| !v.is_empty()));
 
     let info = invoke(&handle, json!({"method": "app_info"}));
