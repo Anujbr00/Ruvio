@@ -1,12 +1,11 @@
-head: b3db4e5e750a94217feb1aedb85af969e6358ff1
+head: fe8cae29170e9ffdaaed1b94a9e6e7d4253dd02b
 ===== CHECK =====
 check exit: 0
 ===== TEST workspace =====
 test exit: 101
 error: test failed, to rerun pass `-p ruvio-library --lib`
-error: test failed, to rerun pass `-p ruvio-library --test import_repositories`
-error: 2 targets failed:
-TOTALS passed=303 failed=6 ignored=0
+error: 1 target failed:
+TOTALS passed=308 failed=1 ignored=0
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
@@ -21,52 +20,14 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 failures:
 failures:
     continue_watching_preferences::tests::cw_preferences_apply_from_sync_subset
-    continue_watching_preferences::tests::cw_preferences_defaults_and_dismissed_keys
-failures:
-failures:
 --- panics ---
 
-thread 'continue_watching_preferences::tests::cw_preferences_defaults_and_dismissed_keys' (10228) panicked at crates/ruvio-library/src/continue_watching_preferences.rs:639:9:
-assertion `left == right` failed
-  left: {}
- right: {"tt-other", "tt-pro"}
-note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
-
----- continue_watching_preferences::tests::cw_preferences_apply_from_sync_subset stdout ----
-
-thread 'continue_watching_preferences::tests::cw_preferences_apply_from_sync_subset' (10226) panicked at crates/ruvio-library/src/continue_watching_preferences.rs:759:9:
+thread 'continue_watching_preferences::tests::cw_preferences_apply_from_sync_subset' (10417) panicked at crates/ruvio-library/src/continue_watching_preferences.rs:759:9:
 assertion failed: !snap.show_premieres_in_cw
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 
 
 failures:
     continue_watching_preferences::tests::cw_preferences_apply_from_sync_subset
-    continue_watching_preferences::tests::cw_preferences_defaults_and_dismissed_keys
 
-test result: FAILED. 45 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
---
-
-thread 'already_migrated_install_imports_new_stores_on_rerun_without_overwriting_ruvio_edits' (10267) panicked at crates/ruvio-library/tests/import_repositories.rs:767:5:
-assertion failed: cw2.snapshot().dismissed_next_up_keys.contains("tt-p2-legacy")
-
----- import_through_watched_repository_memory stdout ----
-
-thread 'import_through_watched_repository_memory' (10269) panicked at crates/ruvio-library/tests/import_repositories.rs:398:5:
-assertion failed: !snap.is_visible
-note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
-
----- import_through_watched_repository_json_file stdout ----
-
-thread 'import_through_watched_repository_json_file' (10268) panicked at crates/ruvio-library/tests/import_repositories.rs:398:5:
-assertion failed: !snap.is_visible
-
----- import_through_watched_repository_sqlite stdout ----
-
-thread 'import_through_watched_repository_sqlite' (10270) panicked at crates/ruvio-library/tests/import_repositories.rs:398:5:
-assertion failed: !snap.is_visible
-
-
-failures:
-    already_migrated_install_imports_new_stores_on_rerun_without_overwriting_ruvio_edits
-    import_through_watched_repository_json_file
-    import_through_watched_repository_memory
-    import_through_watched_repository_sqlite
+test result: FAILED. 46 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
