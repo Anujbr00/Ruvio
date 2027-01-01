@@ -55,7 +55,7 @@ jobs:
           cargo test --workspace --no-fail-fast > test.log 2>&1
           TEST_EXIT=$?
           echo "TEST_EXIT=$TEST_EXIT" >> "$GITHUB_STEP_SUMMARY"
-          passed=$(grep -oE "test result: ok\. [0-9]+ passed" test.log | awk '{s+=$5} END {print s+0}')
+          passed=$(grep -oE "test result: ok\. [0-9]+ passed" test.log | awk '{s+=$4} END {print s+0}')
           failed=$(grep -oE "[0-9]+ failed" test.log | awk '{s+=$1} END {print s+0}')
           ignored=$(grep -oE "[0-9]+ ignored" test.log | awk '{s+=$1} END {print s+0}')
           echo "::notice::TOTALS passed=$passed failed=$failed ignored=$ignored"

@@ -426,7 +426,17 @@ async fn readable_library_payload_passes_gate_and_corruption_is_profile_scoped()
 #[tokio::test]
 async fn push_addons_is_disabled_after_gate_before_any_network_call() {
     // Incomplete migration still blocks first (gate precedence).
+    // (Absent state passes the gate by design — NotStarted with no
+    // legacy data — so write an explicit Incomplete state.)
     let store = Arc::new(MemoryStore::new());
+    write_migration_state(
+        store.as_ref(),
+        &MigrationState::Incomplete {
+            pending: vec!["nuvio_library".to_string()],
+        },
+    )
+    .await
+    .unwrap();
     let client = client_with_gate(store.clone());
     let err = client.push_addons(1, &[]).await.unwrap_err();
     assert!(
