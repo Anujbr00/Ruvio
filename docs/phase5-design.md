@@ -639,6 +639,19 @@ applicable), totals read from CI, push to the phase branch.
    legacy `annotate_cache_status` removed. Read-only —
    mutations gate never consulted, no new mutating calls;
    tests mocks-only with mutations off throughout.
+8. **Cloud sync-replace** (§3.4/Q4): export/replace semantics.
+   **Done** (642/0/0): export structurally excludes API keys,
+   pending payloads, and the mutations gate; replace is
+   rollback-atomic (TMDB precedent — same crash-atomicity
+   caveat as BL-5) and never reads, writes, or deletes
+   SecureStore keys, including for empty payloads (proven
+   against an always-failing SecureStore); hostile payloads
+   cannot turn on `allow_account_mutations` (not a sync key;
+   absent from kv and export); non-object payloads are
+   rejected untouched. App wiring keeps debrid sync
+   pull/push disabled (`DisabledAddonSyncTransport`; no
+   debrid export/replace callers outside the repository) —
+   real credential sync remains Phase 6 / RB-3.
 
 ## 5. Executed-Kotlin comparison and secret handling
 
