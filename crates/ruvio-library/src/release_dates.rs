@@ -301,26 +301,41 @@ pub fn parse_zoned_iso_datetime_to_epoch_ms(value: &str) -> Option<i64> {
     Some(components.to_utc_epoch_ms() - offset_ms)
 }
 
-/// Ports `parseOffsetMs`.
+/// Ports `parseOffsetMs` including the zoned regex's shape
+/// (`Z` or `[+-]\d{2}:?\d{2}` — at most one colon, after the hours).
 fn parse_offset_ms(value: &str) -> Option<i64> {
     if value == "Z" {
         return Some(0);
     }
-    let mut chars = value.chars();
-    let sign = match chars.next()? {
-        '+' => 1i64,
-        '-' => -1i64,
-        _ => return None,
-    };
-    let digits: String = chars.filter(|c| *c != ':').collect();
-    if digits.len() != 4 || !digits.bytes().all(is_ascii_digit) {
+    let b = value.as_bytes();
+    if b.len() != 5 && b.len() != 6 {
         return None;
     }
-    let hours: i64 = digits[0..2].parse().ok()?;
+    let sign = match b[0] {
+        b'+' => 1i64,
+        b'-' => -1i64,
+        _ => return None,
+    };
+    let digits = |range: std::ops::Range<usize>| -> Option<i64> {
+        let s = value.get(range)?;
+        if s.bytes().all(is_ascii_digit) {
+            s.parse().ok()
+        } else {
+            None
+        }
+    };
+    let hours = digits(1..3)?;
     if hours > 23 {
         return None;
     }
-    let minutes: i64 = digits[2..4].parse().ok()?;
+    let minutes = if b.len() == 6 {
+        if b[3] != b':' {
+            return None;
+        }
+        digits(4..6)?
+    } else {
+        digits(3..5)?
+    };
     if minutes > 59 {
         return None;
     }

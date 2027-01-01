@@ -23,6 +23,7 @@ jobs:
       - name: Rust check + test (capture)
         continue-on-error: true
         run: |
+          export CARGO_TERM_COLOR=never
           mkdir -p diag
           {
             echo "===== CARGO CHECK ====="
