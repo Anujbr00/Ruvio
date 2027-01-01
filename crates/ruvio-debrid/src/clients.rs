@@ -496,7 +496,7 @@ fn form_encode(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     for b in value.bytes() {
         match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'*' => {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
                 out.push(b as char)
             }
             b' ' => out.push('+'),
@@ -578,7 +578,29 @@ pub struct TorBoxAccountInfo {
 pub struct TorBoxFileInfo {
     pub id: String,
     pub name: String,
+    pub short_name: Option<String>,
+    pub absolute_path: Option<String>,
+    pub mime_type: Option<String>,
     pub size: i64,
+}
+
+impl TorBoxFileInfo {
+    /// Kotlin `TorboxTorrentFileDto.displayName()`: first non-blank
+    /// of name / short_name / absolute_path.
+    pub fn display_name(&self) -> String {
+        for candidate in [
+            Some(self.name.as_str()),
+            self.short_name.as_deref(),
+            self.absolute_path.as_deref(),
+        ] {
+            if let Some(c) = candidate {
+                if !c.trim().is_empty() {
+                    return c.to_string();
+                }
+            }
+        }
+        String::new()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -685,10 +707,10 @@ impl<H: HttpClient> TorboxApiClient<H> {
                     .filter(|f| f.is_object())
                     .map(|f| TorBoxFileInfo {
                         id: value_str(f, "id").unwrap_or_default(),
-                        name: ["name", "short_name", "absolute_path"]
-                            .iter()
-                            .find_map(|k| value_str(f, k).filter(|s| !s.trim().is_empty()))
-                            .unwrap_or_default(),
+                        name: value_str(f, "name").unwrap_or_default(),
+                        short_name: value_str(f, "short_name"),
+                        absolute_path: value_str(f, "absolute_path"),
+                        mime_type: value_str(f, "mimetype"),
                         size: value_i64(f, "size").unwrap_or(0),
                     })
                     .collect()
@@ -1079,6 +1101,19 @@ pub struct RealDebridFileInfo {
     pub selected: bool,
 }
 
+impl RealDebridFileInfo {
+    /// Kotlin `RealDebridTorrentFileDto.displayName()`:
+    /// substringAfterLast('/'), falling back to the whole path.
+    pub fn display_name(&self) -> String {
+        let tail = self.path.rsplit('/').next().unwrap_or(&self.path);
+        if tail.trim().is_empty() {
+            self.path.clone()
+        } else {
+            tail.to_string()
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RealDebridTorrentInfo {
     pub id: String,
@@ -1372,6 +1407,21 @@ mod tests {
             !rendered.contains(SENTINEL),
             "error must never leak the api key: {rendered}"
         );
+    }
+
+    #[test]
+    fn form_encode_matches_kotlin_encode_form_value() {
+        // Kotlin percentEncode(spaceAsPlus=true): unreserved kept
+        // (no '*'), space -> '+', everything else %XX uppercase.
+        assert_eq!(form_encode("a b*c/d?e&f=g"), "a+b%2Ac%2Fd%3Fe%26f%3Dg");
+        assert_eq!(form_encode("AZaz09-_.~"), "AZaz09-_.~");
+        assert_eq!(form_encode("café"), "caf%C3%A9");
+    }
+
+    #[test]
+    fn path_segment_encoding_matches_kotlin() {
+        assert_eq!(crate::percent_encode("a b*c/d?e"), "a%20b%2Ac%2Fd%3Fe");
+        assert_eq!(crate::percent_encode("AZaz09-_.~"), "AZaz09-_.~");
     }
 
     fn deny() -> Arc<dyn MutationGate> {

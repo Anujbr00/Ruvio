@@ -27,9 +27,8 @@
 //!   never used for another profile's flow, and cache keys embed
 //!   the key fingerprint.
 //!
-//! File selection inside chains currently uses the crate's
-//! shared largest-video picker (hint = expected filename); the
-//! exact Kotlin per-provider selectors land in step 5 (§3.7).
+//! File selection inside chains uses the exact Kotlin
+//! per-provider selectors (`file_selectors`, Phase 5 step 5).
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -44,7 +43,11 @@ use crate::clients::{
     CreatedTorrent, DebridError, ExistingTorrent, MutationGate, PremiumizeApiClient,
     PremiumizeDirectFile, RealDebridApiClient, TorBoxCloudKind, TorboxApiClient,
 };
-use crate::{percent_encode, DebridFile};
+use crate::file_selectors::{
+    premiumize_display_name, select_premiumize_file, select_real_debrid_file,
+    select_torbox_file,
+};
+use crate::percent_encode;
 
 /// Successful-resolve cache TTL (Kotlin `DEBRID_RESOLVE_CACHE_TTL_MS`).
 pub const RESOLVE_CACHE_TTL_MS: u64 = 15 * 60 * 1000;
@@ -176,9 +179,14 @@ struct ResolvePlan {
     magnet: Option<String>,
     /// Premiumize source fallback chain (magnet, then direct URL).
     premiumize_source: Option<String>,
-    file_hint: Option<String>,
     fallback_filename: Option<String>,
     fallback_size: Option<i64>,
+    /// Resolve metadata handed to the file selectors. For local
+    /// torrent resolves this is Kotlin's synthesized
+    /// `toResolveMetadata` shape (filename/fileIdx from the stream).
+    client_resolve: StreamClientResolve,
+    season: Option<i64>,
+    episode: Option<i64>,
 }
 
 enum PlannedResolve {
@@ -463,10 +471,11 @@ impl<H: ruvio_net::HttpClient + Send + Sync + 'static> DebridPlaybackResolver<H>
                 plan: ResolvePlan {
                     magnet,
                     premiumize_source,
-                    file_hint: non_blank(resolve.filename.as_deref())
-                        .or_else(|| non_blank(stream.behavior_hints.filename.as_deref())),
                     fallback_filename: non_blank(stream.behavior_hints.filename.as_deref()),
                     fallback_size: stream.behavior_hints.video_size,
+                    client_resolve: resolve.clone(),
+                    season,
+                    episode,
                 },
                 cache_key,
             };
@@ -485,14 +494,36 @@ impl<H: ruvio_net::HttpClient + Send + Sync + 'static> DebridPlaybackResolver<H>
             };
             let cache_key = local_resolve_cache_key(provider, &fingerprint, stream, season, episode);
             let magnet = magnet_from_stream(stream);
+            // Kotlin `toResolveMetadata` for local torrent resolves.
+            let synthesized = StreamClientResolve {
+                resolve_type: Some("torrent".into()),
+                info_hash: stream.info_hash.clone(),
+                file_idx: stream.p2p_file_idx(),
+                magnet_uri: stream.torrent_magnet_uri(),
+                sources: stream.sources.clone(),
+                filename: stream.behavior_hints.filename.clone(),
+                season,
+                episode,
+                service: Some(provider.to_string()),
+                is_cached: Some(
+                    stream
+                        .debrid_cache_status
+                        .as_ref()
+                        .map(|s| s.state == StreamDebridCacheState::Cached)
+                        .unwrap_or(false),
+                ),
+                ..Default::default()
+            };
             return PlannedResolve::Ready {
                 provider,
                 plan: ResolvePlan {
                     premiumize_source: magnet.clone(),
                     magnet,
-                    file_hint: non_blank(stream.behavior_hints.filename.as_deref()),
                     fallback_filename: non_blank(stream.behavior_hints.filename.as_deref()),
                     fallback_size: stream.behavior_hints.video_size,
+                    client_resolve: synthesized,
+                    season,
+                    episode,
                 },
                 cache_key,
             };
@@ -659,10 +690,6 @@ pub fn apply_outcome(stream: &StreamItem, outcome: &DebridResolveOutcome) -> Str
 // Provider chains
 // ---------------------------------------------------------------------
 
-fn pick_file(files: &[DebridFile], hint: Option<&str>) -> Option<DebridFile> {
-    crate::select_torrent_file(files, hint).cloned()
-}
-
 async fn resolve_torbox<H: ruvio_net::HttpClient>(
     client: &TorboxApiClient<H>,
     plan: &ResolvePlan,
@@ -704,22 +731,18 @@ async fn resolve_torbox<H: ruvio_net::HttpClient>(
         Ok(info) => info,
         Err(_) => return Outcome::Stale,
     };
-    let files: Vec<DebridFile> = info
-        .files
-        .iter()
-        .map(|f| DebridFile {
-            id: Some(f.id.clone()),
-            name: f.name.clone(),
-            size: f.size,
-            path: String::new(),
-        })
-        .collect();
-    let Some(file) = pick_file(&files, plan.file_hint.as_deref()) else {
+    let Some(file) = select_torbox_file(
+        &info.files,
+        &plan.client_resolve,
+        plan.season,
+        plan.episode,
+    ) else {
         return Outcome::Stale;
     };
-    let Some(file_id) = file.id.clone().filter(|s| !s.trim().is_empty()) else {
+    let file_id = file.id.clone();
+    if file_id.trim().is_empty() {
         return Outcome::Stale;
-    };
+    }
     if cancel.is_cancelled() {
         return Outcome::Error;
     }
@@ -728,7 +751,13 @@ async fn resolve_torbox<H: ruvio_net::HttpClient>(
         .await
     {
         Ok(url) if !url.trim().is_empty() => {
-            Outcome::success(url, Some(file.name.clone()), Some(file.size))
+            let display = file.display_name();
+            let filename = if display.trim().is_empty() {
+                plan.fallback_filename.clone()
+            } else {
+                Some(display)
+            };
+            Outcome::success(url, filename, Some(file.size))
         }
         _ => Outcome::Stale,
     }
@@ -793,28 +822,27 @@ async fn resolve_premiumize<H: ruvio_net::HttpClient>(
     if cancel.is_cancelled() {
         return Outcome::Error;
     }
-    // Carry the download link in DebridFile.id for the shared picker.
-    let mapped: Vec<DebridFile> = files
-        .iter()
-        .map(|f| DebridFile {
-            id: f.link.clone(),
-            name: f.display_name().unwrap_or_default(),
-            size: f.size.unwrap_or(0),
-            path: f.path.clone().unwrap_or_default(),
-        })
-        .collect();
-    let Some(file) = pick_file(&mapped, plan.file_hint.as_deref()) else {
+    let Some(file) = select_premiumize_file(
+        &files,
+        &plan.client_resolve,
+        plan.season,
+        plan.episode,
+    ) else {
         return Outcome::Stale;
     };
-    let Some(url) = file.id.clone().filter(|s| !s.trim().is_empty()) else {
+    let Some(url) = file.link.clone().filter(|s| !s.trim().is_empty()) else {
         return Outcome::Stale;
     };
+    let display = premiumize_display_name(&file.path.clone().unwrap_or_default());
     Outcome::success(
         url,
-        Some(file.name.clone())
-            .filter(|s| !s.trim().is_empty())
-            .or_else(|| plan.fallback_filename.clone()),
-        Some(file.size).filter(|s| *s > 0).or(plan.fallback_size),
+        if display.trim().is_empty() {
+            plan.fallback_filename.clone()
+        } else {
+            Some(display)
+        }
+        .or_else(|| plan.fallback_filename.clone()),
+        file.size.or(plan.fallback_size),
     )
 }
 
@@ -1013,27 +1041,15 @@ async fn realdebrid_inner<H: ruvio_net::HttpClient>(
         Ok(info) => info,
         Err(_) => return Outcome::Stale,
     };
-    let files: Vec<DebridFile> = info_before
-        .files
-        .iter()
-        .map(|f| DebridFile {
-            id: Some(f.id.to_string()),
-            name: f
-                .path
-                .rsplit('/')
-                .next()
-                .unwrap_or(&f.path)
-                .to_string(),
-            size: f.bytes,
-            path: f.path.clone(),
-        })
-        .collect();
-    let Some(file) = pick_file(&files, plan.file_hint.as_deref()) else {
+    let Some(file) = select_real_debrid_file(
+        &info_before.files,
+        &plan.client_resolve,
+        plan.season,
+        plan.episode,
+    ) else {
         return Outcome::Stale;
     };
-    let Some(file_id) = file.id.clone().filter(|s| !s.trim().is_empty()) else {
-        return Outcome::Stale;
-    };
+    let file_id = file.id.to_string();
     if cancel.is_cancelled() {
         return Outcome::Error;
     }
@@ -1069,13 +1085,20 @@ async fn realdebrid_inner<H: ruvio_net::HttpClient>(
     let Some(url) = unrestrict.download.filter(|s| !s.trim().is_empty()) else {
         return Outcome::Stale;
     };
+    let display = file.display_name();
     Outcome::success(
         url,
         unrestrict
             .filename
             .filter(|s| !s.trim().is_empty())
-            .or_else(|| Some(file.name.clone())),
-        unrestrict.filesize.or(Some(file.size)),
+            .or_else(|| {
+                if display.trim().is_empty() {
+                    None
+                } else {
+                    Some(display)
+                }
+            }),
+        unrestrict.filesize.or(Some(file.bytes)),
     )
 }
 
@@ -2042,6 +2065,77 @@ mod tests {
                 .any(|(n, v)| n == "Authorization" && v == "Bearer PROFILE1KEY"),
             "cleanup must use the flow profile's key: {:?}",
             delete_req.headers
+        );
+    }
+
+    // --- Magnet builder (DebridMagnetBuilderTest, executed Kotlin) ---
+
+    fn magnet_stream(url: Option<&str>, info_hash: Option<&str>) -> StreamItem {
+        StreamItem {
+            url: url.map(str::to_string),
+            info_hash: info_hash.map(str::to_string),
+            addon_name: "TestAddon".into(),
+            addon_id: "test.addon".into(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn magnet_from_torrent_scheme_url() {
+        let hash = "0123456789abcdef0123456789abcdef01234567";
+        assert_eq!(
+            magnet_from_stream(&magnet_stream(Some(&format!("torrent://{hash}")), None)),
+            Some(format!("magnet:?xt=urn:btih:{hash}"))
+        );
+    }
+
+    #[test]
+    fn magnet_from_info_hash_field() {
+        let hash = "0123456789abcdef0123456789abcdef01234567";
+        assert_eq!(
+            magnet_from_stream(&magnet_stream(None, Some(hash))),
+            Some(format!("magnet:?xt=urn:btih:{hash}"))
+        );
+    }
+
+    #[test]
+    fn magnet_existing_passthrough() {
+        let magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=Test";
+        assert_eq!(
+            magnet_from_stream(&magnet_stream(Some(magnet), None)),
+            Some(magnet.to_string())
+        );
+    }
+
+    #[test]
+    fn magnet_torrent_null_sentinel_none() {
+        assert_eq!(magnet_from_stream(&magnet_stream(Some("torrent://null"), None)), None);
+    }
+
+    #[test]
+    fn magnet_plain_http_none() {
+        assert_eq!(
+            magnet_from_stream(&magnet_stream(Some("https://cdn.example.com/video.mp4"), None)),
+            None
+        );
+    }
+
+    #[test]
+    fn magnet_dn_and_trackers_encoded_and_normalized() {
+        let hash = "0123456789abcdef0123456789abcdef01234567";
+        let mut stream = magnet_stream(None, Some(hash));
+        stream.behavior_hints.filename = Some(" My File [2024].mkv ".into());
+        stream.sources = vec![
+            "tracker:udp://tracker.example:1337/announce".into(),
+            "dht:ignored".into(),
+            " udp://tracker2.example/announce ".into(),
+            "tracker:udp://tracker.example:1337/announce".into(),
+        ];
+        assert_eq!(
+            magnet_from_stream(&stream),
+            Some(format!(
+                "magnet:?xt=urn:btih:{hash}&dn=My%20File%20%5B2024%5D.mkv&tr=udp%3A%2F%2Ftracker.example%3A1337%2Fannounce&tr=udp%3A%2F%2Ftracker2.example%2Fannounce"
+            ))
         );
     }
 

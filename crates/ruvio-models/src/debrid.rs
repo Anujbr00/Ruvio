@@ -197,9 +197,335 @@ pub enum DebridStreamCodecFilter {
     Av1,
 }
 
-/// Stream presentation preferences (subset kept wire-compatible; full template
-/// fields live in `ruvio-debrid`). Ports `DebridStreamPreferences`.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+/// Ports `DebridStreamResolution` (label + pixel value).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum DebridStreamResolution {
+    P2160,
+    P1440,
+    P1080,
+    P720,
+    P576,
+    P480,
+    P360,
+    Unknown,
+}
+
+impl DebridStreamResolution {
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::P2160 => "2160p", Self::P1440 => "1440p", Self::P1080 => "1080p",
+            Self::P720 => "720p", Self::P576 => "576p", Self::P480 => "480p",
+            Self::P360 => "360p", Self::Unknown => "Unknown",
+        }
+    }
+    pub fn value(&self) -> i64 {
+        match self {
+            Self::P2160 => 2160, Self::P1440 => 1440, Self::P1080 => 1080,
+            Self::P720 => 720, Self::P576 => 576, Self::P480 => 480,
+            Self::P360 => 360, Self::Unknown => 0,
+        }
+    }
+    pub fn default_order() -> Vec<Self> {
+        vec![Self::P2160, Self::P1440, Self::P1080, Self::P720, Self::P576, Self::P480, Self::P360, Self::Unknown]
+    }
+}
+
+/// Ports `DebridStreamQuality`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum DebridStreamQuality {
+    BlurayRemux,
+    Bluray,
+    WebDl,
+    Webrip,
+    Hdrip,
+    HdRip,
+    Dvdrip,
+    Hdtv,
+    Cam,
+    Ts,
+    Tc,
+    Scr,
+    Unknown,
+}
+
+impl DebridStreamQuality {
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::BlurayRemux => "BluRay REMUX", Self::Bluray => "BluRay",
+            Self::WebDl => "WEB-DL", Self::Webrip => "WEBRip", Self::Hdrip => "HDRip",
+            Self::HdRip => "HC HD-Rip", Self::Dvdrip => "DVDRip", Self::Hdtv => "HDTV",
+            Self::Cam => "CAM", Self::Ts => "TS", Self::Tc => "TC", Self::Scr => "SCR",
+            Self::Unknown => "Unknown",
+        }
+    }
+    pub fn default_order() -> Vec<Self> {
+        vec![Self::BlurayRemux, Self::Bluray, Self::WebDl, Self::Webrip, Self::Hdrip,
+             Self::HdRip, Self::Dvdrip, Self::Hdtv, Self::Cam, Self::Ts, Self::Tc, Self::Scr, Self::Unknown]
+    }
+}
+
+/// Ports `DebridStreamVisualTag`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum DebridStreamVisualTag {
+    HdrDv,
+    DvOnly,
+    HdrOnly,
+    Hdr10Plus,
+    Hdr10,
+    Dv,
+    Hdr,
+    Hlg,
+    TenBit,
+    ThreeD,
+    Imax,
+    Ai,
+    Sdr,
+    HOu,
+    HSbs,
+    Unknown,
+}
+
+impl DebridStreamVisualTag {
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::HdrDv => "HDR+DV", Self::DvOnly => "DV Only", Self::HdrOnly => "HDR Only",
+            Self::Hdr10Plus => "HDR10+", Self::Hdr10 => "HDR10", Self::Dv => "DV",
+            Self::Hdr => "HDR", Self::Hlg => "HLG", Self::TenBit => "10bit",
+            Self::ThreeD => "3D", Self::Imax => "IMAX", Self::Ai => "AI", Self::Sdr => "SDR",
+            Self::HOu => "H-OU", Self::HSbs => "H-SBS", Self::Unknown => "Unknown",
+        }
+    }
+    pub fn default_order() -> Vec<Self> {
+        vec![Self::HdrDv, Self::DvOnly, Self::HdrOnly, Self::Hdr10Plus, Self::Hdr10, Self::Dv,
+             Self::Hdr, Self::Hlg, Self::TenBit, Self::ThreeD, Self::Imax, Self::Ai, Self::Sdr,
+             Self::HOu, Self::HSbs, Self::Unknown]
+    }
+}
+
+/// Ports `DebridStreamAudioTag`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum DebridStreamAudioTag {
+    Atmos,
+    DdPlus,
+    Dd,
+    DtsX,
+    DtsHdMa,
+    DtsHd,
+    DtsEs,
+    Dts,
+    Truehd,
+    Opus,
+    Flac,
+    Aac,
+    Unknown,
+}
+
+impl DebridStreamAudioTag {
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::Atmos => "Atmos", Self::DdPlus => "DD+", Self::Dd => "DD",
+            Self::DtsX => "DTS:X", Self::DtsHdMa => "DTS-HD MA", Self::DtsHd => "DTS-HD",
+            Self::DtsEs => "DTS-ES", Self::Dts => "DTS", Self::Truehd => "TrueHD",
+            Self::Opus => "OPUS", Self::Flac => "FLAC", Self::Aac => "AAC",
+            Self::Unknown => "Unknown",
+        }
+    }
+    pub fn default_order() -> Vec<Self> {
+        vec![Self::Atmos, Self::DdPlus, Self::Dd, Self::DtsX, Self::DtsHdMa, Self::DtsHd,
+             Self::DtsEs, Self::Dts, Self::Truehd, Self::Opus, Self::Flac, Self::Aac, Self::Unknown]
+    }
+}
+
+/// Ports `DebridStreamAudioChannel`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum DebridStreamAudioChannel {
+    #[serde(rename = "CH_7_1")]
+    Ch7_1,
+    #[serde(rename = "CH_6_1")]
+    Ch6_1,
+    #[serde(rename = "CH_5_1")]
+    Ch5_1,
+    #[serde(rename = "CH_2_0")]
+    Ch2_0,
+    Unknown,
+}
+
+impl DebridStreamAudioChannel {
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::Ch7_1 => "7.1", Self::Ch6_1 => "6.1", Self::Ch5_1 => "5.1",
+            Self::Ch2_0 => "2.0", Self::Unknown => "Unknown",
+        }
+    }
+    pub fn default_order() -> Vec<Self> {
+        vec![Self::Ch7_1, Self::Ch6_1, Self::Ch5_1, Self::Ch2_0, Self::Unknown]
+    }
+}
+
+/// Ports `DebridStreamEncode`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum DebridStreamEncode {
+    Av1,
+    Hevc,
+    Avc,
+    Xvid,
+    Divx,
+    Unknown,
+}
+
+impl DebridStreamEncode {
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::Av1 => "AV1", Self::Hevc => "HEVC", Self::Avc => "AVC",
+            Self::Xvid => "XviD", Self::Divx => "DivX", Self::Unknown => "Unknown",
+        }
+    }
+    pub fn default_order() -> Vec<Self> {
+        vec![Self::Av1, Self::Hevc, Self::Avc, Self::Xvid, Self::Divx, Self::Unknown]
+    }
+}
+
+/// Ports `DebridStreamLanguage` (code + label).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum DebridStreamLanguage {
+    En,
+    Hi,
+    It,
+    Es,
+    Fr,
+    De,
+    Pt,
+    Pl,
+    Cs,
+    La,
+    Ja,
+    Ko,
+    Zh,
+    Multi,
+    Unknown,
+}
+
+impl DebridStreamLanguage {
+    /// Declaration order (Kotlin `entries`), used by the language
+    /// word regexes in presentation.
+    pub fn all() -> Vec<Self> {
+        vec![Self::En, Self::Hi, Self::It, Self::Es, Self::Fr, Self::De, Self::Pt, Self::Pl,
+             Self::Cs, Self::La, Self::Ja, Self::Ko, Self::Zh, Self::Multi, Self::Unknown]
+    }
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::En => "en", Self::Hi => "hi", Self::It => "it", Self::Es => "es",
+            Self::Fr => "fr", Self::De => "de", Self::Pt => "pt", Self::Pl => "pl",
+            Self::Cs => "cs", Self::La => "la", Self::Ja => "ja", Self::Ko => "ko",
+            Self::Zh => "zh", Self::Multi => "multi", Self::Unknown => "unknown",
+        }
+    }
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::En => "English", Self::Hi => "Hindi", Self::It => "Italian",
+            Self::Es => "Spanish", Self::Fr => "French", Self::De => "German",
+            Self::Pt => "Portuguese", Self::Pl => "Polish", Self::Cs => "Czech",
+            Self::La => "Latino", Self::Ja => "Japanese", Self::Ko => "Korean",
+            Self::Zh => "Chinese", Self::Multi => "Multi", Self::Unknown => "Unknown",
+        }
+    }
+}
+
+/// Ports `DebridStreamSortKey`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum DebridStreamSortKey {
+    Resolution,
+    Quality,
+    VisualTag,
+    AudioTag,
+    AudioChannel,
+    Encode,
+    Size,
+    Language,
+    ReleaseGroup,
+}
+
+impl Default for DebridStreamSortKey {
+    fn default() -> Self { Self::Resolution }
+}
+
+impl DebridStreamSortKey {
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::Resolution => "Resolution", Self::Quality => "Quality",
+            Self::VisualTag => "Visual tag", Self::AudioTag => "Audio",
+            Self::AudioChannel => "Audio channel", Self::Encode => "Encode",
+            Self::Size => "Size", Self::Language => "Language",
+            Self::ReleaseGroup => "Release group",
+        }
+    }
+}
+
+/// Ports `DebridStreamSortDirection`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum DebridStreamSortDirection {
+    Asc,
+    Desc,
+}
+
+impl Default for DebridStreamSortDirection {
+    fn default() -> Self { Self::Desc }
+}
+
+/// Ports `DebridStreamSortCriterion`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DebridStreamSortCriterion {
+    #[serde(default)]
+    pub key: DebridStreamSortKey,
+    #[serde(default)]
+    pub direction: DebridStreamSortDirection,
+}
+
+impl Default for DebridStreamSortCriterion {
+    fn default() -> Self {
+        Self { key: DebridStreamSortKey::Resolution, direction: DebridStreamSortDirection::Desc }
+    }
+}
+
+impl DebridStreamSortCriterion {
+    /// Kotlin `originalOrder` — the default (no re-sorting).
+    pub fn original_order() -> Vec<Self> { Vec::new() }
+    /// Kotlin `defaultOrder` — quality ladder ending in size desc.
+    pub fn default_order() -> Vec<Self> {
+        use DebridStreamSortDirection::Desc as D;
+        use DebridStreamSortKey as K;
+        vec![
+            Self { key: K::Resolution, direction: D },
+            Self { key: K::Quality, direction: D },
+            Self { key: K::VisualTag, direction: D },
+            Self { key: K::AudioTag, direction: D },
+            Self { key: K::AudioChannel, direction: D },
+            Self { key: K::Encode, direction: D },
+            Self { key: K::Size, direction: D },
+        ]
+    }
+}
+
+fn default_preferred_resolutions() -> Vec<DebridStreamResolution> { DebridStreamResolution::default_order() }
+fn default_preferred_qualities() -> Vec<DebridStreamQuality> { DebridStreamQuality::default_order() }
+fn default_preferred_visual_tags() -> Vec<DebridStreamVisualTag> { DebridStreamVisualTag::default_order() }
+fn default_preferred_audio_tags() -> Vec<DebridStreamAudioTag> { DebridStreamAudioTag::default_order() }
+fn default_preferred_audio_channels() -> Vec<DebridStreamAudioChannel> { DebridStreamAudioChannel::default_order() }
+fn default_preferred_encodes() -> Vec<DebridStreamEncode> { DebridStreamEncode::default_order() }
+
+/// Stream presentation preferences. Ports `DebridStreamPreferences`
+/// in full (Phase 5 step 5); field defaults mirror the Kotlin
+/// data class so a blob missing a list reads as the Kotlin default.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DebridStreamPreferences {
     #[serde(default)]
@@ -212,11 +538,149 @@ pub struct DebridStreamPreferences {
     pub size_min_gb: i64,
     #[serde(default)]
     pub size_max_gb: i64,
+    #[serde(default = "default_preferred_resolutions")]
+    pub preferred_resolutions: Vec<DebridStreamResolution>,
+    #[serde(default)]
+    pub required_resolutions: Vec<DebridStreamResolution>,
+    #[serde(default)]
+    pub excluded_resolutions: Vec<DebridStreamResolution>,
+    #[serde(default = "default_preferred_qualities")]
+    pub preferred_qualities: Vec<DebridStreamQuality>,
+    #[serde(default)]
+    pub required_qualities: Vec<DebridStreamQuality>,
+    #[serde(default)]
+    pub excluded_qualities: Vec<DebridStreamQuality>,
+    #[serde(default = "default_preferred_visual_tags")]
+    pub preferred_visual_tags: Vec<DebridStreamVisualTag>,
+    #[serde(default)]
+    pub required_visual_tags: Vec<DebridStreamVisualTag>,
+    #[serde(default)]
+    pub excluded_visual_tags: Vec<DebridStreamVisualTag>,
+    #[serde(default = "default_preferred_audio_tags")]
+    pub preferred_audio_tags: Vec<DebridStreamAudioTag>,
+    #[serde(default)]
+    pub required_audio_tags: Vec<DebridStreamAudioTag>,
+    #[serde(default)]
+    pub excluded_audio_tags: Vec<DebridStreamAudioTag>,
+    #[serde(default = "default_preferred_audio_channels")]
+    pub preferred_audio_channels: Vec<DebridStreamAudioChannel>,
+    #[serde(default)]
+    pub required_audio_channels: Vec<DebridStreamAudioChannel>,
+    #[serde(default)]
+    pub excluded_audio_channels: Vec<DebridStreamAudioChannel>,
+    #[serde(default = "default_preferred_encodes")]
+    pub preferred_encodes: Vec<DebridStreamEncode>,
+    #[serde(default)]
+    pub required_encodes: Vec<DebridStreamEncode>,
+    #[serde(default)]
+    pub excluded_encodes: Vec<DebridStreamEncode>,
+    #[serde(default)]
+    pub preferred_languages: Vec<DebridStreamLanguage>,
+    #[serde(default)]
+    pub required_languages: Vec<DebridStreamLanguage>,
+    #[serde(default)]
+    pub excluded_languages: Vec<DebridStreamLanguage>,
+    #[serde(default)]
+    pub required_release_groups: Vec<String>,
+    #[serde(default)]
+    pub excluded_release_groups: Vec<String>,
+    #[serde(default)]
+    pub sort_criteria: Vec<DebridStreamSortCriterion>,
+}
+
+impl Default for DebridStreamPreferences {
+    fn default() -> Self {
+        Self {
+            max_results: 0,
+            max_per_resolution: 0,
+            max_per_quality: 0,
+            size_min_gb: 0,
+            size_max_gb: 0,
+            preferred_resolutions: DebridStreamResolution::default_order(),
+            required_resolutions: Vec::new(),
+            excluded_resolutions: Vec::new(),
+            preferred_qualities: DebridStreamQuality::default_order(),
+            required_qualities: Vec::new(),
+            excluded_qualities: Vec::new(),
+            preferred_visual_tags: DebridStreamVisualTag::default_order(),
+            required_visual_tags: Vec::new(),
+            excluded_visual_tags: Vec::new(),
+            preferred_audio_tags: DebridStreamAudioTag::default_order(),
+            required_audio_tags: Vec::new(),
+            excluded_audio_tags: Vec::new(),
+            preferred_audio_channels: DebridStreamAudioChannel::default_order(),
+            required_audio_channels: Vec::new(),
+            excluded_audio_channels: Vec::new(),
+            preferred_encodes: DebridStreamEncode::default_order(),
+            required_encodes: Vec::new(),
+            excluded_encodes: Vec::new(),
+            preferred_languages: Vec::new(),
+            required_languages: Vec::new(),
+            excluded_languages: Vec::new(),
+            required_release_groups: Vec::new(),
+            excluded_release_groups: Vec::new(),
+            sort_criteria: DebridStreamSortCriterion::original_order(),
+        }
+    }
+}
+
+impl DebridStreamPreferences {
+    /// Ports `DebridStreamPreferences.normalized()`: clamp numerics,
+    /// empty preferred lists become the default order, release-group
+    /// lists are trimmed/filtered/deduped (order preserved).
+    pub fn normalized(&self) -> Self {
+        fn fill<T: Clone>(list: &[T], default: Vec<T>) -> Vec<T> {
+            if list.is_empty() { default } else { list.to_vec() }
+        }
+        fn groups(list: &[String]) -> Vec<String> {
+            let mut out: Vec<String> = Vec::new();
+            for g in list {
+                let t = g.trim().to_string();
+                if !t.is_empty() && !out.contains(&t) {
+                    out.push(t);
+                }
+            }
+            out
+        }
+        Self {
+            max_results: if self.max_results <= 0 { 0 } else { self.max_results.clamp(1, 100) },
+            max_per_resolution: self.max_per_resolution.clamp(0, 100),
+            max_per_quality: self.max_per_quality.clamp(0, 100),
+            size_min_gb: self.size_min_gb.clamp(0, 100),
+            size_max_gb: self.size_max_gb.clamp(0, 100),
+            preferred_resolutions: fill(&self.preferred_resolutions, DebridStreamResolution::default_order()),
+            required_resolutions: self.required_resolutions.clone(),
+            excluded_resolutions: self.excluded_resolutions.clone(),
+            preferred_qualities: fill(&self.preferred_qualities, DebridStreamQuality::default_order()),
+            required_qualities: self.required_qualities.clone(),
+            excluded_qualities: self.excluded_qualities.clone(),
+            preferred_visual_tags: fill(&self.preferred_visual_tags, DebridStreamVisualTag::default_order()),
+            required_visual_tags: self.required_visual_tags.clone(),
+            excluded_visual_tags: self.excluded_visual_tags.clone(),
+            preferred_audio_tags: fill(&self.preferred_audio_tags, DebridStreamAudioTag::default_order()),
+            required_audio_tags: self.required_audio_tags.clone(),
+            excluded_audio_tags: self.excluded_audio_tags.clone(),
+            preferred_audio_channels: fill(&self.preferred_audio_channels, DebridStreamAudioChannel::default_order()),
+            required_audio_channels: self.required_audio_channels.clone(),
+            excluded_audio_channels: self.excluded_audio_channels.clone(),
+            preferred_encodes: fill(&self.preferred_encodes, DebridStreamEncode::default_order()),
+            required_encodes: self.required_encodes.clone(),
+            excluded_encodes: self.excluded_encodes.clone(),
+            preferred_languages: self.preferred_languages.clone(),
+            required_languages: self.required_languages.clone(),
+            excluded_languages: self.excluded_languages.clone(),
+            required_release_groups: groups(&self.required_release_groups),
+            excluded_release_groups: groups(&self.excluded_release_groups),
+            sort_criteria: self.sort_criteria.clone(),
+        }
+    }
 }
 
 /// Default name/description templates (DebridStreamFormatterDefaults).
-pub const DEBRID_DEFAULT_NAME_TEMPLATE: &str = "{source} {quality} {size}";
-pub const DEBRID_DEFAULT_DESCRIPTION_TEMPLATE: &str = "{filename}";
+/// Kept byte-identical to the settings repository constants in
+/// `ruvio-debrid` (Phase 5 step 2).
+pub const DEBRID_DEFAULT_NAME_TEMPLATE: &str = "{stream.resolution::exists[\"{stream.resolution} \"||\"\"]}{service.shortName::exists[\"{service.shortName}\"||\"Cloud\"]}{stream.type::=usenet::or::stream.type::=server[\"\"||\" Instant\"]}";
+pub const DEBRID_DEFAULT_DESCRIPTION_TEMPLATE: &str = "";
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct DebridSettings {
@@ -397,6 +861,16 @@ impl DebridSettings {
 
     pub fn can_use_cloud_library(&self) -> bool {
         self.cloud_library_enabled && self.has_cloud_library_provider()
+    }
+
+    /// Ports `hasCustomStreamFormatting`: the built-in default name
+    /// template is non-blank, so this is true unless both stored
+    /// templates are blank AND the defaults were blanked upstream.
+    pub fn has_custom_stream_formatting(&self) -> bool {
+        !DEBRID_DEFAULT_NAME_TEMPLATE.trim().is_empty()
+            || !DEBRID_DEFAULT_DESCRIPTION_TEMPLATE.trim().is_empty()
+            || !self.stream_name_template.trim().is_empty()
+            || !self.stream_description_template.trim().is_empty()
     }
 }
 

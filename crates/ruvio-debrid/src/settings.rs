@@ -173,21 +173,11 @@ pub fn normalize_stream_max_results(value: i64) -> i64 {
     }
 }
 
-fn clamp_0_100(value: i64) -> i64 {
-    value.clamp(0, 100)
-}
-
-/// Normalization for the numeric subset of `DebridStreamPreferences`
-/// this port carries (full-list normalization lands with the
-/// presentation port, step 5).
+/// Full Kotlin `DebridStreamPreferences.normalized()` (Phase 5
+/// step 5): numeric clamps, empty preferred lists -> default order,
+/// release-group lists trimmed/filtered/deduped.
 pub fn normalize_stream_preferences(prefs: &DebridStreamPreferences) -> DebridStreamPreferences {
-    DebridStreamPreferences {
-        max_results: normalize_stream_max_results(prefs.max_results),
-        max_per_resolution: clamp_0_100(prefs.max_per_resolution),
-        max_per_quality: clamp_0_100(prefs.max_per_quality),
-        size_min_gb: clamp_0_100(prefs.size_min_gb),
-        size_max_gb: clamp_0_100(prefs.size_max_gb),
-    }
+    prefs.normalized()
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

@@ -12,10 +12,13 @@
 //! - Real-Debrid: `https://api.real-debrid.com/rest/1.0` (Bearer) — `torrents/instantAvailability`, `addMagnet`, `unrestrict/link`
 
 pub mod clients;
+pub mod file_selectors;
 pub mod formatter;
+pub mod presentation;
 pub mod providers;
 pub mod resolver;
 pub mod settings;
+pub mod template;
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
@@ -37,6 +40,15 @@ pub use resolver::{
 };
 pub use providers::{PremiumizeClient, RealDebridClient, TorBoxClient};
 pub use settings::DebridSettingsRepository;
+pub use file_selectors::{
+    select_premiumize_file, select_real_debrid_file, select_torbox_file,
+};
+pub use formatter::{language_emoji, DebridStreamFormatter};
+pub use presentation::{
+    apply_preferences, apply_preferences_with_facts, apply_presentation,
+    effective_preferences, is_managed_debrid_stream, renders_badges, stream_facts,
+    DebridStreamFacts,
+};
 
 /// Magnet construction (DebridMagnetBuilder.kt).
 pub fn build_magnet(info_hash: &str, name: Option<&str>, trackers: &[String]) -> String {
