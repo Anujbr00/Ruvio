@@ -99,24 +99,26 @@ jobs:
             TEST_APK=$(find androidApp/build/outputs -name '*androidTest*.apk' | head -1)
             echo "APP_APK=$APP_APK TEST_APK=$TEST_APK"
             test -f "$APP_APK" && test -f "$TEST_APK"
+            ls -l "$APP_APK" "$TEST_APK"
             adb wait-for-device
             adb install -r "$APP_APK"
             adb install -r "$TEST_APK"
             adb shell am instrument -w -r -e class com.nuvio.android.RuvioFfiSmokeTest com.nuvio.app.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/instrument.log
-            grep -q "^OK" /tmp/instrument.log
+            grep -q "^OK" /tmp/instrument.log || { cat /tmp/instrument.log; exit 1; }
 
       - name: Dump failure diagnostics as annotations
         if: failure()
         run: |
           python3 - <<'PYEOF'
           import pathlib
-          for name in ("/tmp/gradle.log", "/tmp/instrument.log"):
+          for name in ("/tmp/instrument.log", "/tmp/gradle.log"):
               path = pathlib.Path(name)
               if not path.exists():
                   print(f"::error::{name}: missing")
                   continue
               lines = path.read_text(errors="replace").splitlines()
-              tail = lines[-60:]
+              interesting = [ln for ln in lines if any(k in ln for k in ("FAILURES", "FAILURE", "Error", "error", "Exception", "INSTRUMENTATION_FAILED", "INSTRUMENTATION_ERROR", "OK ("))]
+              tail = (interesting + [ln for ln in lines if ln.strip()])[-40:]
               for line in tail:
                   clean = line.strip()[:400]
                   print(f"::error::{name} tail::{clean}")
