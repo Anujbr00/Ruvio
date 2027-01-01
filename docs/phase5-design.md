@@ -1,6 +1,9 @@
 # Phase 5 design — Debrid (read-only resolution first)
 
-Status: **draft for approval, 2027-01-01. No code until approved.**
+Status: **approved for step 1 (2027-01-01)** with decisions:
+Q2 device sign-in exempt from the mutations gate, Q3
+`unrestrict/link` mutating, Q4 API keys excluded from sync
+(preserved on replace) — see §6. Steps 2+ await approval.
 Phase 4 closed at step 8 (`docs/phase4-design.md`). Build-plan
 directive (`docs/Ruvio_build_plan_v3.md` §Phase order):
 
@@ -254,8 +257,8 @@ minting for content already in the account.
 
 | # | Provider | Endpoint | Kotlin fn | Class | Rationale |
 |---|---|---|---|---|---|
-| 1 | Torbox | `GET /v1/api/user/auth/device/start?app=` | `startDeviceAuthorization` | **Mutating** | creates pending device-auth session |
-| 2 | Torbox | `POST /v1/api/user/auth/device/token` `{device_code}` | `redeemDeviceAuthorization` | **Mutating** | credential issuance (access token) |
+| 1 | Torbox | `GET /v1/api/user/auth/device/start?app=` | `startDeviceAuthorization` | **Mutating (auth-exempt)** | creates pending device-auth session |
+| 2 | Torbox | `POST /v1/api/user/auth/device/token` `{device_code}` | `redeemDeviceAuthorization` | **Mutating (auth-exempt)** | credential issuance (access token) |
 | 3 | Torbox | `GET /v1/api/user/me` | `validateApiKey` | Read-only | account read |
 | 4 | Torbox | `POST /v1/api/torrents/checkcached?format=object` `{hashes[]}` | `checkCached` | Read-only | cache query (POST form) |
 | 5 | Torbox | `POST /v1/api/torrents/createtorrent` (multipart; `add_only_if_cached=true`) | `createTorrent` | **Mutating** | adds torrent to account (cache-gated, but still account state) |
@@ -266,8 +269,8 @@ minting for content already in the account.
 | 10 | Torbox | `GET /v1/api/torrents/requestdl?token=&torrent_id=&file_id=` | `requestDownloadLink`, `requestCloudTorrentDownloadLink` | Read-only | mints download link; **token in query — redact** |
 | 11 | Torbox | `GET /v1/api/usenet/requestdl?…` | `requestCloudUsenetDownloadLink` | Read-only | link minting; redact token |
 | 12 | Torbox | `GET /v1/api/webdl/requestdl?…` | `requestCloudWebDownloadLink` | Read-only | link minting; redact token |
-| 13 | Premiumize | `POST /token` (`response_type=device_code`) | `startDeviceAuthorization` | **Mutating** | creates device-auth session |
-| 14 | Premiumize | `POST /token` (`grant_type=device_code`) | `redeemDeviceAuthorization` | **Mutating** | credential issuance |
+| 13 | Premiumize | `POST /token` (`response_type=device_code`) | `startDeviceAuthorization` | **Mutating (auth-exempt)** | creates device-auth session |
+| 14 | Premiumize | `POST /token` (`grant_type=device_code`) | `redeemDeviceAuthorization` | **Mutating (auth-exempt)** | credential issuance |
 | 15 | Premiumize | `GET /api/account/info` | `validateApiKey`/`accountInfo` | Read-only | account read |
 | 16 | Premiumize | `GET /api/item/listall` | `listAllItems` | Read-only | cloud list |
 | 17 | Premiumize | `GET /api/item/details?id=` | `itemDetails` | Read-only | item read |
@@ -277,16 +280,14 @@ minting for content already in the account.
 | 21 | RealDebrid | `POST /torrents/addMagnet` | `addMagnet` | **Mutating** | creates torrent in account |
 | 22 | RealDebrid | `GET /torrents/info/{id}` | `getTorrentInfo` | Read-only | torrent read |
 | 23 | RealDebrid | `POST /torrents/selectFiles/{id}` | `selectFiles` | **Mutating** | changes torrent file-selection state |
-| 24 | RealDebrid | `POST /unrestrict/link` | `unrestrictLink` | Read-only* | mints unrestricted link; no account state (consumes traffic quota — see note) |
+| 24 | RealDebrid | `POST /unrestrict/link` | `unrestrictLink` | **Mutating (gated)** | mints hosted link; consumes metered traffic quota (Q3: classified mutating) |
 | 25 | RealDebrid | `DELETE /torrents/delete/{id}` | `deleteTorrent` | **Mutating** | destructive; Kotlin uses it only to clean up its own just-added torrent on resolve failure |
 
-\* Row 24 is the one judgment call: `unrestrict/link` is a
-POST that generates a one-time download link without
-persisting account objects. It is classified read-only, so a
-RealDebrid resolve *chain* still cannot run under the gate
-because rows 21/23 precede it. If the reviewer prefers
-quota-consuming link minting to count as mutating, only this
-row flips — no flow changes (see Q3).
+Row 24 was the one judgment call (`unrestrict/link` persists
+no account objects but consumes metered quota); resolved
+2027-01-01 (Q3): **mutating**. Device-auth rows (#1, #2, #13,
+#14) are mutating by nature but **exempt from the gate**
+(user-initiated sign-in, Q2) — see gate semantics below.
 
 **Flow mapping** (which classes each Kotlin flow traverses):
 
@@ -295,10 +296,10 @@ row flips — no flow changes (see Q3).
 | Availability check (`LocalDebridService.checkCached`) | #4 Torbox, #19 Premiumize (RD: none) | read-only ✓ always available |
 | Credential validation (`DebridCredentialValidator`) | #3, #15, #20 | read-only ✓ |
 | Cloud listing + cloud links | #7–12, #16–17 | read-only ✓ |
-| Device sign-in (start + redeem/poll) | #1–2, #13–14 | **mutating — gated (Q2)** |
+| Device sign-in (start + redeem/poll) | #1–2, #13–14 | mutating class, **auth-exempt from gate (Q2)** |
 | Client resolve, Torbox | #5 → #6 → #10 | mutating (#5) |
 | Client resolve, Premiumize | #18 | mutating |
-| Client resolve, RealDebrid | #21 → #22 → #23 → #22 → #24 (+ #25 cleanup) | mutating (#21, #23, #25) |
+| Client resolve, RealDebrid | #21 → #22 → #23 → #22 → #24 (+ #25 cleanup) | mutating (#21, #23, #24, #25) |
 | **Instant playback preparation** (`DirectDebridStreamPreparer`) | background loop over client-resolve chains above | **mutating operation — disabled by default (own gate, below)** |
 
 **Gate semantics (proposed):**
@@ -328,6 +329,30 @@ row flips — no flow changes (see Q3).
   it accidentally. Tests pin: with gate off, a resolve attempt
   performs **zero** HTTP requests (MockHttpClient recorder
   empty) and returns `Stale`.
+- **Device sign-in is exempt (Q2, resolved 2027-01-01):**
+  rows #1/#2/#13/#14 may run with the gate off, because they
+  only execute on explicit user action in the sign-in UI —
+  never in background flows (resolver/preparer/availability
+  never call them). The exemption is structural: auth methods
+  live on separate client entry points that do not consult
+  the gate; content-mutating methods do. Everything else
+  mutating stays gated, `unrestrict/link` included (Q3).
+- **`deleteTorrent` restriction (binding, step 4):** the
+  RealDebrid cleanup delete may only ever target a torrent ID
+  created by `addMagnet` *within the same resolve flow*
+  (Kotlin already only calls it that way — failure-path
+  cleanup of its own just-added torrent,
+  `DebridProviderApis.kt` RealDebrid branch). Rust enforces
+  it by type: `addMagnet` returns a flow-minted token type
+  (e.g. `CreatedTorrent`, fields private to `ruvio-debrid`),
+  and `deleteTorrent` accepts only `&CreatedTorrent` — raw
+  IDs from settings, streams, or cloud listings are
+  unrepresentable at that call site. Exactly one cleanup
+  call site (resolve failure path). Step 4 tests pin:
+  (a) failure after add → exactly one DELETE, for the
+  flow-created ID; (b) success → zero DELETEs;
+  (c) gate off → no add, no delete (zero requests);
+  (d) no public API accepts an arbitrary ID for deletion.
 
 ### 3.4 Settings repository port
 
@@ -358,10 +383,16 @@ Kotlin shape):
   (§3.1 finding 5 / Q4). Alternative blunter option in Q5.
 - Setters mirror Kotlin early-return-on-unchanged semantics
   where they exist; `replace_from_sync_payload` ports the
-  Kotlin remove-then-apply shape (sync keys incl. API keys
-  per §2.2 — applied to SecureStore for key fields) with the
+  Kotlin remove-then-apply shape for non-key fields with the
   Phase 4 rollback-atomicity precedent (BL-5 applies equally;
-  crash-atomicity stays a sync-phase decision).
+  crash-atomicity stays a sync-phase decision). **Q4
+  (resolved 2027-01-01): API keys are excluded from sync** —
+  `export_to_sync_payload` omits provider key fields, and
+  replace *preserves* local SecureStore keys (any key fields
+  present in an incoming payload are ignored), following the
+  TMDB precedent over Kotlin's include-and-restore (§3.1.5).
+  A documented divergence; credential sync itself remains
+  Phase 6/RB-3.
 - No invalidation callbacks needed: there is no cross-cache
   keyed on the debrid key (availability results are
   per-stream-row ephemeral; resolved-link cache TTL is
@@ -454,11 +485,10 @@ retry on truncation marker — Kotlin `fetchTorboxCloudPages`).
   (`RUVIO_PREMIUMIZE_CLIENT_ID` env → `RuntimeConfigs`,
   TmdbConfig precedent). Blank → sign-in start returns a
   typed `Error` mirroring Kotlin's throw (no panic).
-- Gate: device auth is Mutating-class (§3.3) — Q2 asks
-  whether sign-in should be exempt as inherently
-  user-initiated. Proposed default: **not exempt** (strict
-  reading of "mutating disabled by default"); API-key paste
-  remains available read-only meanwhile.
+- Gate: device auth is Mutating-class but **exempt from the
+  mutations flag** (Q2, resolved 2027-01-01): user-initiated
+  sign-in is allowed without the flag; it never runs from
+  background flows. See §3.3 gate semantics.
 
 ## 4. Proposed implementation steps
 
@@ -479,7 +509,9 @@ applicable), totals read from CI, push to the phase branch.
    Torbox paging, token redaction. Executed-Kotlin DTO decode
    parity where pure.
 4. **Resolver + availability + preparer** (§3.6) behind the
-   §3.3 gate (mutating methods present but refusal-tested).
+   §3.3 gate (mutating methods present but refusal-tested),
+   including the `deleteTorrent` flow restriction and its
+   request-recorder tests (§3.3).
 5. **Pure helpers + presentation** (§3.7): selectors, magnet,
    encoding, formatter/templates/presentation; Kotlin-test
    mirrors + parity fixtures.
@@ -506,20 +538,15 @@ requestdl URLs (or carry the sentinel redacted form, TMDB
   anticipating the existing `ruvio-models::debrid` comment.
   Alternative: fold into `ruvio-usenet` (Torbox usenet cloud
   overlaps). *Default: new crate.*
-- **Q2 Device-auth tier.** Proposed: device start/redeem are
-  Mutating-gated like everything else (strict). Alternative:
-  exempt as user-initiated sign-in. *Default: gated.*
-- **Q3 `unrestrict/link` (#24).** Proposed: read-only (link
-  minting). Alternative: mutating (quota-consuming POST).
-  *Default: read-only; flow impact nil either way.*
-- **Q4 Sync export of API keys.** Kotlin includes provider
-  keys in the settings sync payload (§3.1.5); Rust TMDB
-  precedent excludes its key. Phase 6 owns credential sync
-  (RB-3) — Phase 5 `export_to_sync_payload` should either
-  mirror Kotlin (keys included, values only ever transiting
-  to the credential-sync path) or exclude keys (documented
-  divergence). *Default: mirror Kotlin in the pure function;
-  actual pushing stays Phase 6/RB-3.*
+- ~~**Q2 Device-auth tier.**~~ **Resolved 2027-01-01:**
+  user-initiated sign-in is allowed without the mutations
+  flag (auth-exempt tier, §3.3).
+- ~~**Q3 `unrestrict/link` (#24).**~~ **Resolved
+  2027-01-01:** mutating (gated).
+- ~~**Q4 Sync export of API keys.**~~ **Resolved
+  2027-01-01:** exclude API keys from sync export; replace
+  preserves local keys (TMDB precedent, documented
+  divergence from Kotlin). Pushing stays Phase 6/RB-3.
 - **Q5 Snapshot key population.** Proposed: in-memory
   snapshot carries keys (Kotlin parity) with redacting
   `Debug` and no whole-snapshot serialization (TMDB model
