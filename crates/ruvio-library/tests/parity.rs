@@ -201,7 +201,7 @@ fn watching_released_filter_parity() {
             .map(|e| e.video_id.clone())
             .collect();
         let main: Vec<String> =
-            ruvio_library::episode_actions::released_main_season_episodes(&episodes, &ctx)
+            ruvio_library::watched::released_main_season_episodes(&episodes, &ctx)
             .iter()
             .map(|e| e.video_id.clone())
             .collect();
