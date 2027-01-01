@@ -1,631 +1,631 @@
-[1m[33mwarning[0m[1m: unused workspace dependency `encoding_rs`[0m
-  [1m[94m--> [0mCargo.toml:64:1
-   [1m[94m|[0m
-[1m[94m64[0m [1m[94m|[0m encoding_rs = "0.8"
-   [1m[94m|[0m [1m[33m^^^^^^^^^^^[0m
-   [1m[94m|[0m
-   [1m[94m= [0m[1mnote[0m: `cargo::unused_workspace_dependencies` is set to `warn` by default
-[1m[96mhelp[0m: consider removing the workspace dependency `encoding_rs`
-[1m[33mwarning[0m[1m: unused workspace dependency `hex`[0m
-  [1m[94m--> [0mCargo.toml:58:1
-   [1m[94m|[0m
-[1m[94m58[0m [1m[94m|[0m hex = "0.4"
-   [1m[94m|[0m [1m[33m^^^[0m
-   [1m[94m|[0m
-[1m[96mhelp[0m: consider removing the workspace dependency `hex`
-[1m[33mwarning[0m[1m: unused workspace dependency `hmac`[0m
-  [1m[94m--> [0mCargo.toml:57:1
-   [1m[94m|[0m
-[1m[94m57[0m [1m[94m|[0m hmac = "0.12"
-   [1m[94m|[0m [1m[33m^^^^[0m
-   [1m[94m|[0m
-[1m[96mhelp[0m: consider removing the workspace dependency `hmac`
-[1m[33mwarning[0m[1m: unused workspace dependency `percent-encoding`[0m
-  [1m[94m--> [0mCargo.toml:59:1
-   [1m[94m|[0m
-[1m[94m59[0m [1m[94m|[0m percent-encoding = "2"
-   [1m[94m|[0m [1m[33m^^^^^^^^^^^^^^^^[0m
-   [1m[94m|[0m
-[1m[96mhelp[0m: consider removing the workspace dependency `percent-encoding`
-[1m[33mwarning[0m[1m: unused workspace dependency `semver`[0m
-  [1m[94m--> [0mCargo.toml:63:1
-   [1m[94m|[0m
-[1m[94m63[0m [1m[94m|[0m semver = "1"
-   [1m[94m|[0m [1m[33m^^^^^^[0m
-   [1m[94m|[0m
-[1m[96mhelp[0m: consider removing the workspace dependency `semver`
-[1m[33mwarning[0m[1m: unused field `repository` in `workspace.package`[0m
-  [1m[94m--> [0mCargo.toml:38:1
-   [1m[94m|[0m
-[1m[94m38[0m [1m[94m|[0m repository = "https://github.com/Anujbr00/Ruvio"
-   [1m[94m|[0m [1m[33m^^^^^^^^^^[0m
-   [1m[94m|[0m
-   [1m[94m= [0m[1mnote[0m: `cargo::unused_workspace_package_fields` is set to `warn` by default
-[1m[96mhelp[0m: consider removing the field `workspace.package.repository`
-[1m[33mwarning[0m[1m: unused field `rust-version` in `workspace.package`[0m
-  [1m[94m--> [0mCargo.toml:39:1
-   [1m[94m|[0m
-[1m[94m39[0m [1m[94m|[0m rust-version = "1.75"
-   [1m[94m|[0m [1m[33m^^^^^^^^^^^^[0m
-   [1m[94m|[0m
-[1m[96mhelp[0m: consider removing the field `workspace.package.rust-version`
-[1m[33mwarning[0m: workspace (manifest) generated 7 warnings
-[1m[92m   Compiling[0m cfg-if v1.0.5
-[1m[92m   Compiling[0m memchr v2.8.4
-[1m[92m   Compiling[0m libc v0.2.192
-[1m[92m   Compiling[0m bitflags v2.13.4
-[1m[92m   Compiling[0m log v0.4.35
-[1m[92m   Compiling[0m pin-project-lite v0.2.19
-[1m[92m   Compiling[0m smallvec v1.16.8
-[1m[92m   Compiling[0m once_cell v1.21.4
-[1m[92m   Compiling[0m serde_core v1.0.230
-[1m[92m   Compiling[0m itoa v1.0.19
-[1m[92m   Compiling[0m tracing-core v0.1.37
-[1m[92m   Compiling[0m futures-core v0.3.34
-[1m[92m   Compiling[0m slab v0.4.12
-[1m[92m   Compiling[0m tracing v0.1.45
-[1m[92m   Compiling[0m futures-io v0.3.34
-[1m[92m   Compiling[0m bytes v1.12.2
-[1m[92m   Compiling[0m zmij v1.0.23
-[1m[92m   Compiling[0m stable_deref_trait v1.2.1
-[1m[92m   Compiling[0m zerofrom v0.1.8
-[1m[92m   Compiling[0m futures-sink v0.3.34
-[1m[92m   Compiling[0m yoke v0.8.4
-[1m[92m   Compiling[0m getrandom v0.4.4
-[1m[92m   Compiling[0m getrandom v0.2.17
-[1m[92m   Compiling[0m socket2 v0.6.7
-[1m[92m   Compiling[0m mio v1.2.6
-[1m[92m   Compiling[0m atomic-waker v1.1.2
-[1m[92m   Compiling[0m futures-task v0.3.34
-[1m[92m   Compiling[0m futures-util v0.3.34
-[1m[92m   Compiling[0m tokio v1.55.1
-[1m[92m   Compiling[0m zerovec v0.11.9
-[1m[92m   Compiling[0m serde v1.0.230
-[1m[92m   Compiling[0m serde_json v1.0.158
-[1m[92m   Compiling[0m num-traits v0.2.19
-[1m[92m   Compiling[0m percent-encoding v2.3.2
-[1m[92m   Compiling[0m tinystr v0.8.5
-[1m[92m   Compiling[0m writeable v0.6.4
-[1m[92m   Compiling[0m utf_types v1.0.0
-[1m[92m   Compiling[0m litemap v0.8.3
-[1m[92m   Compiling[0m utf8_iter v1.1.0
-[1m[92m   Compiling[0m icu_locale_core v2.4.0
-[1m[92m   Compiling[0m zerotrie v0.2.5
-[1m[92m   Compiling[0m potential_utf v0.1.6
-[1m[92m   Compiling[0m simd-adler32 v0.3.10
-[1m[92m   Compiling[0m iana-time-zone v0.1.65
-[1m[92m   Compiling[0m chrono v0.4.46
-[1m[92m   Compiling[0m icu_collections v2.4.0
-[1m[92m   Compiling[0m icu_provider v2.4.0
-[1m[92m   Compiling[0m adler2 v2.0.1
-[1m[92m   Compiling[0m icu_normalizer_data v2.4.0
-[1m[92m   Compiling[0m icu_properties_data v2.4.0
-[1m[92m   Compiling[0m zeroize v1.9.2
-[1m[92m   Compiling[0m icu_properties v2.4.0
-[1m[92m   Compiling[0m rustls-pki-types v1.16.0
-[1m[92m   Compiling[0m icu_normalizer v2.4.0
-[1m[92m   Compiling[0m anyhow v1.0.105
-[1m[92m   Compiling[0m crc32fast v1.5.6
-[1m[92m   Compiling[0m miniz_oxide v0.9.1
-[1m[92m   Compiling[0m http v1.6.0
-[1m[92m   Compiling[0m flate2 v1.2.0
-[1m[92m   Compiling[0m idna_adapter v1.2.2
-[1m[92m   Compiling[0m form_urlencoded v1.2.3
-[1m[92m   Compiling[0m untrusted v0.9.0
-[1m[92m   Compiling[0m thiserror v2.0.30
-[1m[92m   Compiling[0m ring v0.17.14
-[1m[92m   Compiling[0m idna v1.1.0
-[1m[92m   Compiling[0m url v2.5.9
-[1m[92m   Compiling[0m httparse v1.10.1
-[1m[92m   Compiling[0m http-body v1.1.0
-[1m[92m   Compiling[0m subtle v2.6.1
-[1m[92m   Compiling[0m zerocopy v0.8.66
-[1m[92m   Compiling[0m uuid v1.30.1
-[1m[92m   Compiling[0m sync_wrapper v1.0.3
-[1m[92m   Compiling[0m try-lock v0.2.5
-[1m[92m   Compiling[0m tower-service v0.3.3
-[1m[92m   Compiling[0m want v0.3.2
-[1m[92m   Compiling[0m rustls-webpki v0.103.17
-[1m[92m   Compiling[0m webpki-roots v1.0.12
-[1m[92m   Compiling[0m compression-core v0.4.34
-[1m[92m   Compiling[0m compression-codecs v0.4.52
-[1m[92m   Compiling[0m hyper v1.13.1
-[1m[92m   Compiling[0m rustls v0.23.49
-[1m[92m   Compiling[0m futures-channel v0.3.34
-[1m[92m   Compiling[0m base64 v0.23.1
-[1m[92m   Compiling[0m tower-layer v0.3.3
-[1m[92m   Compiling[0m ipnet v2.12.3
-[1m[92m   Compiling[0m tower v0.5.3
-[1m[92m   Compiling[0m hyper-util v0.1.23
-[1m[92m   Compiling[0m async-compression v0.4.58
-[1m[92m   Compiling[0m http-body-util v0.1.5
-[1m[92m   Compiling[0m tokio-util v0.7.20
-[1m[92m   Compiling[0m ryu v1.0.24
-[1m[92m   Compiling[0m serde_urlencoded v0.7.1
-[1m[92m   Compiling[0m tower-http v0.6.11
-[1m[92m   Compiling[0m base64 v0.22.1
-[1m[92m   Compiling[0m ruvio-models v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-models)
-[1m[92m   Compiling[0m ahash v0.8.17
-[1m[92m   Compiling[0m typenum v1.20.1
-[1m[92m   Compiling[0m cpufeatures v0.2.17
-[1m[92m   Compiling[0m hashbrown v0.14.5
-[1m[92m   Compiling[0m tokio-rustls v0.26.6
-[1m[92m   Compiling[0m generic-array v0.14.7
-[1m[92m   Compiling[0m hyper-rustls v0.27.11
-[1m[92m   Compiling[0m reqwest v0.12.28
-[1m[92m   Compiling[0m crypto-common v0.1.7
-[1m[92m   Compiling[0m block-buffer v0.10.4
-[1m[92m   Compiling[0m digest v0.10.7
-[1m[92m   Compiling[0m libloading v0.8.9
-[1m[92m   Compiling[0m hashlink v0.9.1
-[1m[92m   Compiling[0m libsqlite3-sys v0.28.0
-[1m[92m   Compiling[0m fallible-iterator v0.3.0
-[1m[92m   Compiling[0m ruvio-config v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-config)
-[1m[92m   Compiling[0m fallible-streaming-iterator v0.1.9
-[1m[92m   Compiling[0m rusqlite v0.31.0
-[1m[92m   Compiling[0m ruvio-net v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-net)
-[1m[92m   Compiling[0m ruvio-storage v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-storage)
-[1m[92m   Compiling[0m ppv-lite86 v0.2.21
-[1m[92m   Compiling[0m sha1 v0.10.7
-[1m[33mwarning[0m[1m: type `Manifest` is more private than the item `load_manifest`[0m
-   [1m[94m--> [0mcrates/ruvio-storage/src/migration.rs:626:1
-    [1m[94m|[0m
-[1m[94m626[0m [1m[94m|[0m pub(crate) async fn load_manifest(target: &dyn KeyValueStore) -> crate::StoreResult<Manifest> {
-    [1m[94m|[0m [1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[33mfunction `load_manifest` is reachable at visibility `pub(crate)`[0m
-    [1m[94m|[0m
-[1m[92mnote[0m: but type `Manifest` is only usable at visibility `pub(self)`
-   [1m[94m--> [0mcrates/ruvio-storage/src/migration.rs:622:1
-    [1m[94m|[0m
-[1m[94m622[0m [1m[94m|[0m struct Manifest {
-    [1m[94m|[0m [1m[92m^^^^^^^^^^^^^^^[0m
-    [1m[94m= [0m[1mnote[0m: `#[warn(private_interfaces)]` on by default
+warning: unused workspace dependency `encoding_rs`
+  --> Cargo.toml:64:1
+   |
+64 | encoding_rs = "0.8"
+   | ^^^^^^^^^^^
+   |
+   = note: `cargo::unused_workspace_dependencies` is set to `warn` by default
+help: consider removing the workspace dependency `encoding_rs`
+warning: unused workspace dependency `hex`
+  --> Cargo.toml:58:1
+   |
+58 | hex = "0.4"
+   | ^^^
+   |
+help: consider removing the workspace dependency `hex`
+warning: unused workspace dependency `hmac`
+  --> Cargo.toml:57:1
+   |
+57 | hmac = "0.12"
+   | ^^^^
+   |
+help: consider removing the workspace dependency `hmac`
+warning: unused workspace dependency `percent-encoding`
+  --> Cargo.toml:59:1
+   |
+59 | percent-encoding = "2"
+   | ^^^^^^^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `percent-encoding`
+warning: unused workspace dependency `semver`
+  --> Cargo.toml:63:1
+   |
+63 | semver = "1"
+   | ^^^^^^
+   |
+help: consider removing the workspace dependency `semver`
+warning: unused field `repository` in `workspace.package`
+  --> Cargo.toml:38:1
+   |
+38 | repository = "https://github.com/Anujbr00/Ruvio"
+   | ^^^^^^^^^^
+   |
+   = note: `cargo::unused_workspace_package_fields` is set to `warn` by default
+help: consider removing the field `workspace.package.repository`
+warning: unused field `rust-version` in `workspace.package`
+  --> Cargo.toml:39:1
+   |
+39 | rust-version = "1.75"
+   | ^^^^^^^^^^^^
+   |
+help: consider removing the field `workspace.package.rust-version`
+warning: workspace (manifest) generated 7 warnings
+   Compiling cfg-if v1.0.5
+   Compiling memchr v2.8.4
+   Compiling libc v0.2.192
+   Compiling bitflags v2.13.4
+   Compiling log v0.4.35
+   Compiling smallvec v1.16.8
+   Compiling pin-project-lite v0.2.19
+   Compiling once_cell v1.21.4
+   Compiling serde_core v1.0.230
+   Compiling itoa v1.0.19
+   Compiling tracing-core v0.1.37
+   Compiling futures-core v0.3.34
+   Compiling slab v0.4.12
+   Compiling futures-io v0.3.34
+   Compiling tracing v0.1.45
+   Compiling bytes v1.12.2
+   Compiling zmij v1.0.23
+   Compiling stable_deref_trait v1.2.1
+   Compiling zerofrom v0.1.8
+   Compiling getrandom v0.4.4
+   Compiling getrandom v0.2.17
+   Compiling mio v1.2.6
+   Compiling socket2 v0.6.7
+   Compiling futures-sink v0.3.34
+   Compiling yoke v0.8.4
+   Compiling atomic-waker v1.1.2
+   Compiling tokio v1.55.1
+   Compiling futures-task v0.3.34
+   Compiling futures-util v0.3.34
+   Compiling zerovec v0.11.9
+   Compiling serde v1.0.230
+   Compiling serde_json v1.0.158
+   Compiling num-traits v0.2.19
+   Compiling percent-encoding v2.3.2
+   Compiling tinystr v0.8.5
+   Compiling writeable v0.6.4
+   Compiling utf_types v1.0.0
+   Compiling litemap v0.8.3
+   Compiling utf8_iter v1.1.0
+   Compiling zerotrie v0.2.5
+   Compiling icu_locale_core v2.4.0
+   Compiling potential_utf v0.1.6
+   Compiling simd-adler32 v0.3.10
+   Compiling iana-time-zone v0.1.65
+   Compiling chrono v0.4.46
+   Compiling icu_collections v2.4.0
+   Compiling icu_provider v2.4.0
+   Compiling adler2 v2.0.1
+   Compiling icu_normalizer_data v2.4.0
+   Compiling icu_properties_data v2.4.0
+   Compiling zeroize v1.9.2
+   Compiling icu_properties v2.4.0
+   Compiling rustls-pki-types v1.16.0
+   Compiling icu_normalizer v2.4.0
+   Compiling anyhow v1.0.105
+   Compiling crc32fast v1.5.6
+   Compiling miniz_oxide v0.9.1
+   Compiling http v1.6.0
+   Compiling idna_adapter v1.2.2
+   Compiling flate2 v1.2.0
+   Compiling form_urlencoded v1.2.3
+   Compiling untrusted v0.9.0
+   Compiling thiserror v2.0.30
+   Compiling ring v0.17.14
+   Compiling idna v1.1.0
+   Compiling url v2.5.9
+   Compiling http-body v1.1.0
+   Compiling httparse v1.10.1
+   Compiling subtle v2.6.1
+   Compiling zerocopy v0.8.66
+   Compiling uuid v1.30.1
+   Compiling sync_wrapper v1.0.3
+   Compiling tower-service v0.3.3
+   Compiling rustls-webpki v0.103.17
+   Compiling try-lock v0.2.5
+   Compiling want v0.3.2
+   Compiling webpki-roots v1.0.12
+   Compiling compression-core v0.4.34
+   Compiling compression-codecs v0.4.52
+   Compiling rustls v0.23.49
+   Compiling hyper v1.13.1
+   Compiling futures-channel v0.3.34
+   Compiling tower-layer v0.3.3
+   Compiling ipnet v2.12.3
+   Compiling base64 v0.23.1
+   Compiling hyper-util v0.1.23
+   Compiling tower v0.5.3
+   Compiling async-compression v0.4.58
+   Compiling http-body-util v0.1.5
+   Compiling tokio-util v0.7.20
+   Compiling ryu v1.0.24
+   Compiling tower-http v0.6.11
+   Compiling serde_urlencoded v0.7.1
+   Compiling base64 v0.22.1
+   Compiling tokio-rustls v0.26.6
+   Compiling ruvio-models v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-models)
+   Compiling ahash v0.8.17
+   Compiling hyper-rustls v0.27.11
+   Compiling typenum v1.20.1
+   Compiling reqwest v0.12.28
+   Compiling generic-array v0.14.7
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling digest v0.10.7
+   Compiling cpufeatures v0.2.17
+   Compiling ruvio-config v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-config)
+   Compiling hashbrown v0.14.5
+   Compiling libloading v0.8.9
+   Compiling hashlink v0.9.1
+   Compiling libsqlite3-sys v0.28.0
+   Compiling fallible-iterator v0.3.0
+   Compiling fallible-streaming-iterator v0.1.9
+   Compiling ruvio-net v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-net)
+   Compiling rusqlite v0.31.0
+   Compiling ruvio-storage v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-storage)
+   Compiling ppv-lite86 v0.2.21
+   Compiling sha1 v0.10.7
+   Compiling aho-corasick v1.1.5
+   Compiling regex-syntax v0.8.12
+warning: type `Manifest` is more private than the item `load_manifest`
+   --> crates/ruvio-storage/src/migration.rs:626:1
+    |
+626 | pub(crate) async fn load_manifest(target: &dyn KeyValueStore) -> crate::StoreResult<Manifest> {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ function `load_manifest` is reachable at visibility `pub(crate)`
+    |
+note: but type `Manifest` is only usable at visibility `pub(self)`
+   --> crates/ruvio-storage/src/migration.rs:622:1
+    |
+622 | struct Manifest {
+    | ^^^^^^^^^^^^^^^
+    = note: `#[warn(private_interfaces)]` on by default
 
-[1m[33mwarning[0m[1m: type `Manifest` is more private than the item `save_manifest`[0m
-   [1m[94m--> [0mcrates/ruvio-storage/src/migration.rs:636:1
-    [1m[94m|[0m
-[1m[94m636[0m [1m[94m|[0m [1m[33m/[0m pub(crate) async fn save_manifest(
-[1m[94m637[0m [1m[94m|[0m [1m[33m|[0m     target: &dyn KeyValueStore,
-[1m[94m638[0m [1m[94m|[0m [1m[33m|[0m     manifest: &Manifest,
-[1m[94m639[0m [1m[94m|[0m [1m[33m|[0m ) -> crate::StoreResult<()> {
-    [1m[94m|[0m [1m[33m|___________________________^[0m [1m[33mfunction `save_manifest` is reachable at visibility `pub(crate)`[0m
-    [1m[94m|[0m
-[1m[92mnote[0m: but type `Manifest` is only usable at visibility `pub(self)`
-   [1m[94m--> [0mcrates/ruvio-storage/src/migration.rs:622:1
-    [1m[94m|[0m
-[1m[94m622[0m [1m[94m|[0m struct Manifest {
-    [1m[94m|[0m [1m[92m^^^^^^^^^^^^^^^[0m
+warning: type `Manifest` is more private than the item `save_manifest`
+   --> crates/ruvio-storage/src/migration.rs:636:1
+    |
+636 | / pub(crate) async fn save_manifest(
+637 | |     target: &dyn KeyValueStore,
+638 | |     manifest: &Manifest,
+639 | | ) -> crate::StoreResult<()> {
+    | |___________________________^ function `save_manifest` is reachable at visibility `pub(crate)`
+    |
+note: but type `Manifest` is only usable at visibility `pub(self)`
+   --> crates/ruvio-storage/src/migration.rs:622:1
+    |
+622 | struct Manifest {
+    | ^^^^^^^^^^^^^^^
 
-[1m[92m   Compiling[0m aho-corasick v1.1.5
-[1m[92m   Compiling[0m linux-raw-sys v0.12.1
-[1m[92m   Compiling[0m regex-syntax v0.8.12
-[1m[92m   Compiling[0m rustix v1.1.7
-[1m[33mwarning[0m: `ruvio-storage` (lib) generated 2 warnings
-[1m[92m   Compiling[0m regex-automata v0.4.19
-[1m[92m   Compiling[0m parking v2.2.1
-[1m[92m   Compiling[0m utf-8 v0.7.6
-[1m[92m   Compiling[0m event-listener v5.4.2
-[1m[92m   Compiling[0m event-listener-strategy v0.5.4
-[1m[92m   Compiling[0m getrandom v0.3.4
-[1m[92m   Compiling[0m rand_core v0.9.5
-[1m[92m   Compiling[0m rand_chacha v0.9.0
-[1m[92m   Compiling[0m siphasher v1.0.6
-[1m[92m   Compiling[0m rand v0.9.5
-[1m[92m   Compiling[0m phf_shared v0.11.3
-[1m[92m   Compiling[0m data-encoding v2.12.0
-[1m[92m   Compiling[0m tungstenite v0.26.2
-[1m[92m   Compiling[0m async-lock v3.5.0
-[1m[92m   Compiling[0m regex v1.13.2
-[1m[92m   Compiling[0m dlib v0.5.3
-[1m[92m   Compiling[0m webpki-roots v0.26.11
-[1m[92m   Compiling[0m tokio-tungstenite v0.26.2
-[1m[92m   Compiling[0m phf_generator v0.11.3
-[1m[92m   Compiling[0m scopeguard v1.2.0
-[1m[92m   Compiling[0m lock_api v0.4.14
-[1m[92m   Compiling[0m wayland-sys v0.31.11
-[1m[92m   Compiling[0m parking_lot_core v0.9.12
-[1m[92m   Compiling[0m polling v3.12.0
-[1m[92m   Compiling[0m parking_lot v0.12.5
-[1m[92m   Compiling[0m ruvio-supabase v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-supabase)
-[1m[92m   Compiling[0m ruvio-addons v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-addons)
-[1m[92m   Compiling[0m downcast-rs v1.2.1
-[1m[33mwarning[0m[1m: unused import: `bail`[0m
- [1m[94m--> [0mcrates/ruvio-addons/src/manifest.rs:5:22
-  [1m[94m|[0m
-[1m[94m5[0m [1m[94m|[0m use anyhow::{anyhow, bail, Result};
-  [1m[94m|[0m                      [1m[33m^^^^[0m
-  [1m[94m|[0m
-  [1m[94m= [0m[1mnote[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+   Compiling linux-raw-sys v0.12.1
+   Compiling rustix v1.1.7
+   Compiling regex-automata v0.4.19
+warning: `ruvio-storage` (lib) generated 2 warnings
+   Compiling parking v2.2.1
+   Compiling utf-8 v0.7.6
+   Compiling event-listener v5.4.2
+   Compiling event-listener-strategy v0.5.4
+   Compiling getrandom v0.3.4
+   Compiling rand_core v0.9.5
+   Compiling rand_chacha v0.9.0
+   Compiling siphasher v1.0.6
+   Compiling phf_shared v0.11.3
+   Compiling rand v0.9.5
+   Compiling data-encoding v2.12.0
+   Compiling tungstenite v0.26.2
+   Compiling async-lock v3.5.0
+   Compiling dlib v0.5.3
+   Compiling webpki-roots v0.26.11
+   Compiling regex v1.13.2
+   Compiling tokio-tungstenite v0.26.2
+   Compiling phf_generator v0.11.3
+   Compiling scopeguard v1.2.0
+   Compiling wayland-sys v0.31.11
+   Compiling lock_api v0.4.14
+   Compiling parking_lot_core v0.9.12
+   Compiling polling v3.12.0
+   Compiling parking_lot v0.12.5
+   Compiling ruvio-supabase v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-supabase)
+   Compiling ruvio-addons v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-addons)
+warning: unused import: `bail`
+ --> crates/ruvio-addons/src/manifest.rs:5:22
+  |
+5 | use anyhow::{anyhow, bail, Result};
+  |                      ^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-[1m[92m   Compiling[0m scoped-tls v1.0.1
-[1m[92m   Compiling[0m quick-xml v0.41.0
-[1m[92m   Compiling[0m wayland-backend v0.3.17
-[1m[92m   Compiling[0m lazy_static v1.5.1
-[1m[92m   Compiling[0m nom v7.1.3
-[1m[33mwarning[0m: `ruvio-addons` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-addons` to apply 1 suggestion)
-[1m[92m   Compiling[0m rustix v0.38.44
-[1m[92m   Compiling[0m wayland-scanner v0.31.11
-[1m[92m   Compiling[0m ruvio-player v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-player)
-[1m[92m   Compiling[0m clang-sys v1.9.1
-[1m[92m   Compiling[0m cexpr v0.6.0
-[1m[92m   Compiling[0m wayland-client v0.31.15
-[1m[92m   Compiling[0m which v4.4.2
-[1m[92m   Compiling[0m phf_codegen v0.11.3
-[1m[92m   Compiling[0m crossbeam-utils v0.8.23
-[1m[92m   Compiling[0m new_debug_unreachable v1.0.6
-[1m[92m   Compiling[0m fastrand v2.5.0
-[1m[92m   Compiling[0m concurrent-queue v2.5.0
-[1m[92m   Compiling[0m enumflags2 v0.7.12
-[1m[92m   Compiling[0m ruvio-subtitles v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-subtitles)
-[1m[92m   Compiling[0m phf_macros v0.11.3
-[1m[92m   Compiling[0m bindgen v0.69.5
-[1m[92m   Compiling[0m sha2 v0.10.9
-[1m[92m   Compiling[0m static_assertions v1.1.0
-[1m[92m   Compiling[0m endi v1.1.1
-[1m[92m   Compiling[0m zvariant v4.2.0
-[1m[92m   Compiling[0m bytemuck v1.25.2
-[1m[92m   Compiling[0m phf v0.11.3
-[1m[92m   Compiling[0m futures-lite v2.7.0
-[1m[92m   Compiling[0m string_cache_codegen v0.5.4
-[1m[92m   Compiling[0m mac v0.1.1
-[1m[92m   Compiling[0m precomputed-hash v0.1.1
-[1m[92m   Compiling[0m futf v0.1.5
-[1m[92m   Compiling[0m markup5ever v0.14.1
-[1m[92m   Compiling[0m wayland-protocols v0.32.13
-[1m[92m   Compiling[0m dtoa v1.0.11
-[1m[92m   Compiling[0m async-task v4.8.0
-[1m[92m   Compiling[0m dtoa-short v0.3.5
-[1m[92m   Compiling[0m memoffset v0.9.1
-[1m[92m   Compiling[0m tendril v0.4.3
-[1m[92m   Compiling[0m zbus_names v3.0.0
-[1m[92m   Compiling[0m string_cache v0.8.9
-[1m[92m   Compiling[0m async-channel v2.5.0
-[1m[92m   Compiling[0m piper v0.2.5
-[1m[92m   Compiling[0m selectors v0.26.0
-[1m[92m   Compiling[0m quick-xml v0.30.0
-[1m[92m   Compiling[0m rand_core v0.6.4
-[1m[92m   Compiling[0m byteorder v1.5.1
-[1m[92m   Compiling[0m fxhash v0.2.1
-[1m[92m   Compiling[0m rand_chacha v0.3.1
-[1m[92m   Compiling[0m cssparser v0.34.0
-[1m[92m   Compiling[0m rquickjs-sys v0.9.0
-[1m[92m   Compiling[0m zbus_xml v4.0.0
-[1m[92m   Compiling[0m thiserror v1.0.69
-[1m[92m   Compiling[0m blocking v1.7.0
-[1m[92m   Compiling[0m servo_arc v0.4.3
-[1m[92m   Compiling[0m ttf-parser v0.25.1
-[1m[92m   Compiling[0m unicode-width v0.2.3
-[1m[92m   Compiling[0m arrayvec v0.7.9
-[1m[92m   Compiling[0m getopts v0.2.24
-[1m[92m   Compiling[0m html5ever v0.29.1
-[1m[92m   Compiling[0m owned_ttf_parser v0.25.3
-[1m[92m   Compiling[0m async-fs v2.3.0
-[1m[92m   Compiling[0m zbus-lockstep v0.4.4
-[1m[92m   Compiling[0m nix v0.29.0
-[1m[92m   Compiling[0m rand v0.8.8
-[1m[92m   Compiling[0m async-io v2.7.0
-[1m[92m   Compiling[0m async-executor v1.14.1
-[1m[92m   Compiling[0m async-broadcast v0.7.2
-[1m[92m   Compiling[0m xdg-home v1.3.0
-[1m[92m   Compiling[0m ordered-stream v0.2.1
-[1m[92m   Compiling[0m ab_glyph_rasterizer v0.1.10
-[1m[92m   Compiling[0m hex v0.4.3
-[1m[92m   Compiling[0m linux-raw-sys v0.4.15
-[1m[92m   Compiling[0m ego-tree v0.10.0
-[1m[92m   Compiling[0m xcursor v0.3.12
-[1m[92m   Compiling[0m xkeysym v0.2.1
-[1m[92m   Compiling[0m cursor-icon v1.2.0
-[1m[92m   Compiling[0m wayland-csd-frame v0.3.0
-[1m[92m   Compiling[0m wayland-cursor v0.31.14
-[1m[92m   Compiling[0m scraper v0.22.0
-[1m[92m   Compiling[0m zbus v4.4.0
-[1m[92m   Compiling[0m ab_glyph v0.2.33
-[1m[92m   Compiling[0m rquickjs-core v0.9.0
-[1m[92m   Compiling[0m zbus-lockstep-macros v0.4.4
-[1m[92m   Compiling[0m rquickjs-macro v0.9.0
-[1m[92m   Compiling[0m wayland-protocols-wlr v0.3.12
-[1m[92m   Compiling[0m memmap2 v0.9.12
-[1m[92m   Compiling[0m md5 v0.7.0
-[1m[92m   Compiling[0m calloop v0.13.0
-[1m[92m   Compiling[0m atspi-common v0.6.0
-[1m[92m   Compiling[0m strict-num v0.1.1
-[1m[92m   Compiling[0m accesskit v0.16.3
-[1m[92m   Compiling[0m arrayref v0.3.9
-[1m[92m   Compiling[0m tiny-skia-path v0.11.4
-[1m[92m   Compiling[0m rquickjs v0.9.0
-[1m[92m   Compiling[0m ruvio-plugins v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-plugins)
-[1m[33mwarning[0m[1m: unused imports: `HashMap` and `VecDeque`[0m
-  [1m[94m--> [0mcrates/ruvio-plugins/src/dom.rs:15:24
-   [1m[94m|[0m
-[1m[94m15[0m [1m[94m|[0m use std::collections::{HashMap, VecDeque};
-   [1m[94m|[0m                        [1m[33m^^^^^^^[0m  [1m[33m^^^^^^^^[0m
-   [1m[94m|[0m
-   [1m[94m= [0m[1mnote[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+   Compiling downcast-rs v1.2.1
+   Compiling scoped-tls v1.0.1
+   Compiling quick-xml v0.41.0
+   Compiling wayland-backend v0.3.17
+   Compiling lazy_static v1.5.1
+   Compiling nom v7.1.3
+warning: `ruvio-addons` (lib) generated 1 warning (run `cargo fix --lib -p ruvio-addons` to apply 1 suggestion)
+   Compiling rustix v0.38.44
+   Compiling wayland-scanner v0.31.11
+   Compiling ruvio-player v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-player)
+   Compiling cexpr v0.6.0
+   Compiling clang-sys v1.9.1
+   Compiling wayland-client v0.31.15
+   Compiling which v4.4.2
+   Compiling phf_codegen v0.11.3
+   Compiling crossbeam-utils v0.8.23
+   Compiling new_debug_unreachable v1.0.6
+   Compiling fastrand v2.5.0
+   Compiling concurrent-queue v2.5.0
+   Compiling enumflags2 v0.7.12
+   Compiling ruvio-subtitles v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-subtitles)
+   Compiling phf_macros v0.11.3
+   Compiling sha2 v0.10.9
+   Compiling static_assertions v1.1.0
+   Compiling endi v1.1.1
+   Compiling bindgen v0.69.5
+   Compiling zvariant v4.2.0
+   Compiling bytemuck v1.25.2
+   Compiling phf v0.11.3
+   Compiling futures-lite v2.7.0
+   Compiling string_cache_codegen v0.5.4
+   Compiling precomputed-hash v0.1.1
+   Compiling mac v0.1.1
+   Compiling futf v0.1.5
+   Compiling wayland-protocols v0.32.13
+   Compiling markup5ever v0.14.1
+   Compiling dtoa v1.0.11
+   Compiling async-task v4.8.0
+   Compiling zbus_names v3.0.0
+   Compiling dtoa-short v0.3.5
+   Compiling memoffset v0.9.1
+   Compiling tendril v0.4.3
+   Compiling string_cache v0.8.9
+   Compiling async-channel v2.5.0
+   Compiling piper v0.2.5
+   Compiling selectors v0.26.0
+   Compiling quick-xml v0.30.0
+   Compiling rand_core v0.6.4
+   Compiling byteorder v1.5.1
+   Compiling fxhash v0.2.1
+   Compiling rand_chacha v0.3.1
+   Compiling thiserror v1.0.69
+   Compiling cssparser v0.34.0
+   Compiling zbus_xml v4.0.0
+   Compiling blocking v1.7.0
+   Compiling rquickjs-sys v0.9.0
+   Compiling servo_arc v0.4.3
+   Compiling ttf-parser v0.25.1
+   Compiling unicode-width v0.2.3
+   Compiling arrayvec v0.7.9
+   Compiling getopts v0.2.24
+   Compiling html5ever v0.29.1
+   Compiling owned_ttf_parser v0.25.3
+   Compiling async-fs v2.3.0
+   Compiling zbus-lockstep v0.4.4
+   Compiling nix v0.29.0
+   Compiling rand v0.8.8
+   Compiling async-io v2.7.0
+   Compiling async-executor v1.14.1
+   Compiling async-broadcast v0.7.2
+   Compiling xdg-home v1.3.0
+   Compiling ordered-stream v0.2.1
+   Compiling cursor-icon v1.2.0
+   Compiling ab_glyph_rasterizer v0.1.10
+   Compiling hex v0.4.3
+   Compiling linux-raw-sys v0.4.15
+   Compiling ego-tree v0.10.0
+   Compiling xcursor v0.3.12
+   Compiling xkeysym v0.2.1
+   Compiling scraper v0.22.0
+   Compiling wayland-cursor v0.31.14
+   Compiling zbus v4.4.0
+   Compiling ab_glyph v0.2.33
+   Compiling rquickjs-core v0.9.0
+   Compiling rquickjs-macro v0.9.0
+   Compiling wayland-csd-frame v0.3.0
+   Compiling zbus-lockstep-macros v0.4.4
+   Compiling wayland-protocols-wlr v0.3.12
+   Compiling memmap2 v0.9.12
+   Compiling md5 v0.7.0
+   Compiling calloop v0.13.0
+   Compiling atspi-common v0.6.0
+   Compiling arrayref v0.3.9
+   Compiling strict-num v0.1.1
+   Compiling accesskit v0.16.3
+   Compiling rquickjs v0.9.0
+   Compiling ruvio-plugins v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-plugins)
+warning: unused imports: `HashMap` and `VecDeque`
+  --> crates/ruvio-plugins/src/dom.rs:15:24
+   |
+15 | use std::collections::{HashMap, VecDeque};
+   |                        ^^^^^^^  ^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-[1m[92m   Compiling[0m calloop-wayland-source v0.3.0
-[1m[92m   Compiling[0m x11-dl v2.21.0
-[1m[33mwarning[0m[1m: method `register` is never used[0m
-  [1m[94m--> [0mcrates/ruvio-plugins/src/dom.rs:76:12
-   [1m[94m|[0m
-[1m[94m39[0m [1m[94m|[0m     impl DomBridge {
-   [1m[94m|[0m     [1m[94m--------------[0m [1m[94mmethod in this implementation[0m
-[1m[94m...[0m
-[1m[94m76[0m [1m[94m|[0m         fn register(&mut self, doc_id: &str, kind: &str, el: ElementRef) -> String {
-   [1m[94m|[0m            [1m[33m^^^^^^^^[0m
-   [1m[94m|[0m
-   [1m[94m= [0m[1mnote[0m: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+   Compiling tiny-skia-path v0.11.4
+warning: method `register` is never used
+  --> crates/ruvio-plugins/src/dom.rs:76:12
+   |
+39 |     impl DomBridge {
+   |     -------------- method in this implementation
+...
+76 |         fn register(&mut self, doc_id: &str, kind: &str, el: ElementRef) -> String {
+   |            ^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
 
-[1m[33mwarning[0m[1m: hiding a lifetime that's elided elsewhere is confusing[0m
-   [1m[94m--> [0mcrates/ruvio-plugins/src/dom.rs:226:33
-    [1m[94m|[0m
-[1m[94m226[0m [1m[94m|[0m     fn next_element_sibling(el: ElementRef) -> Option<ElementRef<'_>> {
-    [1m[94m|[0m                                 [1m[33m^^^^^^^^^^[0m                       [1m[33m^^[0m [1m[33mthe same lifetime is elided here[0m
-    [1m[94m|[0m                                 [1m[33m|[0m
-    [1m[94m|[0m                                 [1m[33mthe lifetime is hidden here[0m
-    [1m[94m|[0m
-    [1m[94m= [0m[1mhelp[0m: the same lifetime is referred to in inconsistent ways, making the signature confusing
-    [1m[94m= [0m[1mnote[0m: `#[warn(mismatched_lifetime_syntaxes)]` on by default
-[1m[96mhelp[0m: consistently use `'_`
-    [1m[94m|[0m
-[1m[94m226[0m [1m[94m| [0m    fn next_element_sibling(el: ElementRef[92m<'_>[0m) -> Option<ElementRef<'_>> {
-    [1m[94m|[0m                                           [92m++++[0m
+warning: hiding a lifetime that's elided elsewhere is confusing
+   --> crates/ruvio-plugins/src/dom.rs:226:33
+    |
+226 |     fn next_element_sibling(el: ElementRef) -> Option<ElementRef<'_>> {
+    |                                 ^^^^^^^^^^                       ^^ the same lifetime is elided here
+    |                                 |
+    |                                 the lifetime is hidden here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+    = note: `#[warn(mismatched_lifetime_syntaxes)]` on by default
+help: consistently use `'_`
+    |
+226 |     fn next_element_sibling(el: ElementRef<'_>) -> Option<ElementRef<'_>> {
+    |                                           ++++
 
-[1m[33mwarning[0m[1m: hiding a lifetime that's elided elsewhere is confusing[0m
-   [1m[94m--> [0mcrates/ruvio-plugins/src/dom.rs:236:33
-    [1m[94m|[0m
-[1m[94m236[0m [1m[94m|[0m     fn prev_element_sibling(el: ElementRef) -> Option<ElementRef<'_>> {
-    [1m[94m|[0m                                 [1m[33m^^^^^^^^^^[0m                       [1m[33m^^[0m [1m[33mthe same lifetime is elided here[0m
-    [1m[94m|[0m                                 [1m[33m|[0m
-    [1m[94m|[0m                                 [1m[33mthe lifetime is hidden here[0m
-    [1m[94m|[0m
-    [1m[94m= [0m[1mhelp[0m: the same lifetime is referred to in inconsistent ways, making the signature confusing
-[1m[96mhelp[0m: consistently use `'_`
-    [1m[94m|[0m
-[1m[94m236[0m [1m[94m| [0m    fn prev_element_sibling(el: ElementRef[92m<'_>[0m) -> Option<ElementRef<'_>> {
-    [1m[94m|[0m                                           [92m++++[0m
+warning: hiding a lifetime that's elided elsewhere is confusing
+   --> crates/ruvio-plugins/src/dom.rs:236:33
+    |
+236 |     fn prev_element_sibling(el: ElementRef) -> Option<ElementRef<'_>> {
+    |                                 ^^^^^^^^^^                       ^^ the same lifetime is elided here
+    |                                 |
+    |                                 the lifetime is hidden here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+help: consistently use `'_`
+    |
+236 |     fn prev_element_sibling(el: ElementRef<'_>) -> Option<ElementRef<'_>> {
+    |                                           ++++
 
-[1m[33mwarning[0m: `ruvio-plugins` (lib) generated 4 warnings (run `cargo fix --lib -p ruvio-plugins` to apply 3 suggestions)
-[1m[92m   Compiling[0m ruvio-usenet v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-usenet)
-[1m[33mwarning[0m[1m: variable does not need to be mutable[0m
-   [1m[94m--> [0mcrates/ruvio-usenet/src/protocol.rs:399:13
-    [1m[94m|[0m
-[1m[94m399[0m [1m[94m|[0m     let mut set_param = |url: &mut url::Url, k: &str, v: &str| {
-    [1m[94m|[0m         [1m[94m----[0m[1m[33m^^^^^^^^^[0m
-    [1m[94m|[0m         [1m[94m|[0m
-    [1m[94m|[0m         [1m[94mhelp: remove this `mut`[0m
-    [1m[94m|[0m
-    [1m[94m= [0m[1mnote[0m: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+   Compiling calloop-wayland-source v0.3.0
+   Compiling x11-dl v2.21.0
+warning: `ruvio-plugins` (lib) generated 4 warnings (run `cargo fix --lib -p ruvio-plugins` to apply 3 suggestions)
+   Compiling ruvio-usenet v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-usenet)
+warning: variable does not need to be mutable
+   --> crates/ruvio-usenet/src/protocol.rs:399:13
+    |
+399 |     let mut set_param = |url: &mut url::Url, k: &str, v: &str| {
+    |         ----^^^^^^^^^
+    |         |
+    |         help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
 
-[1m[33mwarning[0m[1m: constant `SEARCH_PARAMS` is never used[0m
-   [1m[94m--> [0mcrates/ruvio-usenet/src/protocol.rs:324:7
-    [1m[94m|[0m
-[1m[94m324[0m [1m[94m|[0m const SEARCH_PARAMS: [&str; 6] = ["imdbid", "tvdbid", "tmdbid", "q", "year", "season"];
-    [1m[94m|[0m       [1m[33m^^^^^^^^^^^^^[0m
-    [1m[94m|[0m
-    [1m[94m= [0m[1mnote[0m: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+warning: constant `SEARCH_PARAMS` is never used
+   --> crates/ruvio-usenet/src/protocol.rs:324:7
+    |
+324 | const SEARCH_PARAMS: [&str; 6] = ["imdbid", "tvdbid", "tmdbid", "q", "year", "season"];
+    |       ^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
 
-[1m[33mwarning[0m[1m: struct `SessionTrace` is never constructed[0m
-   [1m[94m--> [0mcrates/ruvio-usenet/src/sidecar.rs:188:8
-    [1m[94m|[0m
-[1m[94m188[0m [1m[94m|[0m struct SessionTrace {
-    [1m[94m|[0m        [1m[33m^^^^^^^^^^^^[0m
+warning: struct `SessionTrace` is never constructed
+   --> crates/ruvio-usenet/src/sidecar.rs:188:8
+    |
+188 | struct SessionTrace {
+    |        ^^^^^^^^^^^^
 
-[1m[33mwarning[0m[1m: associated function `append_text` is never used[0m
-  [1m[94m--> [0mcrates/ruvio-usenet/src/xml.rs:46:8
-   [1m[94m|[0m
-[1m[94m23[0m [1m[94m|[0m impl UsenetXmlElement {
-   [1m[94m|[0m [1m[94m---------------------[0m [1m[94massociated function in this implementation[0m
-[1m[94m...[0m
-[1m[94m46[0m [1m[94m|[0m     fn append_text(el: &UsenetXmlElement, out: &mut String) {
-   [1m[94m|[0m        [1m[33m^^^^^^^^^^^[0m
+warning: associated function `append_text` is never used
+  --> crates/ruvio-usenet/src/xml.rs:46:8
+   |
+23 | impl UsenetXmlElement {
+   | --------------------- associated function in this implementation
+...
+46 |     fn append_text(el: &UsenetXmlElement, out: &mut String) {
+   |        ^^^^^^^^^^^
 
-[1m[33mwarning[0m[1m: field `text` is never read[0m
-   [1m[94m--> [0mcrates/ruvio-usenet/src/xml.rs:102:5
-    [1m[94m|[0m
-[1m[94m101[0m [1m[94m|[0m struct Reader<'a> {
-    [1m[94m|[0m        [1m[94m------[0m [1m[94mfield in this struct[0m
-[1m[94m102[0m [1m[94m|[0m     text: &'a [u8],
-    [1m[94m|[0m     [1m[33m^^^^[0m
+warning: field `text` is never read
+   --> crates/ruvio-usenet/src/xml.rs:102:5
+    |
+101 | struct Reader<'a> {
+    |        ------ field in this struct
+102 |     text: &'a [u8],
+    |     ^^^^
 
-[1m[92m   Compiling[0m sharded-slab v0.1.7
-[1m[92m   Compiling[0m ruvio-profiles v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-profiles)
-[1m[92m   Compiling[0m ruvio-auth v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-auth)
-[1m[33mwarning[0m[1m: unused imports: `DeviceLinkExchangeResponse` and `DeviceLinkStartResponse`[0m
-  [1m[94m--> [0mcrates/ruvio-auth/src/lib.rs:34:19
-   [1m[94m|[0m
-[1m[94m34[0m [1m[94m|[0m use device_link::{DeviceLinkStartResponse, DeviceLinkExchangeResponse};
-   [1m[94m|[0m                   [1m[33m^^^^^^^^^^^^^^^^^^^^^^^[0m  [1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
-   [1m[94m|[0m
-   [1m[94m= [0m[1mnote[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+   Compiling sharded-slab v0.1.7
+   Compiling ruvio-profiles v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-profiles)
+   Compiling ruvio-auth v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-auth)
+warning: unused imports: `DeviceLinkExchangeResponse` and `DeviceLinkStartResponse`
+  --> crates/ruvio-auth/src/lib.rs:34:19
+   |
+34 | use device_link::{DeviceLinkStartResponse, DeviceLinkExchangeResponse};
+   |                   ^^^^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-[1m[92m   Compiling[0m gethostname v1.1.0
-[1m[33mwarning[0m[1m: unused import: `std::future::Future`[0m
-   [1m[94m--> [0mcrates/ruvio-auth/src/lib.rs:578:17
-    [1m[94m|[0m
-[1m[94m578[0m [1m[94m|[0m         pub use std::future::Future;
-    [1m[94m|[0m                 [1m[33m^^^^^^^^^^^^^^^^^^^[0m
+warning: unused import: `std::future::Future`
+   --> crates/ruvio-auth/src/lib.rs:578:17
+    |
+578 |         pub use std::future::Future;
+    |                 ^^^^^^^^^^^^^^^^^^^
 
-[1m[92m   Compiling[0m matchers v0.2.0
-[1m[92m   Compiling[0m ruvio-metadata v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-metadata)
-[1m[33mwarning[0m[1m: type alias `BoxFuture` is never used[0m
-   [1m[94m--> [0mcrates/ruvio-auth/src/lib.rs:579:18
-    [1m[94m|[0m
-[1m[94m579[0m [1m[94m|[0m         pub type BoxFuture<'a, T> = std::pin::Pin<Box<dyn std::future::Future<Output = T> + Send + 'a>>;
-    [1m[94m|[0m                  [1m[33m^^^^^^^^^[0m
-    [1m[94m|[0m
-    [1m[94m= [0m[1mnote[0m: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+   Compiling gethostname v1.1.0
+   Compiling matchers v0.2.0
+   Compiling ruvio-metadata v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-metadata)
+warning: type alias `BoxFuture` is never used
+   --> crates/ruvio-auth/src/lib.rs:579:18
+    |
+579 |         pub type BoxFuture<'a, T> = std::pin::Pin<Box<dyn std::future::Future<Output = T> + Send + 'a>>;
+    |                  ^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
 
-[1m[92m   Compiling[0m tracing-log v0.2.0
-[1m[92m   Compiling[0m thread_local v1.1.10
-[1m[92m   Compiling[0m x11rb-protocol v0.13.2
-[1m[33mwarning[0m: `ruvio-auth` (lib) generated 3 warnings (run `cargo fix --lib -p ruvio-auth` to apply 2 suggestions)
-[1m[92m   Compiling[0m as-raw-xcb-connection v1.0.1
-[1m[92m   Compiling[0m nu-ansi-term v0.50.3
-[1m[33mwarning[0m: `ruvio-usenet` (lib) generated 5 warnings (run `cargo fix --lib -p ruvio-usenet` to apply 1 suggestion)
-[1m[92m   Compiling[0m atspi-proxies v0.6.0
-[1m[92m   Compiling[0m tracing-subscriber v0.3.24
-[1m[92m   Compiling[0m smithay-client-toolkit v0.19.2
-[1m[92m   Compiling[0m tiny-skia v0.11.4
-[1m[92m   Compiling[0m immutable-chunkmap v2.1.8
-[1m[92m   Compiling[0m emath v0.29.1
-[1m[92m   Compiling[0m raw-window-handle v0.6.2
-[1m[92m   Compiling[0m ecolor v0.29.1
-[1m[92m   Compiling[0m accesskit_consumer v0.24.3
-[1m[92m   Compiling[0m sctk-adwaita v0.10.1
-[1m[92m   Compiling[0m atspi-connection v0.6.0
-[1m[92m   Compiling[0m xkbcommon-dl v0.4.2
-[1m[92m   Compiling[0m wayland-protocols-plasma v0.3.12
-[1m[92m   Compiling[0m calloop v0.14.5
-[1m[92m   Compiling[0m dpi v0.1.2
-[1m[92m   Compiling[0m smol_str v0.2.2
-[1m[92m   Compiling[0m nohash-hasher v0.2.0
-[1m[92m   Compiling[0m epaint_default_fonts v0.29.1
-[1m[92m   Compiling[0m epaint v0.29.1
-[1m[92m   Compiling[0m calloop-wayland-source v0.4.2
-[1m[92m   Compiling[0m atspi v0.22.0
-[1m[92m   Compiling[0m accesskit_atspi_common v0.9.3
-[1m[92m   Compiling[0m ruvio-app v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-app)
-[1m[33mwarning[0m[1m: unused import: `async_trait::async_trait`[0m
-  [1m[94m--> [0mcrates/ruvio-app/src/lib.rs:18:5
-   [1m[94m|[0m
-[1m[94m18[0m [1m[94m|[0m use async_trait::async_trait;
-   [1m[94m|[0m     [1m[33m^^^^^^^^^^^^^^^^^^^^^^^^[0m
-   [1m[94m|[0m
-   [1m[94m= [0m[1mnote[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+   Compiling tracing-log v0.2.0
+   Compiling thread_local v1.1.10
+   Compiling x11rb-protocol v0.13.2
+warning: `ruvio-auth` (lib) generated 3 warnings (run `cargo fix --lib -p ruvio-auth` to apply 2 suggestions)
+   Compiling as-raw-xcb-connection v1.0.1
+   Compiling nu-ansi-term v0.50.3
+warning: `ruvio-usenet` (lib) generated 5 warnings (run `cargo fix --lib -p ruvio-usenet` to apply 1 suggestion)
+   Compiling tracing-subscriber v0.3.24
+   Compiling atspi-proxies v0.6.0
+   Compiling smithay-client-toolkit v0.19.2
+   Compiling tiny-skia v0.11.4
+   Compiling immutable-chunkmap v2.1.8
+   Compiling emath v0.29.1
+   Compiling raw-window-handle v0.6.2
+   Compiling ecolor v0.29.1
+   Compiling accesskit_consumer v0.24.3
+   Compiling sctk-adwaita v0.10.1
+   Compiling atspi-connection v0.6.0
+   Compiling xkbcommon-dl v0.4.2
+   Compiling wayland-protocols-plasma v0.3.12
+   Compiling calloop v0.14.5
+   Compiling epaint_default_fonts v0.29.1
+   Compiling dpi v0.1.2
+   Compiling smol_str v0.2.2
+   Compiling nohash-hasher v0.2.0
+   Compiling epaint v0.29.1
+   Compiling calloop-wayland-source v0.4.2
+   Compiling atspi v0.22.0
+   Compiling accesskit_atspi_common v0.9.3
+   Compiling ruvio-app v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-app)
+warning: unused import: `async_trait::async_trait`
+  --> crates/ruvio-app/src/lib.rs:18:5
+   |
+18 | use async_trait::async_trait;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-[1m[33mwarning[0m[1m: unused import: `tokio::sync::RwLock`[0m
-  [1m[94m--> [0mcrates/ruvio-app/src/lib.rs:20:5
-   [1m[94m|[0m
-[1m[94m20[0m [1m[94m|[0m use tokio::sync::RwLock;
-   [1m[94m|[0m     [1m[33m^^^^^^^^^^^^^^^^^^^[0m
+warning: unused import: `tokio::sync::RwLock`
+  --> crates/ruvio-app/src/lib.rs:20:5
+   |
+20 | use tokio::sync::RwLock;
+   |     ^^^^^^^^^^^^^^^^^^^
 
-[1m[33mwarning[0m[1m: unused import: `StoreResult`[0m
-  [1m[94m--> [0mcrates/ruvio-app/src/lib.rs:30:73
-   [1m[94m|[0m
-[1m[94m30[0m [1m[94m|[0m     JsonFileStore, KeyValueStore, LocalAccountDataCleaner, SecureStore, StoreResult,
-   [1m[94m|[0m                                                                         [1m[33m^^^^^^^^^^^[0m
+warning: unused import: `StoreResult`
+  --> crates/ruvio-app/src/lib.rs:30:73
+   |
+30 |     JsonFileStore, KeyValueStore, LocalAccountDataCleaner, SecureStore, StoreResult,
+   |                                                                         ^^^^^^^^^^^
 
-[1m[33mwarning[0m: `ruvio-app` (lib) generated 3 warnings (run `cargo fix --lib -p ruvio-app` to apply 3 suggestions)
-[1m[92m   Compiling[0m wayland-protocols-experimental v20250721.0.1
-[1m[92m   Compiling[0m wayland-protocols-misc v0.3.12
-[1m[92m   Compiling[0m smithay-client-toolkit v0.20.0
-[1m[92m   Compiling[0m egui v0.29.1
-[1m[92m   Compiling[0m accesskit_unix v0.12.3
-[1m[92m   Compiling[0m x11rb v0.13.2
-[1m[92m   Compiling[0m winit v0.30.13
-[1m[92m   Compiling[0m glutin_glx_sys v0.6.1
-[1m[92m   Compiling[0m glutin_egl_sys v0.7.1
-[1m[92m   Compiling[0m ruvio-p2p v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-p2p)
-[1m[33mwarning[0m[1m: unused import: `anyhow`[0m
-  [1m[94m--> [0mcrates/ruvio-p2p/src/lib.rs:12:14
-   [1m[94m|[0m
-[1m[94m12[0m [1m[94m|[0m use anyhow::{anyhow, bail, Result};
-   [1m[94m|[0m              [1m[33m^^^^^^[0m
-   [1m[94m|[0m
-   [1m[94m= [0m[1mnote[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+warning: `ruvio-app` (lib) generated 3 warnings (run `cargo fix --lib -p ruvio-app` to apply 3 suggestions)
+   Compiling wayland-protocols-experimental v20250721.0.1
+   Compiling wayland-protocols-misc v0.3.12
+   Compiling egui v0.29.1
+   Compiling smithay-client-toolkit v0.20.0
+   Compiling accesskit_unix v0.12.3
+   Compiling x11rb v0.13.2
+   Compiling winit v0.30.13
+   Compiling glutin_glx_sys v0.6.1
+   Compiling glutin_egl_sys v0.7.1
+   Compiling ruvio-p2p v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-p2p)
+warning: unused import: `anyhow`
+  --> crates/ruvio-p2p/src/lib.rs:12:14
+   |
+12 | use anyhow::{anyhow, bail, Result};
+   |              ^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-[1m[33mwarning[0m[1m: unused import: `std::collections::BTreeMap`[0m
-  [1m[94m--> [0mcrates/ruvio-p2p/src/lib.rs:15:5
-   [1m[94m|[0m
-[1m[94m15[0m [1m[94m|[0m use std::collections::BTreeMap;
-   [1m[94m|[0m     [1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+warning: unused import: `std::collections::BTreeMap`
+  --> crates/ruvio-p2p/src/lib.rs:15:5
+   |
+15 | use std::collections::BTreeMap;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-[1m[33mwarning[0m: `ruvio-p2p` (lib) generated 2 warnings (run `cargo fix --lib -p ruvio-p2p` to apply 2 suggestions)
-[1m[92m   Compiling[0m miniz_oxide v0.8.9
-[1m[92m   Compiling[0m fdeflate v0.3.7
-[1m[92m   Compiling[0m pxfm v0.2.5
-[1m[92m   Compiling[0m moxcms v0.8.2
-[1m[92m   Compiling[0m accesskit_winit v0.22.4
-[1m[92m   Compiling[0m png v0.18.1
-[1m[92m   Compiling[0m glutin v0.32.3
-[1m[92m   Compiling[0m arboard v3.7.0
-[1m[92m   Compiling[0m smithay-clipboard v0.7.3
-[1m[92m   Compiling[0m webbrowser v1.2.9
-[1m[92m   Compiling[0m byteorder-lite v0.1.0
-[1m[92m   Compiling[0m glow v0.14.2
-[1m[92m   Compiling[0m web-time v1.1.0
-[1m[92m   Compiling[0m egui-winit v0.29.1
-[1m[92m   Compiling[0m image v0.25.10
-[1m[92m   Compiling[0m egui_glow v0.29.1
-[1m[92m   Compiling[0m glutin-winit v0.5.0
-[1m[92m   Compiling[0m ruvio-ffi v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-ffi)
-[1m[92m   Compiling[0m ruvio-sync v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-sync)
-[1m[92m   Compiling[0m ruvio-ui v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-ui)
-[1m[92m   Compiling[0m ruvio-library v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-library)
-[1m[92m   Compiling[0m eframe v0.29.1
-[1m[91merror[E0507][0m[1m: cannot move out of `*r` which is behind a shared reference[0m
-   [1m[94m--> [0mcrates/ruvio-library/src/release_dates.rs:165:23
-    [1m[94m|[0m
-[1m[94m165[0m [1m[94m|[0m         .all(|r| date[*r].bytes().all(is_ascii_digit));
-    [1m[94m|[0m                       [1m[91m^^[0m [1m[91mmove occurs because `*r` has type `std::ops::Range<usize>`, which does not implement the `Copy` trait[0m
-    [1m[94m|[0m
-[1m[96mhelp[0m: consider cloning the value if the performance cost is acceptable
-    [1m[94m|[0m
-[1m[94m165[0m [91m- [0m        .all(|r| date[[91m*[0mr].bytes().all(is_ascii_digit));
-[1m[94m165[0m [92m+ [0m        .all(|r| date[r[92m.clone()[0m].bytes().all(is_ascii_digit));
-    [1m[94m|[0m
+warning: `ruvio-p2p` (lib) generated 2 warnings (run `cargo fix --lib -p ruvio-p2p` to apply 2 suggestions)
+   Compiling miniz_oxide v0.8.9
+   Compiling fdeflate v0.3.7
+   Compiling pxfm v0.2.5
+   Compiling moxcms v0.8.2
+   Compiling accesskit_winit v0.22.4
+   Compiling png v0.18.1
+   Compiling glutin v0.32.3
+   Compiling arboard v3.7.0
+   Compiling smithay-clipboard v0.7.3
+   Compiling webbrowser v1.2.9
+   Compiling byteorder-lite v0.1.0
+   Compiling glow v0.14.2
+   Compiling web-time v1.1.0
+   Compiling egui-winit v0.29.1
+   Compiling image v0.25.10
+   Compiling egui_glow v0.29.1
+   Compiling glutin-winit v0.5.0
+   Compiling ruvio-ffi v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-ffi)
+   Compiling ruvio-sync v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-sync)
+   Compiling ruvio-ui v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-ui)
+   Compiling ruvio-library v0.1.0 (/home/runner/work/Ruvio/Ruvio/crates/ruvio-library)
+   Compiling eframe v0.29.1
+error[E0507]: cannot move out of `*r` which is behind a shared reference
+   --> crates/ruvio-library/src/release_dates.rs:165:23
+    |
+165 |         .all(|r| date[*r].bytes().all(is_ascii_digit));
+    |                       ^^ move occurs because `*r` has type `std::ops::Range<usize>`, which does not implement the `Copy` trait
+    |
+help: consider cloning the value if the performance cost is acceptable
+    |
+165 -         .all(|r| date[*r].bytes().all(is_ascii_digit));
+165 +         .all(|r| date[r.clone()].bytes().all(is_ascii_digit));
+    |
 
-[1m[91merror[E0507][0m[1m: cannot move out of `*r` which is behind a shared reference[0m
-   [1m[94m--> [0mcrates/ruvio-library/src/release_dates.rs:224:28
-    [1m[94m|[0m
-[1m[94m224[0m [1m[94m|[0m             .all(|r| bytes[*r].iter().all(|b| is_ascii_digit(*b)));
-    [1m[94m|[0m                            [1m[91m^^[0m [1m[91mmove occurs because `*r` has type `std::ops::Range<usize>`, which does not implement the `Copy` trait[0m
-    [1m[94m|[0m
-[1m[96mhelp[0m: consider cloning the value if the performance cost is acceptable
-    [1m[94m|[0m
-[1m[94m224[0m [91m- [0m            .all(|r| bytes[[91m*[0mr].iter().all(|b| is_ascii_digit(*b)));
-[1m[94m224[0m [92m+ [0m            .all(|r| bytes[r[92m.clone()[0m].iter().all(|b| is_ascii_digit(*b)));
-    [1m[94m|[0m
+error[E0507]: cannot move out of `*r` which is behind a shared reference
+   --> crates/ruvio-library/src/release_dates.rs:224:28
+    |
+224 |             .all(|r| bytes[*r].iter().all(|b| is_ascii_digit(*b)));
+    |                            ^^ move occurs because `*r` has type `std::ops::Range<usize>`, which does not implement the `Copy` trait
+    |
+help: consider cloning the value if the performance cost is acceptable
+    |
+224 -             .all(|r| bytes[*r].iter().all(|b| is_ascii_digit(*b)));
+224 +             .all(|r| bytes[r.clone()].iter().all(|b| is_ascii_digit(*b)));
+    |
 
-[1mFor more information about this error, try `rustc --explain E0507`.[0m
-[1m[91merror[0m: could not compile `ruvio-library` (lib) due to 2 previous errors
-[1m[33mwarning[0m: build failed, waiting for other jobs to finish...
-[1m[33mwarning[0m[1m: unused dependency `thiserror`[0m
-  [1m[94m--> [0mcrates/ruvio-config/Cargo.toml:13:1
-   [1m[94m|[0m
-[1m[94m13[0m [1m[94m|[0m thiserror.workspace = true
-   [1m[94m|[0m [1m[33m^^^^^^^^^[0m
-   [1m[94m|[0m
-   [1m[94m= [0m[1mnote[0m: `cargo::unused_dependencies` is set to `warn` by default
-[1m[96mhelp[0m: consider removing the dependency on `thiserror`
-[1m[33mwarning[0m: `ruvio-config` (manifest) generated 1 warning
-[1m[33mwarning[0m[1m: unused dependency `chrono`[0m
-  [1m[94m--> [0mcrates/ruvio-models/Cargo.toml:11:1
-   [1m[94m|[0m
-[1m[94m11[0m [1m[94m|[0m chrono.workspace = true
-   [1m[94m|[0m [1m[33m^^^^^^[0m
-   [1m[94m|[0m
-   [1m[94m= [0m[1mnote[0m: `cargo::unused_dependencies` is set to `warn` by default
-[1m[96mhelp[0m: consider removing the dependency on `chrono`
-[1m[33mwarning[0m[1m: unused dependency `uuid`[0m
-  [1m[94m--> [0mcrates/ruvio-models/Cargo.toml:12:1
-   [1m[94m|[0m
-[1m[94m12[0m [1m[94m|[0m uuid.workspace = true
-   [1m[94m|[0m [1m[33m^^^^[0m
-   [1m[94m|[0m
-[1m[96mhelp[0m: consider removing the dependency on `uuid`
-[1m[33mwarning[0m: `ruvio-models` (manifest) generated 2 warnings
-[1m[33mwarning[0m[1m: unused dependency `regex`[0m
-  [1m[94m--> [0mcrates/ruvio-player/Cargo.toml:13:1
-   [1m[94m|[0m
-[1m[94m13[0m [1m[94m|[0m regex.workspace = true
-   [1m[94m|[0m [1m[33m^^^^^[0m
-   [1m[94m|[0m
-   [1m[94m= [0m[1mnote[0m: `cargo::unused_dependencies` is set to `warn` by default
-[1m[96mhelp[0m: consider removing the dependency on `regex`
-[1m[33mwarning[0m[1m: unused dependency `ruvio-net`[0m
-  [1m[94m--> [0mcrates/ruvio-player/Cargo.toml:15:1
-   [1m[94m|[0m
-[1m[94m15[0m [1m[94m|[0m ruvio-net = { path = "../ruvio-net" }
-   [1m[94m|[0m [1m[33m^^^^^^^^^[0m
-   [1m[94m|[0m
-[1m[96mhelp[0m: consider removing the dependency on `ruvio-net`
-[1m[33mwarning[0m: `ruvio-player` (manifest) generated 2 warnings
-[1m[33mwarning[0m[1m: unused dependency `ruvio-models`[0m
-  [1m[94m--> [0mcrates/ruvio-plugins/Cargo.toml:27:1
-   [1m[94m|[0m
-[1m[94m27[0m [1m[94m|[0m ruvio-models = { path = "../ruvio-models" }
-   [1m[94m|[0m [1m[33m^^^^^^^^^^^^[0m
-   [1m[94m|[0m
-   [1m[94m= [0m[1mnote[0m: `cargo::unused_dependencies` is set to `warn` by default
-[1m[96mhelp[0m: consider removing the dependency on `ruvio-models`
-[1m[33mwarning[0m: `ruvio-plugins` (manifest) generated 1 warning
+For more information about this error, try `rustc --explain E0507`.
+error: could not compile `ruvio-library` (lib) due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+warning: unused dependency `thiserror`
+  --> crates/ruvio-config/Cargo.toml:13:1
+   |
+13 | thiserror.workspace = true
+   | ^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `thiserror`
+warning: `ruvio-config` (manifest) generated 1 warning
+warning: unused dependency `chrono`
+  --> crates/ruvio-models/Cargo.toml:11:1
+   |
+11 | chrono.workspace = true
+   | ^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `chrono`
+warning: unused dependency `uuid`
+  --> crates/ruvio-models/Cargo.toml:12:1
+   |
+12 | uuid.workspace = true
+   | ^^^^
+   |
+help: consider removing the dependency on `uuid`
+warning: `ruvio-models` (manifest) generated 2 warnings
+warning: unused dependency `regex`
+  --> crates/ruvio-player/Cargo.toml:13:1
+   |
+13 | regex.workspace = true
+   | ^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `regex`
+warning: unused dependency `ruvio-net`
+  --> crates/ruvio-player/Cargo.toml:15:1
+   |
+15 | ruvio-net = { path = "../ruvio-net" }
+   | ^^^^^^^^^
+   |
+help: consider removing the dependency on `ruvio-net`
+warning: `ruvio-player` (manifest) generated 2 warnings
+warning: unused dependency `ruvio-models`
+  --> crates/ruvio-plugins/Cargo.toml:27:1
+   |
+27 | ruvio-models = { path = "../ruvio-models" }
+   | ^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `ruvio-models`
+warning: `ruvio-plugins` (manifest) generated 1 warning
