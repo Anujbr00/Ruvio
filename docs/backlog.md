@@ -152,3 +152,41 @@ future work.
   needed to restore); low severity — settings only, no user
   content — but non-atomicity should be a conscious sync-phase
   decision, not an accident.
+
+## BL-6 — Brief stale-read window after a TMDB API key change (UI phase)
+
+- **What:** Phase 4 step 8 wired key-change invalidation as
+  two injected callbacks on `TmdbSettingsRepository`. The
+  details-cache clear is synchronous (`TmdbClient::clear_caches`
+  through the app-held slot), and the `KeyStamp` guards make
+  pre-change TMDB cache entries unreachable the moment the
+  secure-store key changes — no stale TMDB reads (requests
+  already in flight still complete with old-key data and are
+  stamp-dropped from the caches, which is inherent). The
+  CW-enrichment clear, however, is a synchronous `Fn` over an
+  async cache: the app wiring spawns `clear_all(activeProfile)`
+  fire-and-forget (`Handle::try_current().spawn`,
+  `crates/ruvio-app/src/lib.rs` `tmdb_settings_repo`). Between
+  `set_api_key` returning and the spawned clear landing,
+  continue-watching enrichment snapshots fetched under the old
+  key remain readable (decode cache + persisted payload).
+  Edge case: if `set_api_key` is called with no current tokio
+  runtime, the spawn is skipped and the snapshots are not
+  cleared at all — stale artwork persists until the next
+  save/invalidate for that scope. A repository built without
+  the injected callbacks (library-only use) likewise skips
+  both clears (TMDB caches stay stamp-protected regardless).
+  (Recorded at Phase 4 step 8 acceptance, 2027-01-01.)
+- **Proposed phase:** **UI/settings phase** — when the TMDB
+  settings screen first wires `set_api_key`: (1) call it from
+  an async context and await
+  `ContinueWatchingEnrichmentCache::clear_all(pid)` explicitly
+  after a changed-key write (or convert the callbacks to
+  async); (2) consider surfacing the changed/unchanged result
+  from `set_api_key` so the caller can sequence the await;
+  (3) no other call-site work — snapshots are regenerable
+  derived data and refresh on next resolution.
+- **Risks:** cosmetic stale continue-watching artwork briefly
+  after a key change; in the no-runtime edge, stale snapshots
+  survive restarts until overwritten. No wrong-key *fetches*
+  occur: the effective key always resolves per request.
