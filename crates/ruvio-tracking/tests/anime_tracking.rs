@@ -332,7 +332,9 @@ async fn mal_token_flow_and_sync() {
         let recorded = recorded.clone();
         move |path: &str, body: &str| -> (u16, String) {
             if path.contains("/oauth2/token") {
-                assert!(body.contains("code_verifier=verifier-123"), "pkce verifier sent: {body}");
+                if body.contains("authorization_code") {
+                    assert!(body.contains("code_verifier=verifier-123"), "pkce verifier sent: {body}");
+                }
                 (200, r#"{"access_token":"at","refresh_token":"rt","expires_in":3600,"token_type":"Bearer"}"#.into())
             } else if path.contains("/users/@me/animelist") {
                 (200, r#"{"data":[{"node":{"id":21,"title":"Frieren","media_type":"tv","num_episodes":12},"list_status":{"status":"watching","score":0,"num_episodes_watched":4,"is_rewatching":false}}]}"#.into())
