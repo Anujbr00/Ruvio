@@ -1,0 +1,19 @@
+[package]
+name = "ruvio-supabase"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Supabase client for Ruvio (Nubio backend): PostgREST RPC, Edge Functions, Storage and Realtime over WebSocket. Replaces the Kotlin supabase-kt SDK."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+url.workspace = true
+futures-util.workspace = true
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "gzip", "stream"] }
+tokio-tungstenite = { version = "0.26", default-features = false, features = ["connect", "rustls-tls-webpki-roots", "handshake"] }
+ruvio-net = { path = "../ruvio-net" }
+ruvio-config = { path = "../ruvio-config" }

@@ -1,0 +1,5 @@
+{
+  "kind": "manifest",
+  "manifestUrl": "https://example.com/manifest.json",
+  "payload": "{\"id\": \"org.example.protorel\", \"name\": \"Proto Rel\", \"version\": \"1\", \"logo\": \"//cdn.example.com/l.png\"}"
+}

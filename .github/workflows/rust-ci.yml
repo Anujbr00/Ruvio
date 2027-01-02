@@ -1,0 +1,175 @@
+name: Rust workspace CI
+
+# Phase 0 compile gate (build plan v3): cargo check --workspace
+# --all-targets --keep-going (green, tagged phase0-compile-green).
+# Phase 0.5: cargo test --workspace --no-fail-fast job; all offline
+# tests pass, none ignored. The Android job cross-builds ruvio-ffi
+# for arm64-v8a only.
+#
+# Note: failure logs are read from the Actions UI / gh CLI. (A
+# temporary ci-logs commit-back mechanism used for triage was
+# removed again per plan v3 rule 7.)
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: cargo check --workspace --all-targets --keep-going
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: phase0-check
+
+      # Native libraries needed to check the eframe/winit desktop shell.
+      - name: Install native libraries (eframe/winit)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libx11-dev libxcursor-dev libxrandr-dev libxi-dev \
+            libxkbcommon-dev libwayland-dev libegl1-mesa-dev
+
+      - name: cargo check --workspace --all-targets --keep-going
+        run: |
+          set -o pipefail
+          cargo check --workspace --all-targets --keep-going 2>&1 | tee check.log
+
+  test:
+    name: cargo test --workspace --no-fail-fast
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build (test)
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: phase0-test
+
+      # Native libraries needed to link the eframe/winit desktop shell tests.
+      - name: Install native libraries (eframe/winit)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libx11-dev libxcursor-dev libxrandr-dev libxi-dev \
+            libxkbcommon-dev libwayland-dev libegl1-mesa-dev
+
+      - name: cargo test --workspace --no-fail-fast
+        id: cargo-test
+        run: |
+          set -o pipefail
+          cargo test --workspace --no-fail-fast 2>&1 | tee test.log
+
+      - name: Print test totals to job summary
+        if: always()
+        run: |
+          python3 <<'PYEOF'
+          import os, re
+          text = ''
+          try:
+              text = open('test.log', encoding='utf-8', errors='replace').read()
+          except FileNotFoundError:
+              pass
+          clean = re.sub(r'\x1b\[[0-9;]*m', '', text)
+          passed = failed = ignored = 0
+          for m in re.finditer(r'test result: (?:ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored', clean):
+              passed += int(m.group(1))
+              failed += int(m.group(2))
+              ignored += int(m.group(3))
+          out = '\n'.join(['', '## cargo test totals', '', '| passed | failed | ignored |', '|---:|---:|---:|', f'| {passed} | {failed} | {ignored} |', '']) + '\n'
+          print(out)
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as fh:
+              fh.write(out)
+          PYEOF
+
+  android-ffi:
+    name: cargo-ndk build ruvio-ffi (arm64-v8a + x86_64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable + Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - name: Cache Rust build (android)
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: android-ffi
+
+      # ubuntu-latest runners ship the Android SDK/NDK; point cargo-ndk
+      # at the newest installed NDK if the env var is not already set.
+      - name: Locate Android NDK (runner-provided)
+        run: |
+          if [ -z "$ANDROID_NDK_HOME" ]; then
+            ANDROID_NDK_HOME=$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1)
+            echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME" >> "$GITHUB_ENV"
+          fi
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME"
+          ls "$ANDROID_NDK_HOME" | head
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
+
+      - name: Build ruvio-ffi for arm64-v8a
+        run: cargo ndk -t arm64-v8a -o ./jniLibs build -p ruvio-ffi --lib --release
+
+      - name: Build ruvio-ffi for x86_64 (emulator)
+        run: cargo ndk -t x86_64 -o ./jniLibs build -p ruvio-ffi --lib --release
+
+      - name: Report library size
+        run: ls -lhR jniLibs && du -h jniLibs/arm64-v8a/*.so jniLibs/x86_64/*.so
+
+      - name: Upload jniLibs artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ruvio-ffi-android
+          path: jniLibs
+          if-no-files-found: error
+
+  bindgen-check:
+    name: UniFFI Kotlin bindings fresh check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Regenerate bindings from the built library
+        run: |
+          cargo build -p ruvio-ffi --lib
+          cargo run --quiet -p ruvio-ffi --bin uniffi-bindgen -- generate --language kotlin --library target/debug/libruvio_ffi.so --out-dir /tmp/bindings-check
+
+      - name: Diff against checked-in bindings
+        run: |
+          diff -r androidApp/src/full/kotlin/uniffi /tmp/bindings-check/uniffi
+          echo "checked-in UniFFI Kotlin bindings are fresh"

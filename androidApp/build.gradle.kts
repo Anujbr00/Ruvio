@@ -224,6 +224,17 @@ dependencies {
     androidTestImplementation(libs.androidx.activity.compose)
     androidTestImplementation(libs.compose.foundation)
     androidTestImplementation("androidx.compose.ui:ui-test-junit4:${libs.versions.composeMultiplatform.get()}")
+    // androidTest coroutines for the generated-bindings smoke test
+    // (runBlocking/async). JNA is no longer test-only: the UniFFI
+    // generated bindings carry it as a full-flavor dep (above).
+    androidTestImplementation(libs.kotlinx.coroutines.core)
+    // UniFFI generated bindings live in src/full/kotlin (full
+    // flavor only): JNA + coroutines are their runtime deps.
+    // Playstore must stay free of both. (The androidTest JNA
+    // above remains until the smoke test moves to the
+    // generated bindings.)
+    add("fullImplementation", "net.java.dev.jna:jna:5.14.0@aar")
+    add("fullImplementation", libs.kotlinx.coroutines.core)
     debugImplementation("androidx.compose.ui:ui-test-manifest:${libs.versions.composeMultiplatform.get()}")
 }
 

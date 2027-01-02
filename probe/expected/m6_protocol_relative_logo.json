@@ -1,0 +1,22 @@
+{
+    "case": "m6_protocol_relative_logo",
+    "kind": "manifest",
+    "result": {
+        "id": "org.example.protorel",
+        "name": "Proto Rel",
+        "description": "",
+        "version": "1",
+        "logoUrl": "https://cdn.example.com/l.png",
+        "resources": [],
+        "types": [],
+        "idPrefixes": [],
+        "catalogs": [],
+        "behaviorHints": {
+            "configurable": false,
+            "configurationRequired": false,
+            "adult": false,
+            "p2p": false
+        },
+        "transportUrl": "https://example.com/manifest.json"
+    }
+}

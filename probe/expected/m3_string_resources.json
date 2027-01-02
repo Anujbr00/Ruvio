@@ -1,0 +1,56 @@
+{
+    "case": "m3_string_resources",
+    "kind": "manifest",
+    "result": {
+        "id": "org.example.strres",
+        "name": "String Resources",
+        "description": "",
+        "version": "2.0",
+        "logoUrl": null,
+        "resources": [
+            {
+                "name": "stream",
+                "types": [
+                    "series"
+                ],
+                "idPrefixes": [
+                    "tmdb:"
+                ]
+            },
+            {
+                "name": "catalog",
+                "types": [
+                    "series"
+                ],
+                "idPrefixes": [
+                    "tmdb:"
+                ]
+            }
+        ],
+        "types": [
+            "series"
+        ],
+        "idPrefixes": [
+            "tmdb:"
+        ],
+        "catalogs": [
+            {
+                "type": "series",
+                "id": "cat1",
+                "name": "cat1",
+                "extra": [],
+                "extraRequired": [
+                    "x"
+                ],
+                "showInHome": null
+            }
+        ],
+        "behaviorHints": {
+            "configurable": false,
+            "configurationRequired": false,
+            "adult": false,
+            "p2p": false
+        },
+        "transportUrl": "https://example.org/str/manifest.json"
+    }
+}

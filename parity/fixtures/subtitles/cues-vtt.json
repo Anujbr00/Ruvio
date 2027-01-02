@@ -1,0 +1,1 @@
+{"expected":{"cues":[{"end":4000,"start":1000,"text":"VTT Cue Text"}]},"input":{"entry":"parseFromText","fileName":"sub.vtt","text":"WEBVTT\n\nSTYLE\n::cue {\n  color: yellow;\n}\n\nNOTE This is a comment\n\n00:01.000 --> 00:04.000\nVTT Cue Text"}}

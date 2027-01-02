@@ -1,0 +1,5 @@
+{
+  "kind": "manifest",
+  "manifestUrl": "https://example.org/noid.json",
+  "payload": "{\"name\": \"No ID\", \"version\": \"1\"}"
+}

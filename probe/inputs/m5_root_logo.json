@@ -1,0 +1,5 @@
+{
+  "kind": "manifest",
+  "manifestUrl": "https://example.com:8080/a/b/manifest.json?x=1",
+  "payload": "{\"id\": \"org.example.rootlogo\", \"name\": \"Root Logo\", \"version\": \"1\", \"logo\": \"/assets/logo.png\"}"
+}

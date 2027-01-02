@@ -37,3 +37,11 @@ iosApp/Configuration/DeviceSigning.local.json
 
 # Local MPVKit iOS build environment (sparse APFS image, see MPVKit docs)
 .mpvkit-build.sparseimage
+
+# Rust (Ruvio port)
+/target/
+**/target/
+.env
+*.env.local
+# Rust FFI lib staged into jniLibs by CI/local cargo-ndk builds (never committed)
+composeApp/src/full/jniLibs/*/libruvio_ffi.so

@@ -1,0 +1,21 @@
+[package]
+name = "ruvio-subtitles"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Subtitles for Ruvio: addon subtitle loading (opensubtitles-v3), SRT/VTT/ASS parsing & conversion, SDH stripping, language/code normalization, OpenSubtitles hash. Ports features/player subtitle loaders."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+tokio.workspace = true
+regex.workspace = true
+ruvio-models = { path = "../ruvio-models" }
+ruvio-addons = { path = "../ruvio-addons" }
+ruvio-player = { path = "../ruvio-player" }
+ruvio-net = { path = "../ruvio-net" }
+futures-util.workspace = true
+
+[dev-dependencies]
+ruvio-net = { path = "../ruvio-net", features = ["test-support"] }

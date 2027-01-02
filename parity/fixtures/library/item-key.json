@@ -1,0 +1,1 @@
+{"expected":{"results":["movie:tt1","series:tt1","tv:tt1"]},"input":{"cases":[{"id":"tt1","type":"movie"},{"id":" tt1 ","type":" Series "},{"id":"tt1","type":"TV"}]}}

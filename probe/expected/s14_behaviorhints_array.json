@@ -1,0 +1,44 @@
+{
+    "case": "s14_behaviorhints_array",
+    "kind": "stream",
+    "result": [
+        {
+            "name": null,
+            "title": null,
+            "description": null,
+            "url": "https://x/v.mkv",
+            "infoHash": null,
+            "fileIdx": null,
+            "externalUrl": null,
+            "ytId": null,
+            "sources": [],
+            "sourceName": null,
+            "addonName": "Probe Addon",
+            "addonId": "addon:probe",
+            "addonLogo": null,
+            "streamType": null,
+            "behaviorHints": {
+                "bingeGroup": null,
+                "notWebReady": false,
+                "videoHash": null,
+                "videoSize": null,
+                "filename": null,
+                "proxyHeaders": null,
+                "clearKeys": null
+            },
+            "clientResolve": null,
+            "debridCacheStatus": null,
+            "externalSubtitles": [],
+            "badges": [],
+            "serverTarget": null,
+            "usenetLabel": null,
+            "debridResolved": false,
+            "nzbUrl": null,
+            "nzbServers": [],
+            "fileMustInclude": null,
+            "publishedAt": null,
+            "usenetSeason": null,
+            "usenetEpisode": null
+        }
+    ]
+}

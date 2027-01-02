@@ -1,0 +1,32 @@
+[package]
+name = "ruvio-plugins"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Plugin system for Ruvio: repository manifests, scraper storage, and a JS runtime (rquickjs/QuickJS replacing quickjs-kt) with Fetch/DOM/Crypto/Host/Wasm bridges. Ports features/plugins."
+
+[features]
+default = ["js", "dom"]
+# Enables the real JS engine (rquickjs, QuickJS-NG).
+js = ["dep:rquickjs"]
+# DOM bridge (scraper crate, replaces Ksoup).
+dom = ["dep:scraper"]
+
+[dependencies]
+tracing.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+async-trait.workspace = true
+tokio.workspace = true
+chrono.workspace = true
+base64.workspace = true
+sha2.workspace = true
+sha1.workspace = true
+md5.workspace = true
+ruvio-models = { path = "../ruvio-models" }
+ruvio-storage = { path = "../ruvio-storage" }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "gzip"] }
+
+rquickjs = { version = "0.9", optional = true, features = ["bindgen", "macro", "futures", "parallel"] }
+scraper = { version = "0.22", optional = true }

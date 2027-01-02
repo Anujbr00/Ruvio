@@ -1,0 +1,10 @@
+{
+    "case": "s12_fileidx_array",
+    "kind": "stream",
+    "result": {
+        "error": {
+            "type": "java.lang.IllegalArgumentException",
+            "message": "Element class kotlinx.serialization.json.JsonArray is not a JsonPrimitive"
+        }
+    }
+}

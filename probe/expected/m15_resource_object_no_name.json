@@ -1,0 +1,10 @@
+{
+    "case": "m15_resource_object_no_name",
+    "kind": "manifest",
+    "result": {
+        "error": {
+            "type": "java.lang.IllegalArgumentException",
+            "message": "probe-shim-string#2(name)"
+        }
+    }
+}

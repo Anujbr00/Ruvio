@@ -1,0 +1,1 @@
+{"expected":{"fileSize":null,"hash":null,"requests":[{"method":"HEAD","range":null},{"method":"GET","range":"bytes=0-65535"}]},"input":{"getCode":200,"rustComparable":false,"seed":7,"size":200000},"note":"Kotlin-only: Rust sampler is pure (no HTTP layer yet)."}

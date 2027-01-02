@@ -1,0 +1,57 @@
+{
+    "case": "cat2_maxitems",
+    "kind": "catalog",
+    "result": {
+        "items": [
+            {
+                "id": "a1",
+                "type": "movie",
+                "name": "A1",
+                "poster": null,
+                "banner": null,
+                "logo": null,
+                "posterShape": "Poster",
+                "description": null,
+                "releaseInfo": null,
+                "rawReleaseDate": null,
+                "popularity": null,
+                "voteCount": null,
+                "imdbRating": null,
+                "genres": [],
+                "rawPosterUrl": null,
+                "landscapePoster": null,
+                "rawLandscapePosterUrl": null,
+                "runtime": null,
+                "status": null,
+                "ageRating": null,
+                "language": null,
+                "externalRatings": []
+            },
+            {
+                "id": "a2",
+                "type": "movie",
+                "name": "A2",
+                "poster": null,
+                "banner": null,
+                "logo": null,
+                "posterShape": "Poster",
+                "description": null,
+                "releaseInfo": null,
+                "rawReleaseDate": null,
+                "popularity": null,
+                "voteCount": null,
+                "imdbRating": null,
+                "genres": [],
+                "rawPosterUrl": null,
+                "landscapePoster": null,
+                "rawLandscapePosterUrl": null,
+                "runtime": null,
+                "status": null,
+                "ageRating": null,
+                "language": null,
+                "externalRatings": []
+            }
+        ],
+        "rawItemCount": 4
+    }
+}

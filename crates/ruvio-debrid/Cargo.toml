@@ -1,0 +1,23 @@
+[package]
+name = "ruvio-debrid"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Debrid providers for Ruvio (TorBox, Premiumize, Real-Debrid): cache check, magnet resolve, cloud library, stream formatting. Ports features/debrid + features/cloud."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+thiserror.workspace = true
+async-trait.workspace = true
+regex.workspace = true
+tokio.workspace = true
+url.workspace = true
+ruvio-models = { path = "../ruvio-models" }
+ruvio-storage = { path = "../ruvio-storage" }
+ruvio-net = { path = "../ruvio-net" }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "gzip"] }
+
+[dev-dependencies]
+ruvio-net = { path = "../ruvio-net", features = ["test-support"] }

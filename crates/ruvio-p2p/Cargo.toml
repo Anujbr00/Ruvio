@@ -1,0 +1,22 @@
+[package]
+name = "ruvio-p2p"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "P2P torrent streaming for Ruvio via librqbit (pure Rust), replacing the Go TorrServer sidecar. Ports features/p2p."
+
+[features]
+default = []
+# Enables the real BitTorrent engine (librqbit). Without it, magnet parsing,
+# settings and cache math still work but streaming returns a clear error.
+torrent = ["dep:librqbit"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+async-trait.workspace = true
+tokio.workspace = true
+ruvio-models = { path = "../ruvio-models" }
+ruvio-storage = { path = "../ruvio-storage" }
+librqbit = { version = "8", optional = true, default-features = false }

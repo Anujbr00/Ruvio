@@ -1,0 +1,6 @@
+{
+  "kind": "stream",
+  "addonName": "Probe Addon",
+  "addonId": "addon:probe",
+  "payload": "{\"streams\": null, \"other\": 1}"
+}

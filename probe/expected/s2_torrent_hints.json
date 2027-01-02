@@ -1,0 +1,44 @@
+{
+    "case": "s2_torrent_hints",
+    "kind": "stream",
+    "result": [
+        {
+            "name": null,
+            "title": null,
+            "description": null,
+            "url": null,
+            "infoHash": "0123456789abcdef0123456789abcdef01234567",
+            "fileIdx": null,
+            "externalUrl": null,
+            "ytId": null,
+            "sources": [],
+            "sourceName": null,
+            "addonName": "Probe Addon",
+            "addonId": "addon:probe",
+            "addonLogo": null,
+            "streamType": null,
+            "behaviorHints": {
+                "bingeGroup": "g1",
+                "notWebReady": false,
+                "videoHash": null,
+                "videoSize": 123456,
+                "filename": "f.mkv",
+                "proxyHeaders": null,
+                "clearKeys": null
+            },
+            "clientResolve": null,
+            "debridCacheStatus": null,
+            "externalSubtitles": [],
+            "badges": [],
+            "serverTarget": null,
+            "usenetLabel": null,
+            "debridResolved": false,
+            "nzbUrl": null,
+            "nzbServers": [],
+            "fileMustInclude": null,
+            "publishedAt": null,
+            "usenetSeason": null,
+            "usenetEpisode": null
+        }
+    ]
+}

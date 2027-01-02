@@ -1,0 +1,10 @@
+{
+    "case": "meta6_root_array",
+    "kind": "meta",
+    "result": {
+        "error": {
+            "type": "java.lang.IllegalStateException",
+            "message": "Expected top-level JSON object in response"
+        }
+    }
+}

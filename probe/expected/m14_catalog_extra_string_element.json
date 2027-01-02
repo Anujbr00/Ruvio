@@ -1,0 +1,10 @@
+{
+    "case": "m14_catalog_extra_string_element",
+    "kind": "manifest",
+    "result": {
+        "error": {
+            "type": "java.lang.IllegalArgumentException",
+            "message": "Element class kotlinx.serialization.json.JsonLiteral is not a JsonObject"
+        }
+    }
+}

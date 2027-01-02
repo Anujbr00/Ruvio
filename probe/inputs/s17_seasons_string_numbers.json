@@ -1,0 +1,6 @@
+{
+  "kind": "stream",
+  "addonName": "Probe Addon",
+  "addonId": "addon:probe",
+  "payload": "{\"streams\": [{\"clientResolve\": {\"type\": \"debrid\", \"service\": \"svc\", \"isCached\": true, \"stream\": {\"raw\": {\"parsed\": {\"seasons\": [\"1\", \"2\"], \"episodes\": [\"3\"]}}}}}]}"
+}

@@ -1,0 +1,23 @@
+[package]
+name = "ruvio-addons"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Stremio addon protocol client for Ruvio: manifest parsing, catalog/meta/stream/subtitle fetching. Ports features/addons + features/streams parsing."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+url.workspace = true
+regex.workspace = true
+ruvio-models = { path = "../ruvio-models" }
+ruvio-net = { path = "../ruvio-net" }
+ruvio-storage = { path = "../ruvio-storage" }
+async-trait.workspace = true
+tokio.workspace = true
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "gzip"] }
+
+[dev-dependencies]
+ruvio-net = { path = "../ruvio-net", features = ["test-support"] }
+tokio = { workspace = true, features = ["macros"] }

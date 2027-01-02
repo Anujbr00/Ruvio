@@ -1,0 +1,1 @@
+{"expected":{"requestedUrls":[],"requests":[],"subtitles":[]},"input":{"addons":[{"id":"a1","name":"A1","resources":[{"name":"subtitles","types":["movie"]}],"transportUrl":"https://a1.example.com/manifest.json"}],"extras":null,"responses":{},"type":"movie","videoId":"srv1:conn:item"}}

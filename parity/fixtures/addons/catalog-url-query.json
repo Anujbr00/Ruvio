@@ -1,0 +1,1 @@
+{"expected":{"url":"https://addon.example.com/catalog/movie/top%2F/search=Am%C3%A9lie.json?key=val&x=1"},"input":{"catalogId":"top/","genre":null,"manifestUrl":"https://addon.example.com/manifest.json?key=val&x=1","search":"Amélie","skip":-3,"type":"movie"}}

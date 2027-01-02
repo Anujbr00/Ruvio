@@ -1,0 +1,76 @@
+{
+    "case": "m1_full",
+    "kind": "manifest",
+    "result": {
+        "id": "org.example.full",
+        "name": "Exämple Ãddon 🎬",
+        "description": "Ünïcode déscription — テスト",
+        "version": "1.2.3",
+        "logoUrl": "https://example.com/addons/img/logo.png",
+        "resources": [
+            {
+                "name": "stream",
+                "types": [
+                    "movie"
+                ],
+                "idPrefixes": [
+                    "tt"
+                ]
+            },
+            {
+                "name": "catalog",
+                "types": [
+                    "movie",
+                    "series"
+                ],
+                "idPrefixes": [
+                    "tt"
+                ]
+            }
+        ],
+        "types": [
+            "movie",
+            "series"
+        ],
+        "idPrefixes": [
+            "tt"
+        ],
+        "catalogs": [
+            {
+                "type": "movie",
+                "id": "top",
+                "name": "Töp ☃",
+                "extra": [
+                    {
+                        "name": "genre",
+                        "isRequired": true,
+                        "options": [
+                            "Action",
+                            "Drama"
+                        ],
+                        "optionsLimit": 2,
+                        "defaultValue": "Action"
+                    },
+                    {
+                        "name": "skip",
+                        "isRequired": false,
+                        "options": [],
+                        "optionsLimit": null,
+                        "defaultValue": null
+                    }
+                ],
+                "extraRequired": [
+                    "genre"
+                ],
+                "showInHome": true
+            }
+        ],
+        "behaviorHints": {
+            "configurable": true,
+            "configurationRequired": false,
+            "adult": true,
+            "p2p": false
+        },
+        "transportUrl": "https://example.com/addons/manifest.json"
+    }
+}

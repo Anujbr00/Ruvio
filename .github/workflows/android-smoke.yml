@@ -1,0 +1,127 @@
+name: Android FFI smoke (emulator)
+
+# Phase-5 step-3 on-device smoke test: builds ruvio-ffi for
+# x86_64 (emulator) + arm64-v8a (phones), stages the .so files
+# into the full flavor's jniLibs, runs RuvioFfiSmokeTest on an
+# Android emulator, and uploads the APKs for manual phone
+# testing. Test code lives in androidApp/src/androidTest only;
+# the app itself does not call Rust yet. No sync wiring.
+
+on:
+  push:
+    branches: [arena/34f0dc40-ruvio]
+    paths-ignore: ['docs/**', '**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ffi-smoke:
+    name: FFI smoke on emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Install Rust stable + Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+
+      - name: Locate Android NDK (runner-provided)
+        run: |
+          if [ -z "$ANDROID_NDK_HOME" ]; then
+            ANDROID_NDK_HOME=$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1)
+            echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME" >> "$GITHUB_ENV"
+          fi
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME"
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
+
+      - name: Build ruvio-ffi (x86_64 emulator + arm64-v8a phones)
+        run: cargo ndk -t x86_64 -t arm64-v8a -o ./jniLibs build -p ruvio-ffi --lib --release
+
+      - name: Stage .so into full-flavor jniLibs
+        run: |
+          mkdir -p composeApp/src/full/jniLibs/x86_64 composeApp/src/full/jniLibs/arm64-v8a
+          cp jniLibs/x86_64/libruvio_ffi.so composeApp/src/full/jniLibs/x86_64/
+          cp jniLibs/arm64-v8a/libruvio_ffi.so composeApp/src/full/jniLibs/arm64-v8a/
+          ls -lh composeApp/src/full/jniLibs/x86_64 composeApp/src/full/jniLibs/arm64-v8a
+
+      - name: Prepare runtime properties
+        run: touch local.properties
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules || true
+          sudo udevadm trigger --name-match=kvm || true
+          ls -l /dev/kvm
+
+      - name: Assemble app + test APKs
+        run: |
+          ./gradlew :androidApp:assembleFullDebug :androidApp:assembleFullDebugAndroidTest -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore --stacktrace -Dorg.gradle.jvmargs='-Xmx2g' -Dkotlin.daemon.jvmargs='-Xmx1g' --max-workers=2 2>&1 | tee /tmp/gradle.log || true
+          grep -o 'BUILD SUCCESSFUL.*' /tmp/gradle.log | tail -1
+          test ${PIPESTATUS[0]} -eq 0
+          find androidApp/build/outputs -name '*.apk' | sort
+
+      - name: Run RuvioFfiSmokeTest on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: Nexus 6
+          # NOTE: reactivecircus/android-emulator-runner splits `script` on
+          # newlines and runs each line in a fresh `sh -c` — cd/variables do
+          # NOT persist across lines. Keep this a SINGLE line.
+          script: |
+            cd "${GITHUB_WORKSPACE:-$PWD}" && APP_APK=androidApp/build/outputs/apk/full/debug/androidApp-full-debug.apk && TEST_APK=androidApp/build/outputs/apk/androidTest/full/debug/androidApp-full-debug-androidTest.apk && { echo "cwd=$(pwd)"; echo "APP_APK=$APP_APK"; echo "TEST_APK=$TEST_APK"; ls -l "$APP_APK" "$TEST_APK"; adb devices; } > /tmp/script.log 2>&1 && adb wait-for-device >> /tmp/script.log 2>&1 && adb install -r "$APP_APK" > /tmp/install-app.log 2>&1 && adb install -r "$TEST_APK" > /tmp/install-test.log 2>&1 && TEST_PKG=$(adb shell pm list packages | tr -d '\r' | sed -n 's/^package://p' | grep '[.]test$' | head -1) && echo "TEST_PKG=$TEST_PKG" >> /tmp/script.log && test -n "$TEST_PKG" && adb shell am instrument -w -r -e class com.nuvio.android.RuvioFfiSmokeTest $TEST_PKG/androidx.test.runner.AndroidJUnitRunner > /tmp/instrument.log 2>&1 && grep -q "^OK" /tmp/instrument.log
+
+      - name: Dump failure diagnostics as annotations
+        if: failure()
+        run: |
+          python3 - <<'PYEOF'
+          import pathlib, subprocess
+          def emit(tag, text, limit):
+              lines = [ln for ln in text.splitlines() if ln.strip()]
+              for ln in lines[-limit:]:
+                  clean = ln.replace("%", "%25")[:300]
+                  print(f"::error::{tag} | {clean}")
+          found = subprocess.run(["find", "androidApp/build/outputs", "-name", "*.apk"], capture_output=True, text=True)
+          emit("apk-find", found.stdout if found.stdout.strip() else "(no apks found)", 4)
+          for name, limit in (("/tmp/script.log", 10), ("/tmp/instrument.log", 30), ("/tmp/install-test.log", 3), ("/tmp/install-app.log", 3), ("/tmp/gradle.log", 2)):
+              path = pathlib.Path(name)
+              emit(name, path.read_text(errors="replace") if path.exists() else "(missing)", limit)
+          PYEOF
+
+      - name: Upload APKs for manual phone testing
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ruvio-ffi-smoke-apks
+          path: |
+            androidApp/build/outputs/**/*.apk
+            jniLibs
+          if-no-files-found: warn
+          retention-days: 7

@@ -1,0 +1,1 @@
+{"expected":{"url":"https://addon.example.com/catalog/movie/top.json"},"input":{"catalogId":"top","genre":null,"manifestUrl":"https://addon.example.com/manifest.json","search":null,"skip":null,"type":"movie"}}

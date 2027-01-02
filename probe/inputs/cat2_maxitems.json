@@ -1,0 +1,5 @@
+{
+  "kind": "catalog",
+  "payload": "{\"metas\": [{\"id\": \"a1\", \"type\": \"movie\", \"name\": \"A1\"}, {\"id\": \"a2\", \"type\": \"movie\", \"name\": \"A2\"}, {\"id\": \"a3\", \"type\": \"movie\", \"name\": \"A3\"}, {\"id\": \"a4\", \"type\": \"movie\", \"name\": \"A4\"}]}",
+  "maxItems": 2
+}

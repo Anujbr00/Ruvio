@@ -1,0 +1,30 @@
+[package]
+name = "ruvio-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Ruvio application composition root: wires storage, HTTP, Supabase, auth, profiles, metadata, addons, plugins and Usenet state into one service graph shared by every platform shell (desktop, mobile via ruvio-ffi, headless)."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+async-trait.workspace = true
+tokio.workspace = true
+uuid.workspace = true
+futures-util.workspace = true
+ruvio-models = { path = "../ruvio-models" }
+ruvio-config = { path = "../ruvio-config" }
+ruvio-storage = { path = "../ruvio-storage" }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+ruvio-net = { path = "../ruvio-net" }
+ruvio-supabase = { path = "../ruvio-supabase" }
+ruvio-sync = { path = "../ruvio-sync" }
+ruvio-auth = { path = "../ruvio-auth" }
+ruvio-profiles = { path = "../ruvio-profiles" }
+ruvio-addons = { path = "../ruvio-addons" }
+ruvio-library = { path = "../ruvio-library" }
+ruvio-metadata = { path = "../ruvio-metadata" }
+ruvio-plugins = { path = "../ruvio-plugins" }
+ruvio-usenet = { path = "../ruvio-usenet" }

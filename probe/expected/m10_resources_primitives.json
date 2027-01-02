@@ -1,0 +1,54 @@
+{
+    "case": "m10_resources_primitives",
+    "kind": "manifest",
+    "result": {
+        "id": "org.example.m10",
+        "name": "M10",
+        "description": "",
+        "version": "1",
+        "logoUrl": null,
+        "resources": [
+            {
+                "name": "42",
+                "types": [
+                    "movie"
+                ],
+                "idPrefixes": [
+                    "tt"
+                ]
+            },
+            {
+                "name": "true",
+                "types": [
+                    "movie"
+                ],
+                "idPrefixes": [
+                    "tt"
+                ]
+            },
+            {
+                "name": "catalog",
+                "types": [
+                    "movie"
+                ],
+                "idPrefixes": [
+                    "tt"
+                ]
+            }
+        ],
+        "types": [
+            "movie"
+        ],
+        "idPrefixes": [
+            "tt"
+        ],
+        "catalogs": [],
+        "behaviorHints": {
+            "configurable": false,
+            "configurationRequired": false,
+            "adult": false,
+            "p2p": false
+        },
+        "transportUrl": "https://example.org/m10.json"
+    }
+}

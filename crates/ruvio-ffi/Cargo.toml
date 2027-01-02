@@ -1,0 +1,24 @@
+[package]
+name = "ruvio-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "UniFFI surface for the Ruvio Rust backend (generated Kotlin bindings for mobile shells). JSON request/response dispatch over a tokio runtime owned by the handle; see src/lib.rs."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+uniffi = { version = "=0.33.0", features = ["cli"] }
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+tokio.workspace = true
+ruvio-app = { path = "../ruvio-app" }
+ruvio-auth = { path = "../ruvio-auth" }
+ruvio-models = { path = "../ruvio-models" }
+ruvio-plugins = { path = "../ruvio-plugins" }
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"

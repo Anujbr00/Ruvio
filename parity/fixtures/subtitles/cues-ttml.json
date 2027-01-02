@@ -1,0 +1,1 @@
+{"expected":{"cues":[{"end":4500,"start":1000,"text":"Hello\nworld"}]},"input":{"entry":"parse","fileName":"sub.ttml","text":"<tt>\n  <body>\n    <div>\n      <p begin=\"00:00:01.000\" end=\"00:00:04.500\">\n        Hello<br/>world\n      </p>\n    </div>\n  </body>\n</tt>"}}

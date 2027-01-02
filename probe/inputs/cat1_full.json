@@ -1,0 +1,4 @@
+{
+  "kind": "catalog",
+  "payload": "{\"metas\": [{\"id\": \"tt1\", \"type\": \"movie\", \"name\": \"One\", \"poster\": \"p1\", \"background\": \"bg1\", \"posterShape\": \"square\", \"genres\": [\"Drama\", 7, null], \"released\": \"2001-01-01\", \"runtime\": \" 90m \", \"status\": \"Ended\"}, {\"id\": \"tt2\", \"type\": \"series\", \"name\": \"Two\", \"landscapePoster\": \"lp2\", \"posterShape\": \"LANDSCAPE\"}, {\"id\": \"tt1\", \"type\": \"movie\", \"name\": \"One Dup\"}, {\"id\": \"\", \"type\": \"movie\", \"name\": \"BlankId\"}, {\"id\": \"tt3\", \"type\": \"movie\", \"name\": \"  \"}, \"not-an-object\", {\"id\": \"tt4\", \"type\": \"movie\", \"name\": \"Four\", \"banner\": \"ban4\", \"posterShape\": \"weird\"}]}"
+}

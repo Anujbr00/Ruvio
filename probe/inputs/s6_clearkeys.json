@@ -1,0 +1,6 @@
+{
+  "kind": "stream",
+  "addonName": "Probe Addon",
+  "addonId": "addon:probe",
+  "payload": "{\"streams\": [\n  {\"url\": \"https://x/ck1\", \"behaviorHints\": {\"clearKeys\": {\"00112233-4455-6677-8899-aabbccddeeff\": \"FFEEDDCCBBAA99887766554433221100\"}}},\n  {\"url\": \"https://x/ck2\", \"behaviorHints\": {\"clearKeys\": [{\"kid\": \"AAECAwQFBgcICQoLDA0ODw\", \"k\": \"000102030405060708090a0b0c0d0e0f\"}, {\"kid\": \"bad\", \"k\": \"alsbad\"}]}},\n  {\"url\": \"https://x/ck3\", \"behaviorHints\": {\"clearKeys\": \"000102030405060708090a0b0c0d0e0f:AAECAwQFBgcICQoLDA0ODw;not-a-pair\"}}\n]}"
+}

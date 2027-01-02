@@ -1,0 +1,22 @@
+{
+    "case": "m2_minimal",
+    "kind": "manifest",
+    "result": {
+        "id": "org.example.min",
+        "name": "Minimal",
+        "description": "",
+        "version": "0.1",
+        "logoUrl": null,
+        "resources": [],
+        "types": [],
+        "idPrefixes": [],
+        "catalogs": [],
+        "behaviorHints": {
+            "configurable": false,
+            "configurationRequired": false,
+            "adult": false,
+            "p2p": false
+        },
+        "transportUrl": "https://example.org/manifest.json"
+    }
+}

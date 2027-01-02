@@ -1,0 +1,28 @@
+[package]
+name = "ruvio-auth"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Nubio ID authentication for Ruvio (unchanged Supabase GoTrue backend): email/password, anonymous, device-link TV login, session lifecycle."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+chrono.workspace = true
+uuid.workspace = true
+async-trait.workspace = true
+futures-util.workspace = true
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "gzip"] }
+ruvio-net = { path = "../ruvio-net" }
+ruvio-supabase = { path = "../ruvio-supabase" }
+ruvio-storage = { path = "../ruvio-storage" }
+ruvio-config = { path = "../ruvio-config" }
+
+[dev-dependencies]
+tokio.workspace = true
+futures-util.workspace = true
+anyhow.workspace = true
+serde_json.workspace = true
