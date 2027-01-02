@@ -1,9 +1,12 @@
 # Maintainer gate — third-party login/sync confirmation (draft)
 
 Release gate for Phase 6 (see `docs/phase6-design.md`). Ruvio's
-own GitHub tracker has issues disabled, so this text is filed
-on the Nuvio tracker's issue list. Status: **draft, not yet
-filed** — file before any public release that enables login.
+own GitHub tracker has issues disabled (repo Settings →
+Features → Issues; the agent sandbox token gets 403 there, so
+enabling is a maintainer/repo-owner click), so this text is
+filed on the Nuvio tracker's issue list — or on Ruvio's once
+issues are enabled. Status: **draft, not yet filed** — file
+before any public release that enables login.
 
 ---
 

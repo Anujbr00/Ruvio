@@ -114,6 +114,23 @@ Two Phase-3 findings recorded there (no mappings changed):
   in phase6-design), and a maintainer-confirmation gate for
   third-party login/sync against the official backend applies
   before any public release (draft: `docs/maintainer-gate.md`).
+- **Status update (phase 6b):** library, watched, and progress
+  are enabled at the sync-client layer with exact Kotlin wire
+  shapes + delta application in `SyncOrchestrator` (see
+  `docs/phase6-design.md` §6b; 671/0/0 workspace tests).
+  Home-catalog-settings push gained its missing `p_platform`;
+  collections/calendar pulls enabled raw. **Remaining under
+  this blocker:** collections push (Rust folder DTO diverges
+  from Kotlin `exportToJson`), calendar push (no Rust sync DTO
+  source), repository-level delete wiring + orchestrator
+  wiring into `RuvioApp` (no app consumer yet), the manual
+  throwaway-account run (`docs/phase6-runbook.md`), and the
+  maintainer gate (Ruvio issues disabled; sandbox token cannot
+  enable them — 403; draft ready at
+  `docs/maintainer-gate.md`). Provider credentials and media
+  servers stay disabled permanently under the Q4
+  credentials-excluded-from-sync policy (explicit decision,
+  not a parity gap).
 - **What:** all 12 push/delete RPCs and all 15 pull/cursor RPCs
   in `crates/ruvio-sync/src/lib.rs`, plus the
   `SyncOrchestrator::sync_all` pull+merge+write path, return

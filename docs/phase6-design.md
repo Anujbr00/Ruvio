@@ -81,21 +81,71 @@ Tokio watch drops sends with zero receivers, freezing
 `state()` at `Loading` until first subscribe; the receiver is
 now kept alive in the struct (StateFlow parity).
 
-## Remaining sequence
+## Step 6b — library / watched / progress enabled (done in core)
 
-1. **6b — throwaway-account runbook + maintainer gate filed.**
-   Manual run against a scratch account: login, add an addon,
-   restart, confirm pull/merge/push against the official
-   backend; record results here. File
-   `docs/maintainer-gate.md` on the Nuvio tracker.
-2. **Library domain** (pull/push once payload parity re-checked
-   against Kotlin `ServerSync`).
-3. **Watched domain**, then **progress domain** — each with its
-   own parity check, gate tests, and one-domain-at-a-time
-   enablement in `ruvio-app` wiring.
-4. Remaining domains (collections, profiles' server rows, etc.)
-   per the RB-3 inventory, same pattern.
+The three named domains are enabled at the sync-client layer
+with exact Kotlin adapter wire shapes (`3caa8cc`, decode fix
+`0e3e452`):
 
-RB-3 stays open until every domain is either enabled with
-parity evidence or explicitly dropped; its scope narrows as
-each domain lands.
+- **Library**: `LibrarySyncItem` snake_case push mapping
+  (poster_shape sync names, `imdb_rating` string→float,
+  `status_updated_at` only with a status, explicit nulls per
+  `encodeDefaults`), 500-item mutation batches (push + delete),
+  typed `{content_id, content_type}` delete keys, delta events
+  with operations preserved. Decode fixed to the wire names
+  (`background`→banner, numeric `imdb_rating`→string,
+  case-insensitive poster_shape, `added_at`→saved_at).
+- **Watched**: `WatchedSyncItem` push with
+  `normalizeWatchedMarkedAtEpochMs` both ways, delete keys as
+  `{content_id, season, episode}` objects from items, delta
+  events decoded.
+- **Progress**: `WatchProgressSyncEntry` push with
+  `resolvedProgressKey()` (built server-side in the client, so
+  callers cannot pass raw keys), delete derives keys from
+  entries, snapshot pull returns narrow `ProgressSyncRecord`s
+  with null params omitted, delta events decoded.
+- **Home catalog settings**: push gained the missing
+  `p_platform = "home_catalog_shared"` param; enabled.
+- **Collections / calendar pulls**: enabled as raw values
+  (params pinned). Their pushes stay disabled: collections
+  (Rust folder DTO diverges from Kotlin `exportToJson`) and
+  calendar (no Rust sync DTO source; local model differs).
+- **Media servers + provider credentials**: stay disabled in
+  both directions by the Q4 policy decision (server DTO carries
+  access tokens; credentials are never synced). Permanent
+  unless the policy is explicitly revisited.
+
+Engine (`SyncOrchestrator::sync_all`, was RB-3-disabled):
+operation-aware delta application — library via the ported
+Kotlin reconciler (`reconcile_library_delta`, empty pending
+queues), watched/progress mirroring the repositories' delta
+decisions with freshness standing in for dirty-key preservation
+(the engine is stateless). Push selection sends only local
+winners (fresher than the remote post-delta state) and excludes
+keys deleted by the current delta batch (no resurrection).
+Cursor advances to the max applied event id only after a
+successful pull; a failed pull skips that domain's push and
+keeps local contents. The engine issues no delete RPCs (local
+deletions are unobservable from slices; client delete entry
+points await repository-level wiring, as does `SyncOrchestrator`
+itself in `RuvioApp` — no consumer exists yet in the app layer).
+
+Verification: **671 passed / 0 failed / 0 ignored** (656 + 15:
+11 loopback wire tests in `crates/ruvio-sync/tests/domains_wire.rs`
+incl. one `sync_all` end-to-end, 4 engine unit tests; gate tests
+updated so gate-open probes assert attempted RPCs on a closed
+port). One real decode bug caught by the new tests (`added_at`
+wire name) and fixed.
+
+Maintainer gate: Ruvio's GitHub issues are disabled and the
+sandbox integration cannot enable them (403 on repo settings);
+the ready-to-file draft stays at `docs/maintainer-gate.md`
+(file on the Nuvio tracker, or enable Ruvio issues in
+Settings → Features → Issues and file there). Throwaway-account
+manual verification checklist: `docs/phase6-runbook.md`
+(executable once shell wiring exposes login/sync; loopback
+tests already pin the wire contracts).
+
+RB-3 stays open, narrowed to: collections push, calendar push,
+the Q4-policy domains (permanent by decision), repository-level
+delete wiring, and the maintainer gate.
