@@ -1,5 +1,11 @@
 //! Tolerant row decoding for sync RPC results.
 //!
+//! Phase 6b: decoders now mirror the Kotlin adapter mappings field
+//! by field (SupabaseLibrarySyncAdapter `LibrarySyncItem.toLibraryItem`,
+//! SupabaseWatchedSyncAdapter `WatchedSyncItem` + normalize,
+//! SupabaseProgressSyncAdapter narrow records/events) while staying
+//! tolerant of camelCase twins from snapshot payloads.
+//!
 //! The Kotlin adapters decode with `@SerialName` DTOs per RPC; column names
 //! are snake_case on the wire. These decoders accept both snake_case and
 //! camelCase keys so delta/full/pull payloads all decode uniformly.
@@ -118,15 +124,25 @@ fn decode_library_item(o: &Map<String, Value>) -> LibraryItem {
         media_type: g_str(o, &["type", "content_type"]).unwrap_or_default(),
         name: g_str(o, &["name", "title"]).unwrap_or_default(),
         poster: g_str(o, &["poster"]),
-        banner: g_str(o, &["banner"]),
+        // Kotlin wire field is `background` (mapped to LibraryItem.banner).
+        banner: g_str(o, &["background", "banner"]),
         logo: g_str(o, &["logo"]),
         description: g_str(o, &["description"]),
         release_info: g_str(o, &["release_info", "releaseInfo"]),
-        imdb_rating: g_str(o, &["imdb_rating", "imdbRating"]),
+        // Kotlin wire is Float; LibraryItem.imdbRating is its String form.
+        imdb_rating: g_str(o, &["imdb_rating", "imdbRating"]).or_else(|| {
+            field(o, &["imdb_rating", "imdbRating"])
+                .filter(|v| v.is_number())
+                .map(|v| v.to_string())
+        }),
         genres: g_str_list(o, &["genres"]),
-        poster_shape: match g_str(o, &["poster_shape", "posterShape"]).as_deref() {
-            Some("Square") => PosterShape::Square,
-            Some("Landscape") => PosterShape::Landscape,
+        // Kotlin `toPosterShape()`: trim+uppercase, LANDSCAPE/SQUARE else POSTER.
+        poster_shape: match g_str(o, &["poster_shape", "posterShape"])
+            .map(|s| s.trim().to_ascii_uppercase())
+            .as_deref()
+        {
+            Some("SQUARE") => PosterShape::Square,
+            Some("LANDSCAPE") => PosterShape::Landscape,
             _ => PosterShape::Poster,
         },
         addon_base_url: g_str(o, &["addon_base_url", "addonBaseUrl"]),
@@ -167,7 +183,10 @@ pub fn decode_watched_rows(value: &Value) -> Vec<WatchedItem> {
                 tracking_provider_id: attribution(inner).provider_id,
                 tracking_provider_item_id: attribution(inner).provider_item_id,
                 tracking_source_url: attribution(inner).source_url,
-                marked_at_epoch_ms: g_i64(inner, &["marked_at_epoch_ms", "markedAtEpochMs", "marked_at"]).unwrap_or(0),
+                marked_at_epoch_ms: ruvio_library::watched::normalize_watched_marked_at(
+                    g_i64(inner, &["marked_at_epoch_ms", "markedAtEpochMs", "marked_at", "watched_at"])
+                        .unwrap_or(0),
+                ),
             }
         })
         .collect()
@@ -228,6 +247,105 @@ pub fn decode_credentials(value: &Value) -> Vec<(String, String)> {
             let credential_json = g_str(o, &["credential_json", "credentialJson", "value"])
                 .or_else(|| o.get("credential").map(|v| v.to_string()))?;
             Some((provider, credential_json))
+        })
+        .collect()
+}
+
+// ---------- Delta events + narrow progress records (phase 6b) ----------
+//
+// Wire shapes per the Kotlin adapters' delta DTOs:
+// - LibraryDeltaSyncItem {event_id, operation, ...LibrarySyncItem fields}
+// - WatchedDeltaSyncItem {event_id, operation, content_id, content_type,
+//   title, season, episode, watched_at}
+// - WatchProgressDeltaSyncEntry {event_id, operation, progress_key,
+//   content_id, content_type, video_id, season, episode, position,
+//   duration, last_watched}
+// - WatchProgressSyncEntry (snapshot) = delta entry minus event fields.
+
+/// Decode `sync_pull_library_delta` events (operation preserved;
+/// the engine applies them via `reconcile_library_delta`).
+pub fn decode_library_delta_events(value: &Value) -> Vec<LibraryDeltaEvent> {
+    rows(value)
+        .iter()
+        .filter_map(|r| r.as_object())
+        .map(|o| {
+            let event_id = g_i64(o, &["event_id", "eventId"]).unwrap_or(0);
+            let operation = g_str(o, &["operation"]).unwrap_or_default();
+            // Delta rows carry the item fields inline (Kotlin DTO);
+            // tolerate a nested `item` object too.
+            let item = match o.get("item").and_then(|v| v.as_object()) {
+                Some(inner) => decode_library_item(inner),
+                None => decode_library_item(o),
+            };
+            LibraryDeltaEvent { event_id, operation, item }
+        })
+        .collect()
+}
+
+/// Decode `sync_pull_watched_items_delta` events.
+pub fn decode_watched_delta_events(value: &Value) -> Vec<WatchedDeltaEvent> {
+    rows(value)
+        .iter()
+        .filter_map(|r| r.as_object())
+        .map(|o| WatchedDeltaEvent {
+            event_id: g_i64(o, &["event_id", "eventId"]).unwrap_or(0),
+            operation: g_str(o, &["operation"]).unwrap_or_default(),
+            content_id: g_str(o, &["content_id", "contentId", "id"]).unwrap_or_default(),
+            content_type: g_str(o, &["content_type", "contentType", "type"]).unwrap_or_default(),
+            title: g_str(o, &["title", "name"]).unwrap_or_default(),
+            season: g_i64(o, &["season"]),
+            episode: g_i64(o, &["episode"]),
+            watched_at: ruvio_library::watched::normalize_watched_marked_at(
+                g_i64(o, &["watched_at", "watchedAt", "marked_at"]).unwrap_or(0),
+            ),
+        })
+        .collect()
+}
+
+/// Decode `sync_pull_watch_progress_delta` events.
+pub fn decode_progress_delta_events(value: &Value) -> Vec<ProgressDeltaEvent> {
+    rows(value)
+        .iter()
+        .filter_map(|r| r.as_object())
+        .map(|o| ProgressDeltaEvent {
+            event_id: g_i64(o, &["event_id", "eventId"]).unwrap_or(0),
+            operation: g_str(o, &["operation"]).unwrap_or_default(),
+            progress_key: g_str(o, &["progress_key", "progressKey"]).unwrap_or_default(),
+            content_id: g_str(o, &["content_id", "contentId", "parent_meta_id", "parentMetaId"])
+                .unwrap_or_default(),
+            content_type: g_str(o, &["content_type", "contentType"]).unwrap_or_default(),
+            video_id: g_str(o, &["video_id", "videoId"]).unwrap_or_default(),
+            season: g_i64(o, &["season", "season_number", "seasonNumber"]),
+            episode: g_i64(o, &["episode", "episode_number", "episodeNumber"]),
+            position: g_i64(o, &["position", "last_position_ms", "lastPositionMs"]).unwrap_or(0),
+            duration: g_i64(o, &["duration", "duration_ms", "durationMs"]).unwrap_or(0),
+            last_watched: g_i64(o, &["last_watched", "lastWatched", "last_updated_epoch_ms", "lastUpdatedEpochMs"])
+                .unwrap_or(0),
+        })
+        .collect()
+}
+
+/// Decode `sync_pull_watch_progress` snapshot rows into the narrow
+/// sync records (Kotlin `ProgressSyncRecord`).
+pub fn decode_progress_records(value: &Value) -> Vec<ProgressSyncRecord> {
+    rows(value)
+        .iter()
+        .filter_map(|r| r.as_object())
+        .map(|o| {
+            let inner = o.get("entry").and_then(|v| v.as_object()).unwrap_or(o);
+            ProgressSyncRecord {
+                content_id: g_str(inner, &["content_id", "contentId", "parent_meta_id", "parentMetaId"])
+                    .unwrap_or_default(),
+                content_type: g_str(inner, &["content_type", "contentType"]).unwrap_or_default(),
+                video_id: g_str(inner, &["video_id", "videoId"]).unwrap_or_default(),
+                season: g_i64(inner, &["season", "season_number", "seasonNumber"]),
+                episode: g_i64(inner, &["episode", "episode_number", "episodeNumber"]),
+                position: g_i64(inner, &["position", "last_position_ms", "lastPositionMs"]).unwrap_or(0),
+                duration: g_i64(inner, &["duration", "duration_ms", "durationMs"]).unwrap_or(0),
+                last_watched: g_i64(inner, &["last_watched", "lastWatched", "last_updated_epoch_ms", "lastUpdatedEpochMs"])
+                    .unwrap_or(0),
+                progress_key: g_str(inner, &["progress_key", "progressKey"]).unwrap_or_default(),
+            }
         })
         .collect()
 }

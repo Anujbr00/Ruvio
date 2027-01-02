@@ -24,6 +24,14 @@
 //! media servers: `sync_pull_media_servers`, push via same RPC family
 //! provider credentials: `sync_pull_provider_credentials`, push RPC
 //! home catalog settings: `sync_pull_home_catalog_settings`, `sync_push_home_catalog_settings`
+//!
+//! Phase 6b enablement: library / watched / progress are enabled
+//! with exact Kotlin adapter wire shapes (see the per-method audit
+//! notes, now parity-tested in `tests/domains_wire.rs`). Still
+//! disabled by design: provider credentials (Q4: credentials are
+//! never synced), media servers (token-bearing DTO vs the same
+//! policy), collections push + calendar push (no Rust exporter /
+//! DTO parity yet; their pulls are enabled as raw values).
 
 pub mod decode;
 pub mod engine;
@@ -247,8 +255,8 @@ impl SupabaseSyncClient {
     /// an outgoing payload means a secret failed to stitch (missing
     /// from the SecureStore) or a caller bypassed the rehydrating
     /// store — either way NOTHING is sent (checked before the RPC).
-    /// Phase 4 pre-step audit (2027-01-01): every push/delete entry
-    /// point below is disabled with this typed error — after the
+    /// Phase 4 pre-step audit (2027-01-01): disabled push/delete
+    /// entry points refuse with this typed error — after the
     /// migration gate and payload-readability asserts (so those
     /// refusals keep precedence and stay tested), before any RPC —
     /// because its payload shape differs from the Kotlin adapter or
@@ -295,7 +303,6 @@ impl SupabaseSyncClient {
     // ---------- Library ----------
 
     pub async fn pull_library(&self, profile_id: i64, limit: i64, offset: i64) -> Result<Vec<LibraryItem>> {
-        self.disabled_pull("sync_pull_library")?;
         let value = self
             .supabase
             .rpc("sync_pull_library", json!({ "p_profile_id": profile_id, "p_limit": limit, "p_offset": offset }))
@@ -304,66 +311,77 @@ impl SupabaseSyncClient {
     }
 
     pub async fn library_delta_cursor(&self, profile_id: i64) -> Result<i64> {
-        self.disabled_pull("sync_get_library_delta_cursor")?;
         let value = self.supabase.rpc("sync_get_library_delta_cursor", json!({ "p_profile_id": profile_id })).await?;
         Ok(decode::decode_cursor(&value))
     }
 
-    pub async fn pull_library_delta(&self, profile_id: i64, since_event_id: i64, limit: i64) -> Result<Value> {
-        self.disabled_pull("sync_pull_library_delta")?;
-        self.supabase
+    pub async fn pull_library_delta(&self, profile_id: i64, since_event_id: i64, limit: i64) -> Result<Vec<LibraryDeltaEvent>> {
+        let value = self
+            .supabase
             .rpc(
                 "sync_pull_library_delta",
                 json!({ "p_profile_id": profile_id, "p_since_event_id": since_event_id, "p_limit": limit }),
             )
-            .await
+            .await?;
+        Ok(decode::decode_library_delta_events(&value))
     }
 
     pub async fn push_library_items(&self, profile_id: i64, items: &[LibraryItem]) -> Result<()> {
         self.gate().await?;
         self.assert_library_payload_readable(profile_id).await?;
-        // Disabled (Phase 4 audit): Kotlin maps to LibrarySyncItem
-        // snake_case (SupabaseLibrarySyncAdapter.kt:73-82,99-119)
-        // instead of direct LibraryItem serde; no parity fixture.
-        self.disabled("sync_push_library_items")?;
-        let payload: Vec<Value> = items.iter().map(|i| serde_json::to_value(i).unwrap_or(Value::Null)).collect();
-        self.rpc_checked("sync_push_library_items", self.with_origin(json!({ "p_profile_id": profile_id, "p_items": payload })))
+        // Kotlin: LibraryItem.toSyncItem() snake_case mapping
+        // (SupabaseLibrarySyncAdapter.kt:73-82,99-119), sent in
+        // libraryMutationBatchSize (500) chunks. Phase 6b.
+        for batch in items.chunks(LIBRARY_MUTATION_BATCH_SIZE) {
+            let payload: Vec<Value> = batch.iter().map(library_sync_item_value).collect();
+            self.rpc_checked(
+                "sync_push_library_items",
+                self.with_origin(json!({ "p_profile_id": profile_id, "p_items": payload })),
+            )
             .await?;
+        }
         Ok(())
     }
 
-    pub async fn delete_library_items(&self, profile_id: i64, keys: &[String]) -> Result<()> {
+    pub async fn delete_library_items(&self, profile_id: i64, keys: &[LibrarySyncKey]) -> Result<()> {
         self.gate().await?;
         self.assert_library_payload_readable(profile_id).await?;
-        // Disabled (Phase 4 audit): Kotlin p_keys are
-        // {content_id, content_type} objects (LibrarySyncAdapter.kt:8-11,
-        // SupabaseLibrarySyncAdapter.kt:86-97), not strings.
-        self.disabled("sync_delete_library_items")?;
-        self.rpc_checked("sync_delete_library_items", self.with_origin(json!({ "p_profile_id": profile_id, "p_keys": keys })))
+        // Kotlin p_keys are {content_id, content_type} objects
+        // (LibrarySyncAdapter.kt:8-11, SupabaseLibrarySyncAdapter.kt:86-97),
+        // batched like pushes. Phase 6b.
+        for batch in keys.chunks(LIBRARY_MUTATION_BATCH_SIZE) {
+            let payload: Vec<Value> = batch
+                .iter()
+                .map(|k| json!({ "content_id": k.content_id, "content_type": k.content_type }))
+                .collect();
+            self.rpc_checked(
+                "sync_delete_library_items",
+                self.with_origin(json!({ "p_profile_id": profile_id, "p_keys": payload })),
+            )
             .await?;
+        }
         Ok(())
     }
 
     // ---------- Watched ----------
 
     pub async fn watched_delta_cursor(&self, profile_id: i64) -> Result<i64> {
-        self.disabled_pull("sync_get_watched_items_delta_cursor")?;
         let value = self.supabase.rpc("sync_get_watched_items_delta_cursor", json!({ "p_profile_id": profile_id })).await?;
         Ok(decode::decode_cursor(&value))
     }
 
-    pub async fn pull_watched_delta(&self, profile_id: i64, since_event_id: i64, limit: i64) -> Result<Value> {
-        self.disabled_pull("sync_pull_watched_items_delta")?;
-        self.supabase
+    pub async fn pull_watched_delta(&self, profile_id: i64, since_event_id: i64, limit: i64) -> Result<Vec<WatchedDeltaEvent>> {
+        let value = self
+            .supabase
             .rpc(
                 "sync_pull_watched_items_delta",
                 json!({ "p_profile_id": profile_id, "p_since_event_id": since_event_id, "p_limit": limit }),
             )
-            .await
+            .await?;
+        Ok(decode::decode_watched_delta_events(&value))
     }
 
     pub async fn pull_watched(&self, profile_id: i64, page: i64, page_size: i64) -> Result<Vec<WatchedItem>> {
-        self.disabled_pull("sync_pull_watched_items")?;
         let value = self
             .supabase
             .rpc("sync_pull_watched_items", json!({ "p_profile_id": profile_id, "p_page": page, "p_page_size": page_size }))
@@ -374,23 +392,25 @@ impl SupabaseSyncClient {
     pub async fn push_watched(&self, profile_id: i64, items: &[WatchedItem]) -> Result<()> {
         self.gate().await?;
         self.assert_payloads_readable(profile_id).await?;
-        // Disabled (Phase 4 audit): Kotlin maps to WatchedSyncItem
-        // {content_id, content_type, title, watched_at} normalized
-        // (SupabaseWatchedSyncAdapter.kt:91-110,133-141); no parity fixture.
-        self.disabled("sync_push_watched_items")?;
-        let payload: Vec<Value> = items.iter().map(|i| serde_json::to_value(i).unwrap_or(Value::Null)).collect();
+        // Kotlin maps to WatchedSyncItem {content_id, content_type,
+        // title, season, episode, watched_at} with tap normalization
+        // (SupabaseWatchedSyncAdapter.kt:91-110,133-141). Phase 6b.
+        let payload: Vec<Value> = items.iter().map(watched_sync_item_value).collect();
         self.rpc_checked("sync_push_watched_items", self.with_origin(json!({ "p_profile_id": profile_id, "p_items": payload })))
             .await?;
         Ok(())
     }
 
-    pub async fn delete_watched(&self, profile_id: i64, keys: &[String]) -> Result<()> {
+    pub async fn delete_watched(&self, profile_id: i64, items: &[WatchedItem]) -> Result<()> {
         self.gate().await?;
         self.assert_payloads_readable(profile_id).await?;
-        // Disabled (Phase 4 audit): Kotlin p_keys are
-        // {content_id, season, episode} objects
-        // (SupabaseWatchedSyncAdapter.kt:112-130), not strings.
-        self.disabled("sync_delete_watched_items")?;
+        // Kotlin p_keys are {content_id, season, episode} objects
+        // derived from the items (SupabaseWatchedSyncAdapter.kt:112-130).
+        // Phase 6b.
+        let keys: Vec<Value> = items
+            .iter()
+            .map(|i| json!({ "content_id": i.id, "season": i.season, "episode": i.episode }))
+            .collect();
         self.rpc_checked("sync_delete_watched_items", self.with_origin(json!({ "p_profile_id": profile_id, "p_keys": keys })))
             .await?;
         Ok(())
@@ -399,52 +419,56 @@ impl SupabaseSyncClient {
     // ---------- Watch progress ----------
 
     pub async fn progress_delta_cursor(&self, profile_id: i64) -> Result<i64> {
-        self.disabled_pull("sync_get_watch_progress_delta_cursor")?;
         let value = self.supabase.rpc("sync_get_watch_progress_delta_cursor", json!({ "p_profile_id": profile_id })).await?;
         Ok(decode::decode_cursor(&value))
     }
 
-    pub async fn pull_progress_delta(&self, profile_id: i64, since_event_id: i64, limit: i64) -> Result<Value> {
-        self.disabled_pull("sync_pull_watch_progress_delta")?;
-        self.supabase
+    pub async fn pull_progress_delta(&self, profile_id: i64, since_event_id: i64, limit: i64) -> Result<Vec<ProgressDeltaEvent>> {
+        let value = self
+            .supabase
             .rpc(
                 "sync_pull_watch_progress_delta",
                 json!({ "p_profile_id": profile_id, "p_since_event_id": since_event_id, "p_limit": limit }),
             )
-            .await
+            .await?;
+        Ok(decode::decode_progress_delta_events(&value))
     }
 
-    pub async fn pull_progress(&self, profile_id: i64, since_last_watched: Option<i64>, limit: i64) -> Result<Vec<WatchProgressEntry>> {
-        self.disabled_pull("sync_pull_watch_progress")?;
-        let mut params = json!({ "p_profile_id": profile_id, "p_limit": limit });
+    pub async fn pull_progress(&self, profile_id: i64, since_last_watched: Option<i64>, limit: Option<i64>) -> Result<Vec<ProgressSyncRecord>> {
+        // Kotlin omits null params (SupabaseProgressSyncAdapter.pull).
+        let mut params = json!({ "p_profile_id": profile_id });
         if let Some(since) = since_last_watched {
             params["p_since_last_watched"] = json!(since);
         }
+        if let Some(limit) = limit {
+            params["p_limit"] = json!(limit);
+        }
         let value = self.supabase.rpc("sync_pull_watch_progress", params).await?;
-        Ok(decode::decode_progress_rows(&value))
+        Ok(decode::decode_progress_records(&value))
     }
 
     pub async fn push_progress(&self, profile_id: i64, entries: &[WatchProgressEntry]) -> Result<()> {
         self.gate().await?;
         self.assert_payloads_readable(profile_id).await?;
-        // Disabled (Phase 4 audit): Kotlin maps to
-        // WatchProgressSyncEntry snake_case with resolvedProgressKey()
-        // (SupabaseProgressSyncAdapter.kt:83-114,131-142); no parity fixture.
-        self.disabled("sync_push_watch_progress")?;
-        let payload: Vec<Value> = entries.iter().map(|e| serde_json::to_value(e).unwrap_or(Value::Null)).collect();
+        // Kotlin maps to WatchProgressSyncEntry snake_case with
+        // resolvedProgressKey() (SupabaseProgressSyncAdapter.kt:83-114,
+        // 131-142). Phase 6b.
+        let payload: Vec<Value> = entries.iter().map(progress_sync_entry_value).collect();
         self.rpc_checked("sync_push_watch_progress", self.with_origin(json!({ "p_profile_id": profile_id, "p_entries": payload })))
             .await?;
         Ok(())
     }
 
-    pub async fn delete_progress(&self, profile_id: i64, keys: &[String]) -> Result<()> {
+    pub async fn delete_progress(&self, profile_id: i64, entries: &[WatchProgressEntry]) -> Result<()> {
         self.gate().await?;
         self.assert_payloads_readable(profile_id).await?;
-        // Disabled (Phase 4 audit): shape matches only when callers
-        // pass resolvedProgressKey() strings
-        // (SupabaseProgressSyncAdapter.kt:116-128); no parity test
-        // pins that contract.
-        self.disabled("sync_delete_watch_progress")?;
+        // Kotlin derives p_keys from the entries via
+        // resolvedProgressKey() (SupabaseProgressSyncAdapter.kt:116-128);
+        // resolution happens here so callers cannot pass raw keys. Phase 6b.
+        let keys: Vec<String> = entries
+            .iter()
+            .map(ruvio_library::progress::resolved_progress_key)
+            .collect();
         self.rpc_checked("sync_delete_watch_progress", self.with_origin(json!({ "p_profile_id": profile_id, "p_keys": keys })))
             .await?;
         Ok(())
@@ -490,6 +514,75 @@ impl SupabaseSyncClient {
         Ok(())
     }
 
+}
+
+/// Kotlin `libraryMutationBatchSize` (LibrarySyncPaging.kt:5).
+pub const LIBRARY_MUTATION_BATCH_SIZE: usize = 500;
+
+/// Kotlin `HOME_CATALOG_SHARED_SYNC_PLATFORM` (core/sync/SyncPlatform.kt:4).
+pub const HOME_CATALOG_SHARED_SYNC_PLATFORM: &str = "home_catalog_shared";
+
+/// `LibraryItem.toSyncItem()` (SupabaseLibrarySyncAdapter.kt:172-191):
+/// snake_case DTO, poster_shape sync name, imdb_rating parsed to
+/// float, `status_updated_at` present only with a status. Kotlin
+/// encodes with `encodeDefaults = true`, so nulls are explicit.
+pub fn library_sync_item_value(item: &LibraryItem) -> Value {
+    json!({
+        "content_id": item.id,
+        "content_type": item.media_type,
+        "name": item.name,
+        "poster": item.poster,
+        "poster_shape": match item.poster_shape {
+            PosterShape::Poster => "POSTER",
+            PosterShape::Square => "SQUARE",
+            PosterShape::Landscape => "LANDSCAPE",
+        },
+        "background": item.banner,
+        "logo": item.logo,
+        "description": item.description,
+        "release_info": item.release_info,
+        "imdb_rating": item
+            .imdb_rating
+            .as_deref()
+            .and_then(|s| s.trim().parse::<f64>().ok()),
+        "genres": item.genres,
+        "addon_base_url": item.addon_base_url,
+        "added_at": item.saved_at_epoch_ms,
+        "status": item.status.as_ref().map(|s| s.wire_value()),
+        "status_updated_at": item
+            .status
+            .as_ref()
+            .map(|_| item.status_updated_at_epoch_ms),
+    })
+}
+
+/// `WatchedSyncItem` (SupabaseWatchedSyncAdapter.kt:91-110,133-141):
+/// normalized watched_at on the way out, exactly as on the way in.
+pub fn watched_sync_item_value(item: &WatchedItem) -> Value {
+    json!({
+        "content_id": item.id,
+        "content_type": item.media_type,
+        "title": item.name,
+        "season": item.season,
+        "episode": item.episode,
+        "watched_at": ruvio_library::watched::normalize_watched_marked_at(item.marked_at_epoch_ms),
+    })
+}
+
+/// `WatchProgressSyncEntry` (SupabaseProgressSyncAdapter.kt:83-114,131-142):
+/// `progress_key` is the resolved server key, never the raw field.
+pub fn progress_sync_entry_value(entry: &WatchProgressEntry) -> Value {
+    json!({
+        "content_id": entry.parent_meta_id,
+        "content_type": entry.content_type,
+        "video_id": entry.video_id,
+        "season": entry.season_number,
+        "episode": entry.episode_number,
+        "position": entry.last_position_ms,
+        "duration": entry.duration_ms,
+        "last_watched": entry.last_updated_epoch_ms,
+        "progress_key": ruvio_library::progress::resolved_progress_key(entry),
+    })
 }
 
 /// Decode `addons` table rows into Kotlin `AddonRow`s
@@ -543,16 +636,19 @@ impl SupabaseSyncClient {
     // ---------- Collections ----------
 
     pub async fn pull_collections(&self, profile_id: i64) -> Result<Value> {
-        self.disabled_pull("sync_pull_collections")?;
+        // Raw-value pull (phase 6b): params match Kotlin
+        // (CollectionSyncService.kt:47-56); blob decoding stays with
+        // the collections repository port.
         self.supabase.rpc("sync_pull_collections", json!({ "p_profile_id": profile_id })).await
     }
 
     pub async fn push_collections(&self, profile_id: i64, collections_json: Value) -> Result<()> {
         self.gate().await?;
-        // Disabled (Phase 4 audit): params match Kotlin
-        // (CollectionSyncService.kt:118-123) but collections_json
-        // content (CollectionRepository.exportToJson(), :111-116)
-        // has no Rust exporter or parity test.
+        // Still disabled (phase 6b): params match Kotlin
+        // (CollectionSyncService.kt:118-123) but the Rust
+        // Collection/CollectionFolder models diverge from Kotlin's
+        // exportToJson DTO (folder fields differ), so no typed
+        // exporter parity exists yet. Pull above is enabled raw.
         self.disabled("sync_push_collections")?;
         self.rpc_checked("sync_push_collections", self.with_origin(json!({ "p_profile_id": profile_id, "p_collections_json": collections_json })))
             .await?;
@@ -562,7 +658,7 @@ impl SupabaseSyncClient {
     // ---------- Calendar ----------
 
     pub async fn pull_calendar_series(&self, profile_id: i64, since: Option<&str>) -> Result<Value> {
-        self.disabled_pull("sync_pull_calendar_series")?;
+        // Raw-value pull (phase 6b): params match Kotlin CalendarSync.pull.
         let mut params = json!({ "p_profile_id": profile_id });
         if let Some(since) = since {
             params["p_since"] = json!(since);
@@ -590,9 +686,10 @@ impl SupabaseSyncClient {
 
     pub async fn push_media_servers(&self, profile_id: i64, servers_json: Value) -> Result<()> {
         self.gate().await?;
-        // Disabled (Phase 4 audit): Kotlin sends SyncedServer DTO list
-        // encodeDefaults (ServerSync.kt:13-28,113; MediaServerSync.kt:115-124);
-        // arbitrary Value with no parity test does not pin that shape.
+        // Still disabled (phase 6b, Q4 policy): the Kotlin DTO
+        // (SyncedServer, ServerSync.kt:13-28) carries the server
+        // access token; credentials/tokens are excluded from sync
+        // by policy. Revisit only on an explicit policy change.
         self.disabled("sync_push_media_servers")?;
         self.rpc_checked("sync_push_media_servers", self.with_origin(json!({ "p_profile_id": profile_id, "p_servers": servers_json })))
             .await?;
@@ -613,10 +710,10 @@ impl SupabaseSyncClient {
 
     pub async fn push_provider_credentials(&self, profile_id: i64, credentials: &[(String, String)]) -> Result<()> {
         self.gate().await?;
-        // Disabled (Phase 4 audit): element shape matches Kotlin
-        // credentialParams {provider, credential_json}
-        // (ProviderCredentialSync.kt:140-151), but no parity test
-        // pins it; disabled until one exists.
+        // Still disabled by policy (phase 6 Q4 decision, stands):
+        // provider credentials/API keys are NEVER synced, in either
+        // direction. The pull above stays disabled on the same
+        // grounds even though its wire shape is known.
         self.disabled("sync_push_provider_credentials")?;
         let payload: Vec<Value> = credentials
             .iter()
@@ -630,17 +727,22 @@ impl SupabaseSyncClient {
     // ---------- Home catalog settings ----------
 
     pub async fn pull_home_catalog_settings(&self, profile_id: i64) -> Result<Value> {
-        self.disabled_pull("sync_pull_home_catalog_settings")?;
         self.supabase.rpc("sync_pull_home_catalog_settings", json!({ "p_profile_id": profile_id })).await
     }
 
     pub async fn push_home_catalog_settings(&self, profile_id: i64, settings_json: Value) -> Result<()> {
         self.gate().await?;
-        // Disabled (Phase 4 audit): Kotlin also sends p_platform
-        // (HomeCatalogSettingsSyncService.kt:154-160); params differ.
-        self.disabled("sync_push_home_catalog_settings")?;
-        self.rpc_checked("sync_push_home_catalog_settings", self.with_origin(json!({ "p_profile_id": profile_id, "p_settings_json": settings_json })))
-            .await?;
+        // Params mirror HomeCatalogSettingsSyncService.pushToRemote
+        // (p_profile_id + p_platform + p_settings_json + origin). Phase 6b.
+        self.rpc_checked(
+            "sync_push_home_catalog_settings",
+            self.with_origin(json!({
+                "p_profile_id": profile_id,
+                "p_platform": HOME_CATALOG_SHARED_SYNC_PLATFORM,
+                "p_settings_json": settings_json,
+            })),
+        )
+        .await?;
         Ok(())
     }
 }

@@ -71,7 +71,7 @@ async fn incomplete_migration_blocks_pushes_with_typed_error() {
     );
 
     // Deletes are pushes too.
-    let err = client.delete_watched(1, &["k".to_string()]).await.unwrap_err();
+    let err = client.delete_watched(1, &[ruvio_models::WatchedItem::default()]).await.unwrap_err();
     assert!(matches!(
         err.downcast_ref::<SyncError>(),
         Some(SyncError::MigrationBlocked(_))
@@ -181,9 +181,9 @@ async fn corrupt_watched_payload_refuses_pushes_before_any_load() {
     for err in [
         client.push_watched(1, &[]).await.unwrap_err(),
         client.push_progress(1, &[]).await.unwrap_err(),
-        client.delete_watched(1, &["k".to_string()]).await.unwrap_err(),
+        client.delete_watched(1, &[ruvio_models::WatchedItem::default()]).await.unwrap_err(),
         client
-            .delete_progress(1, &["k".to_string()])
+            .delete_progress(1, &[ruvio_models::WatchProgressEntry::default()])
             .await
             .unwrap_err(),
     ] {
@@ -255,7 +255,11 @@ async fn readable_payloads_pass_gate_and_corruption_is_profile_scoped() {
         .put(&watched_payload_key(2), "{not json")
         .await
         .unwrap();
-    let client = client_with_gate(store);
+    let client = client_with_gate(store.clone());
+    // Phase 6b: enabled pushes attempt the RPC once the gate
+    // passes, so the positive control runs against a closed
+    // loopback port (transport error proves the gate opened).
+    let probe_client = client_at_closed_port(store);
 
     let probe = ruvio_models::WatchedItem {
         extra: std::collections::BTreeMap::from([(
@@ -264,12 +268,10 @@ async fn readable_payloads_pass_gate_and_corruption_is_profile_scoped() {
         )]),
         ..Default::default()
     };
-    let err = client.push_watched(1, &[probe]).await.unwrap_err();
-    // PushDisabled is only reached after gate + readable asserts
-    // pass (Phase 4 audit), so this still proves the gate opened.
+    let err = probe_client.push_watched(1, &[probe]).await.unwrap_err();
     assert!(
-        matches!(err.downcast_ref::<SyncError>(), Some(SyncError::PushDisabled("sync_push_watched_items"))),
-        "readable profile-1 payloads must pass the gate: {err:?}"
+        err.downcast_ref::<SyncError>().is_none(),
+        "readable profile-1 payloads must pass the gate (transport error expected): {err:?}"
     );
     assert!(!err.to_string().contains("__ruvio_secret__"), "{err}");
 
@@ -350,7 +352,10 @@ async fn corrupt_library_payload_refuses_library_pushes_before_any_load() {
     for err in [
         client.push_library_items(1, &[]).await.unwrap_err(),
         client
-            .delete_library_items(1, &["movie:tt1".to_string()])
+            .delete_library_items(1, &[ruvio_models::LibrarySyncKey {
+                content_id: "tt1".to_string(),
+                content_type: "movie".to_string(),
+            }])
             .await
             .unwrap_err(),
     ] {
@@ -371,17 +376,18 @@ async fn corrupt_library_payload_does_not_block_watched_or_progress_pushes() {
         .put(&library_payload_key(1), "{not json")
         .await
         .unwrap();
-    let client = client_with_gate(store);
+    let client = client_at_closed_port(store);
 
     // Watched/progress entry points are unaffected by library
-    // corruption: the probe passes the gate to the secret-marker
-    // scan, which refuses it before any RPC.
+    // corruption: probes pass the gate and attempt their RPCs
+    // (closed port -> transport error; marker items map cleanly
+    // because sync payloads carry only mapped fields).
     let err = client
         .push_watched(1, &[marker_item::<ruvio_models::WatchedItem>()])
         .await
         .unwrap_err();
     assert!(
-        matches!(err.downcast_ref::<SyncError>(), Some(SyncError::PushDisabled("sync_push_watched_items"))),
+        err.downcast_ref::<SyncError>().is_none(),
         "library corruption must not block watched pushes: {err:?}"
     );
     let err = client
@@ -389,7 +395,7 @@ async fn corrupt_library_payload_does_not_block_watched_or_progress_pushes() {
         .await
         .unwrap_err();
     assert!(
-        matches!(err.downcast_ref::<SyncError>(), Some(SyncError::PushDisabled("sync_push_watch_progress"))),
+        err.downcast_ref::<SyncError>().is_none(),
         "library corruption must not block progress pushes: {err:?}"
     );
 }
@@ -405,16 +411,17 @@ async fn readable_library_payload_passes_gate_and_corruption_is_profile_scoped()
         .put(&library_payload_key(2), "{not json")
         .await
         .unwrap();
-    let client = client_with_gate(store);
+    let client = client_with_gate(store.clone());
+    let probe_client = client_at_closed_port(store);
 
     // Positive control: readable profile-1 payload passes the gate
-    // to the secret-marker scan (probe item refused pre-network).
-    let err = client
+    // and attempts the RPC (closed port -> transport error).
+    let err = probe_client
         .push_library_items(1, &[marker_item::<ruvio_models::LibraryItem>()])
         .await
         .unwrap_err();
     assert!(
-        matches!(err.downcast_ref::<SyncError>(), Some(SyncError::PushDisabled("sync_push_library_items"))),
+        err.downcast_ref::<SyncError>().is_none(),
         "readable profile-1 library payload must pass the gate: {err:?}"
     );
     assert!(!err.to_string().contains("__ruvio_secret__"), "{err}");
@@ -432,13 +439,13 @@ async fn readable_library_payload_passes_gate_and_corruption_is_profile_scoped()
         .await
         .unwrap();
     store2.put(&library_payload_key(1), "  ").await.unwrap();
-    let client2 = client_with_gate(store2);
+    let client2 = client_at_closed_port(store2);
     let err = client2
         .push_library_items(1, &[marker_item::<ruvio_models::LibraryItem>()])
         .await
         .unwrap_err();
     assert!(
-        matches!(err.downcast_ref::<SyncError>(), Some(SyncError::PushDisabled("sync_push_library_items"))),
+        err.downcast_ref::<SyncError>().is_none(),
         "blank library payload must pass the gate: {err:?}"
     );
 }
@@ -539,7 +546,7 @@ fn decode_addon_rows_matches_kotlin_row_shape() {
     assert!(decode_addon_rows(&serde_json::json!([{"url": 42}])).is_err());
 }
 
-// ---------- Phase 4 pre-step 2: pulls + engine disabled (RB-3) ----------
+// ---------- Phase 6b: pulls enabled; policy domains stay disabled ----------
 
 async fn expect_sync_disabled<T: std::fmt::Debug>(res: anyhow::Result<T>, domain: &str) {
     let err = res.unwrap_err();
@@ -561,54 +568,48 @@ async fn pulls_are_disabled_with_typed_error_before_network() {
         .unwrap();
     let client = client_with_gate(store);
 
-    expect_sync_disabled(client.pull_library(1, 10, 0).await, "sync_pull_library").await;
-    expect_sync_disabled(client.library_delta_cursor(1).await, "sync_get_library_delta_cursor").await;
-    expect_sync_disabled(client.pull_library_delta(1, 0, 10).await, "sync_pull_library_delta").await;
-    expect_sync_disabled(client.watched_delta_cursor(1).await, "sync_get_watched_items_delta_cursor").await;
-    expect_sync_disabled(client.pull_watched_delta(1, 0, 10).await, "sync_pull_watched_items_delta").await;
-    expect_sync_disabled(client.pull_watched(1, 1, 10).await, "sync_pull_watched_items").await;
-    expect_sync_disabled(client.progress_delta_cursor(1).await, "sync_get_watch_progress_delta_cursor").await;
-    expect_sync_disabled(client.pull_progress_delta(1, 0, 10).await, "sync_pull_watch_progress_delta").await;
-    expect_sync_disabled(client.pull_progress(1, None, 10).await, "sync_pull_watch_progress").await;
-    // pull_addons is enabled since step 7 (see
-    // pull_addons_attempts_select_when_enabled).
-    expect_sync_disabled(client.pull_collections(1).await, "sync_pull_collections").await;
-    expect_sync_disabled(client.pull_calendar_series(1, None).await, "sync_pull_calendar_series").await;
+    // Phase 6b: library/watched/progress pulls + collections /
+    // calendar / home-catalog raw pulls are enabled (wire-tested
+    // in domains_wire.rs). Only the Q4-policy domains stay
+    // disabled in both directions: media servers (token DTO) and
+    // provider credentials (never synced).
     expect_sync_disabled(client.pull_media_servers(1).await, "sync_pull_media_servers").await;
     expect_sync_disabled(client.pull_provider_credentials(1).await, "sync_pull_provider_credentials").await;
-    expect_sync_disabled(client.pull_home_catalog_settings(1).await, "sync_pull_home_catalog_settings").await;
 }
 
 #[tokio::test]
-async fn sync_all_is_disabled_and_local_data_stays_unchanged() {
+async fn sync_all_pull_failures_keep_local_data_and_cursors() {
     use ruvio_sync::engine::SyncCursors;
     use ruvio_sync::SyncOrchestrator;
 
+    // Phase 6b: sync_all is enabled. With every pull failing
+    // (closed port), each domain records an error, keeps the
+    // local contents, skips its push, and does NOT advance its
+    // cursor (pull -> merge -> push invariant).
     let store = Arc::new(MemoryStore::new());
     write_migration_state(store.as_ref(), &MigrationState::Complete)
         .await
         .unwrap();
-    let orchestrator = SyncOrchestrator::new(client_with_gate(store));
+    let orchestrator = SyncOrchestrator::new(client_at_closed_port(store));
 
     let library = vec![ruvio_models::LibraryItem::default()];
     let watched = vec![ruvio_models::WatchedItem::default()];
     let progress = vec![ruvio_models::WatchProgressEntry::default()];
     let before = (library.clone(), watched.clone(), progress.clone());
 
-    let err = orchestrator
+    let (report, merged, cursors) = orchestrator
         .sync_all(1, &library, &watched, &progress, SyncCursors::default())
         .await
-        .unwrap_err();
-    assert!(
-        matches!(
-            err.downcast_ref::<SyncError>(),
-            Some(SyncError::SyncDisabled("sync_all"))
-        ),
-        "sync_all must refuse before any pull/merge/write: {err:?}"
-    );
+        .expect("sync_all reports per-domain pull failures");
 
-    // Local data is untouched: the engine returns no merged state
-    // and the caller's slices are exactly as passed in.
+    assert_eq!(report.errors.len(), 3, "errors: {:?}", report.errors);
+    assert_eq!(report.library_pushed, 0);
+    assert_eq!(report.watched_pushed, 0);
+    assert_eq!(report.progress_pushed, 0);
+    assert_eq!(cursors, SyncCursors::default());
+    assert_eq!(merged.library, before.0);
+    assert_eq!(merged.watched, before.1);
+    assert_eq!(merged.progress, before.2);
     assert_eq!(library, before.0);
     assert_eq!(watched, before.1);
     assert_eq!(progress, before.2);

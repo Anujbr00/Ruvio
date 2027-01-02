@@ -155,6 +155,25 @@ pub struct WatchingSeriesPrimaryAction {
     pub is_watch_again: bool,
 }
 
+/// Ports `WatchedDeltaEvent` (watching/sync/WatchedSyncAdapter.kt).
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct WatchedDeltaEvent {
+    #[serde(rename = "eventId")]
+    pub event_id: i64,
+    pub operation: String,
+    #[serde(rename = "contentId")]
+    pub content_id: String,
+    #[serde(rename = "contentType")]
+    pub content_type: String,
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub season: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub episode: Option<i64>,
+    #[serde(default, rename = "watchedAt")]
+    pub watched_at: i64,
+}
+
 /// Ports `ProgressSyncRecord` (watching/sync/ProgressSyncAdapter.kt).
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct ProgressSyncRecord {
