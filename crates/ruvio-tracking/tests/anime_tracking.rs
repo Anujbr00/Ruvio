@@ -11,11 +11,10 @@ use std::time::Duration;
 use ruvio_tracking::{
     anime_content_key, decide_anime_update, pick_anime_candidate, score_anime_candidate,
     target_anime_progress, AnilistClient, AnimeListStatus, AnimeMediaRef, MyAnimeListClient,
-    OAuthTokenSet, RemoteListEntry, TrackTarget, TrackerBindings, TrackingExternalIds,
-    TrackingListStatus, TrackingProviderApi,
+    OAuthTokenSet, RemoteListEntry, TrackTarget, TrackerBindings, TrackingProviderApi,
 };
 use ruvio_tracking::myanimelist::MAL_TOKEN_URL;
-use ruvio_models::TrackingScrobbleAction;
+use ruvio_models::{TrackingExternalIds, TrackingListStatus, TrackingScrobbleAction};
 use ruvio_storage::{KeyValueStore, MemoryStore};
 
 fn bundle() -> Arc<dyn KeyValueStore> {
@@ -120,7 +119,8 @@ fn candidate_scoring_prefers_exact_current_season_format() {
         episodes: Some(1),
         popularity: 100_000,
     };
-    let picked = pick_anime_candidate(&[movie.clone(), tv.clone()], "Frieren", Some(2023), false)
+    let candidates = vec![movie.clone(), tv.clone()];
+    let picked = pick_anime_candidate(&candidates, "Frieren", Some(2023), false)
         .expect("confident tv pick");
     assert_eq!(picked.provider_media_id, 10);
     assert!(score_anime_candidate("Frieren", Some(2023), false, &tv)
@@ -262,7 +262,7 @@ async fn anilist_bind_add_progress_complete() {
     assert_eq!(viewer.id, 42);
 
     let store = bundle();
-    let b = bindings(store).await;
+    let b = bindings(store.clone()).await;
     let key = "series:frieren:s1";
 
     // episode 5 completed -> auto-add CURRENT/5
@@ -369,7 +369,7 @@ async fn mal_token_flow_and_sync() {
     assert_eq!(token.access_token, "at");
 
     let store = bundle();
-    let b = bindings(store).await;
+    let b = bindings(store.clone()).await;
     let key = "series:frieren:s1";
 
     let saved = client.sync_target(&b, "series:frieren:s1", &target("Frieren", Some(1), Some(4)), true).await.expect("put 4");

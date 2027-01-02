@@ -128,10 +128,10 @@ struct AniListEntry {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-struct AniListViewer {
-    id: i64,
+pub struct AniListViewer {
+    pub id: i64,
     #[serde(default)]
-    name: String,
+    pub name: String,
 }
 
 fn api_status(status: AnimeListStatus) -> &'static str {
