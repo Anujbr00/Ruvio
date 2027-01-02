@@ -318,3 +318,8 @@ Phase 2 not started.
 Phase 2 design (traits for HTTP/storage/secrets/settings/clock/logging,
 SQLite sub-plan, offline-test plan — design only, awaiting approval):
 `docs/phase2-design.md`.
+
+
+## Anime list tracking (AniList / MyAnimeList)
+
+`crates/ruvio-tracking/src/anilist.rs` + `myanimelist.rs` (logic modelled on Mihon's `data/track/{anilist,myanimelist}`): bind-on-first-sight with deterministic candidate scoring, auto-add to the user's AniList/MAL list when an anime is watched but unlisted, episode progress + status updates (never regress, never reopen completed, REPEATING sticks, complete at total), KV-persisted bindings (`anime_tracker_bindings:<profile>:v1`), tokens in-memory on the client (shell persists to SecureStore). Remaining: app-registered AniList/MAL client ids, Kotlin/UniFFI OAuth + scrobble wiring, manual-account verification.
