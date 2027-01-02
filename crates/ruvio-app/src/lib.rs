@@ -23,7 +23,7 @@ use ruvio_addons::AddonHttpClient;
 use ruvio_addons::repository::KvAddonStorage;
 use ruvio_addons::{
     should_push_addons_to_server, AddonAccount, AddonAccountProvider, AddonProfileProvider,
-    AddonRepository, DisabledAddonSyncTransport,
+    AddonRepository,
 };
 use ruvio_auth::{AuthRepository, AuthState, AuthStorage};
 use ruvio_config::{app_user_agent, ServerConfiguration};
@@ -107,13 +107,15 @@ pub struct RuvioApp {
     pub auth: Arc<AuthRepository>,
     pub profiles: Arc<ProfileRepository>,
     pub addons_http: AddonHttpClient,
-    /// Add-on manager (phase 4 step 6): local list/edit/refresh
-    /// flows over the `addons_` KV keys. Call `initialize()`
-    /// before use (Kotlin calls it when the addons screen
-    /// appears). Sync pull/push are DISABLED in this wiring
-    /// (`DisabledAddonSyncTransport`) per the step-6 scope
-    /// guard: `pull_from_server` errors and pending edits
-    /// accumulate locally instead of pushing.
+    /// Add-on manager (phase 4 step 6; phase 6a wiring): local
+    /// list/edit/refresh flows over the `addons_` KV keys plus
+    /// server sync over `SupabaseAddonSyncTransport`. Call
+    /// `initialize()` before use (Kotlin calls it when the
+    /// addons screen appears). Sync is session-gated by
+    /// `AppAddonAccountProvider` (authenticated, non-anonymous,
+    /// non-blank user id) and migration-gated by the store-backed
+    /// marker on the sync client; without a login the manager
+    /// never touches the network and edits simply pend locally.
     pub addon_repository: AddonRepository<ruvio_net::ReqwestHttpClient>,
     pub tmdb: TmdbClient,
     /// Continue-watching enrichment cache (Phase 4 step 8)
@@ -371,10 +373,21 @@ impl RuvioApp {
             Arc::new(AppAddonProfileProvider {
                 profiles: profiles.clone(),
             }),
-            // Step-6 scope guard: push and pull+merge stay
-            // disabled; swapping this transport for the
-            // Supabase one enables the manager's sync cycle.
-            Arc::new(DisabledAddonSyncTransport),
+            // Phase 6a: enable the manager's pull -> merge ->
+            // push cycle over Supabase. Session gating lives in
+            // `AppAddonAccountProvider` above (no authenticated
+            // non-anonymous account => no sync calls at all);
+            // the migration gate (G1) lives on the sync client
+            // and reads the marker from this app's KV store on
+            // every push. The legacy-presence flag stays unset
+            // here: `RuvioApp` has no legacy source dir (shells
+            // performing legacy import write the migration
+            // marker via `import_legacy_dir`, and the standalone
+            // `SyncEngine` exposes `with_legacy_data_present`).
+            Arc::new(ruvio_sync::SupabaseAddonSyncTransport::new(
+                ruvio_sync::SupabaseSyncClient::new(supabase.clone())
+                    .with_migration_store(store.clone()),
+            )),
         );
 
         Ok(Self {

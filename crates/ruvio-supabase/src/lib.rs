@@ -55,7 +55,8 @@ impl SupabaseClient {
             .await
             .map_err(|e| anyhow!("rpc {name} failed: {e}"))?;
         if !(200..300).contains(&status) {
-            bail!("rpc {name} failed: HTTP {status}: {value}");
+            // scrubbed: never echo response bodies in errors
+            bail!("rpc {name} failed: HTTP {status}");
         }
         Ok(value)
     }
@@ -118,10 +119,8 @@ impl SupabaseClient {
             .await
             .map_err(|e| anyhow!("select {table} failed: {e}"))?;
         if !(200..300).contains(&(status as i32)) {
-            bail!(
-                "select {table} failed: HTTP {status}: {}",
-                String::from_utf8_lossy(&bytes)
-            );
+            // scrubbed: never echo response bodies in errors
+            bail!("select {table} failed: HTTP {status}");
         }
         let total = headers
             .get("content-range")
@@ -145,7 +144,7 @@ impl SupabaseClient {
             .await
             .map_err(|e| anyhow!("upsert {table} failed: {e}"))?;
         if !(200..300).contains(&(status as i32)) {
-            bail!("upsert {table} failed: HTTP {status}: {}", String::from_utf8_lossy(&bytes));
+            bail!("upsert {table} failed: HTTP {status}");
         }
         Ok(Value::Null)
     }
@@ -160,7 +159,7 @@ impl SupabaseClient {
             .await
             .map_err(|e| anyhow!("function {name} failed: {e}"))?;
         if !(200..300).contains(&(status as i32)) {
-            bail!("function {name} failed: HTTP {status}: {}", String::from_utf8_lossy(&bytes));
+            bail!("function {name} failed: HTTP {status}");
         }
         Ok(bytes)
     }
@@ -191,7 +190,7 @@ impl SupabaseClient {
             .await
             .map_err(|e| anyhow!("storage upload failed: {e}"))?;
         if !(200..300).contains(&(status as i32)) {
-            bail!("storage upload failed: HTTP {status}: {}", String::from_utf8_lossy(&body));
+            bail!("storage upload failed: HTTP {status}");
         }
         Ok(())
     }

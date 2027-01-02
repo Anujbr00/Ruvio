@@ -21,3 +21,4 @@ async-trait.workspace = true
 ruvio-net = { path = "../ruvio-net" }
 ruvio-config = { path = "../ruvio-config" }
 tokio.workspace = true
+serde_json.workspace = true

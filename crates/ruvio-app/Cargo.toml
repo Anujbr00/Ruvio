@@ -20,6 +20,7 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 ruvio-net = { path = "../ruvio-net" }
 ruvio-supabase = { path = "../ruvio-supabase" }
+ruvio-sync = { path = "../ruvio-sync" }
 ruvio-auth = { path = "../ruvio-auth" }
 ruvio-profiles = { path = "../ruvio-profiles" }
 ruvio-addons = { path = "../ruvio-addons" }

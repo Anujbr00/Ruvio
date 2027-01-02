@@ -315,7 +315,8 @@ fn parse_json_body<T: DeserializeOwned>(status: u16, bytes: Vec<u8>) -> NetResul
         Ok(v) => Ok((status, v)),
         Err(e) => Err(NetError::Http {
             status,
-            body: format!("invalid json: {e}; body: {}", String::from_utf8_lossy(&bytes)),
+            // scrubbed: never embed raw response bodies in errors
+            body: format!("invalid json: {e}"),
         }),
     }
 }

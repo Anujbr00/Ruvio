@@ -508,9 +508,9 @@ pub fn decode_addon_rows(value: &Value) -> Result<Vec<AddonRow>> {
 /// reachable solely through the manager's
 /// pull → merge → persist → push cycle (direct
 /// `push_addons` outside the cycle is unreachable by
-/// construction). NOT wired in `RuvioApp`: the app keeps
-/// `DisabledAddonSyncTransport` (push and pull+merge disabled
-/// per scope guard) until sync is explicitly enabled there.
+/// construction). Wired in `RuvioApp` since phase 6a:
+/// session-gated by the app's `AddonAccountProvider` and
+/// migration-gated via `with_migration_store` there.
 pub struct SupabaseAddonSyncTransport {
     client: SupabaseSyncClient,
 }
