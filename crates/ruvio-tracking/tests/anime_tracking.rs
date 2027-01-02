@@ -372,9 +372,10 @@ async fn mal_token_flow_and_sync() {
 
     let store = bundle();
     let b = bindings(store.clone()).await;
-    let key = "series:frieren:s1";
+    let t4 = target("Frieren", Some(1), Some(4));
+    let key = ruvio_tracking::myanimelist::content_key_for(&t4);
 
-    let saved = client.sync_target(&b, "series:frieren:s1", &target("Frieren", Some(1), Some(4)), true).await.expect("put 4");
+    let saved = client.sync_target(&b, &key, &t4, true).await.expect("put 4");
     assert_eq!(saved.progress, 4);
     assert_eq!(saved.status, AnimeListStatus::Watching);
     let puts = recorded.lock().expect("rec").puts.clone();
