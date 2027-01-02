@@ -133,7 +133,8 @@ impl GoTrueClient {
                 return Ok(s);
             }
         }
-        bail!("no session in auth response: {value}")
+        // scrubbed: never echo raw auth payloads (may hold tokens)
+        bail!("no session in auth response")
     }
 
     fn auth_error(status: u16, value: &Value) -> AuthErrorInfo {
@@ -214,13 +215,14 @@ impl GoTrueClient {
     pub async fn sign_out_remote(&self) -> Result<()> {
         let url = format!("{}/logout", self.auth_base());
         let builder = self.http.request(reqwest::Method::POST, &url).json(&json!({ "scope": "global" }));
-        let (status, _headers, bytes) = self
+        let (status, _headers, _bytes) = self
             .http
             .send_bounded(builder)
             .await
             .map_err(|e| anyhow::Error::from(e))?;
         if !(200..300).contains(&(status as i32)) {
-            bail!("sign out failed: HTTP {status}: {}", String::from_utf8_lossy(&bytes));
+            // scrubbed: never echo response bodies
+            bail!("sign out failed: HTTP {status}");
         }
         Ok(())
     }

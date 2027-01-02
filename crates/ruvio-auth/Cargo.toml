@@ -20,3 +20,9 @@ ruvio-net = { path = "../ruvio-net" }
 ruvio-supabase = { path = "../ruvio-supabase" }
 ruvio-storage = { path = "../ruvio-storage" }
 ruvio-config = { path = "../ruvio-config" }
+
+[dev-dependencies]
+tokio.workspace = true
+futures-util.workspace = true
+anyhow.workspace = true
+serde_json.workspace = true
