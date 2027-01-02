@@ -286,6 +286,12 @@ pub struct AuthRepository {
     wipe_local_account: AccountWipeHook,
     http: HttpCore,
     state_tx: watch::Sender<AuthState>,
+    /// Kept alive so `state_tx.send` never fails for lack of
+    /// receivers: Tokio watch drops values sent with zero
+    /// receivers, which would freeze `state()` at the initial
+    /// value until a shell subscribes. Holding one receiver
+    /// mirrors Kotlin StateFlow semantics (always holds latest).
+    _state_rx_keepalive: watch::Receiver<AuthState>,
     validated_remote_user_id: Mutex<Option<String>>,
     refresh_mutex: Mutex<()>,
 }
@@ -297,7 +303,7 @@ impl AuthRepository {
         wipe_local_account: AccountWipeHook,
     ) -> Self {
         let supabase = SupabaseClient::new(http.clone());
-        let (state_tx, _rx) = watch::channel(AuthState::Loading);
+        let (state_tx, state_rx) = watch::channel(AuthState::Loading);
         Self {
             go_true: GoTrueClient::new(http.clone()),
             supabase,
@@ -305,6 +311,7 @@ impl AuthRepository {
             wipe_local_account,
             http,
             state_tx,
+            _state_rx_keepalive: state_rx,
             validated_remote_user_id: Mutex::new(None),
             refresh_mutex: Mutex::new(()),
         }
