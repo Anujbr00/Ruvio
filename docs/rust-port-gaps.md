@@ -153,8 +153,10 @@ warnings elsewhere (warnings are not denied anywhere).
   `inferForcedSubtitleTrack`, `countryToLanguageCode`,
   `resolveContentLanguage`) have no Rust counterpart yet and therefore
   no fixtures; `sourceFilenameFromUrl`/`streamPlaybackFilename` are
-  fixtured via verbatim-body shims (real file hash-recorded in
-  `parity/SOURCES.sha256`). See `parity/README.md`.
+  fixtured via verbatim-body shims. (Cleanup after phase 6: the
+  Kotlin capture harness + `SOURCES.sha256` drift check were
+  removed; `parity/fixtures/` are frozen Rust test data. See
+  `parity/README.md`.)
 - Direction (Ruvio build plan v3, recorded 2026-12-31): the FFI target is
   UniFFI pinned exactly `uniffi = "=0.33.0"`. Callback-free surface; async
   functions become suspend functions on the Kotlin side; events via
