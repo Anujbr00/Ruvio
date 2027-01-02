@@ -102,6 +102,18 @@ Two Phase-3 findings recorded there (no mappings changed):
   **disabled in the app** and this blocker **stays** until
   sync enablement is explicitly decided and wired. The other
   domains below remain fully disabled as before.
+- **Status update (phase 6a):** enablement was decided and
+  wired for the addon domain + login — see
+  `docs/phase6-design.md`. `ruvio-app` now wires
+  `SupabaseAddonSyncTransport` (session-gated via
+  `AppAddonAccountProvider`, migration-gated via the
+  store-backed marker; logged out = no network calls, edits
+  pend locally). Loopback wire tests pin the pull/push shapes
+  and the gate. This blocker **stays open**: the other domains
+  remain disabled pending per-domain payload parity (sequence
+  in phase6-design), and a maintainer-confirmation gate for
+  third-party login/sync against the official backend applies
+  before any public release (draft: `docs/maintainer-gate.md`).
 - **What:** all 12 push/delete RPCs and all 15 pull/cursor RPCs
   in `crates/ruvio-sync/src/lib.rs`, plus the
   `SyncOrchestrator::sync_all` pull+merge+write path, return
