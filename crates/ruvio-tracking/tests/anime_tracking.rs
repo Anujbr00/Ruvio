@@ -269,7 +269,7 @@ async fn anilist_bind_add_progress_complete() {
     let saved = client.sync_target(&b, key, &target("Frieren", Some(1), Some(5)), true).await.expect("sync 5");
     assert_eq!(saved.status, AnimeListStatus::Watching);
     assert_eq!(saved.progress, 5);
-    let binding = b.get(key).await.expect("get").expect("binding saved");
+    let binding = b.get(&key).await.expect("get").expect("binding saved");
     assert_eq!(binding.anilist_media_id, Some(99));
     assert_eq!(binding.anilist_list_id, Some(7));
 
@@ -380,7 +380,7 @@ async fn mal_token_flow_and_sync() {
     assert_eq!(saved.status, AnimeListStatus::Watching);
     let puts = recorded.lock().expect("rec").puts.clone();
     assert!(puts.iter().any(|p| p.contains("num_episodes_watched=4") && p.contains("status=watching")), "puts: {puts:?}");
-    assert_eq!(b.get(key).await.expect("get").expect("binding").mal_id, Some(21));
+    assert_eq!(b.get(&key).await.expect("get").expect("binding").mal_id, Some(21));
 
     // refresh path
     let refreshed = client.refresh().await.expect("refresh");
