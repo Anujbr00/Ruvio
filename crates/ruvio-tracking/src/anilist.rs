@@ -58,7 +58,7 @@ pub struct AnilistClient {
     client: reqwest::Client,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 struct AniListTitles {
     #[serde(default)]
     romaji: Option<String>,

@@ -302,8 +302,10 @@ pub fn normalize_anime_title(title: &str) -> String {
 }
 
 fn title_jaccard(a: &str, b: &str) -> f64 {
-    let ta: std::collections::BTreeSet<&str> = normalize_anime_title(a).split_whitespace().collect();
-    let tb: std::collections::BTreeSet<&str> = normalize_anime_title(b).split_whitespace().collect();
+    let na = normalize_anime_title(a);
+    let nb = normalize_anime_title(b);
+    let ta: std::collections::BTreeSet<&str> = na.split_whitespace().collect();
+    let tb: std::collections::BTreeSet<&str> = nb.split_whitespace().collect();
     if ta.is_empty() || tb.is_empty() {
         return 0.0;
     }

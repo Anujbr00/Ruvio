@@ -12,7 +12,7 @@
 
 use anyhow::{anyhow, bail, Result};
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::sync::Mutex;
 
 use ruvio_models::*;
@@ -630,7 +630,7 @@ impl MyAnimeListClient {
     }
 
     pub async fn fetch_user_list(&self) -> Result<Vec<RemoteListEntry>> {
-        let mut fields = String::from(
+        let fields = String::from(
             "/users/@me/animelist?limit=1000&fields=id,title,media_type,num_episodes,list_status{status,score,num_episodes_watched,is_rewatching}",
         );
         let body = self.get_json(&fields).await?;
