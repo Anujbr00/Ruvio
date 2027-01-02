@@ -1,0 +1,65 @@
+name: TEMP diag (delete after use)
+
+# Temporary diagnostics: surfaces failing test names + totals as
+# workflow annotations (run logs are not reachable from the agent
+# sandbox). Delete this file once the failure is triaged.
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: temp-diag-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  diag:
+    name: TEMP test diagnostics
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: phase0-test
+      - name: Install native libraries (eframe/winit)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libx11-dev libxcursor-dev libxrandr-dev libxi-dev \
+            libxkbcommon-dev libwayland-dev libegl1-mesa-dev
+      - name: cargo test (capture)
+        id: t
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          cargo test --workspace --no-fail-fast 2>&1 | tee "$RUNNER_TEMP/test.log"
+          echo "exit=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+      - name: Dump failures as annotations
+        if: always()
+        run: |
+          L="$RUNNER_TEMP/test.log"
+          echo "TEMP-DIAG exit=${{ steps.t.outputs.exit }}"
+          awk '/^test result:/ {
+                 for (i=1; i<=NF; i++) {
+                   if ($i == "passed;") p += $(i-1);
+                   if ($i == "failed;") f += $(i-1);
+                   if ($i == "ignored;") g += $(i-1);
+                 }
+                 n++
+               }
+               END { printf "::error::SUMMARY binaries=%d passed=%d failed=%d ignored=%d\n", n, p, f, g }' "$L"
+          grep -E "^test .* FAILED$" "$L" | while IFS= read -r line; do
+            echo "::error::$line"
+          done
+          grep -E "^thread '.*panicked at" "$L" | head -20 | while IFS= read -r line; do
+            echo "::error::PANIC $line"
+          done
+          # Panic payload lines (first 2 lines after each panic header).
+          grep -A 2 -E "^thread '.*panicked at" "$L" | head -60 | while IFS= read -r line; do
+            echo "::warning::PANICMSG $line"
+          done
