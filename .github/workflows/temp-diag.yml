@@ -47,6 +47,16 @@ jobs:
           grep -E "^test result:" "$L" | while IFS= read -r line; do
             echo "::warning::TOTAL $line"
           done
+          # Single-line in-shell totals (annotation-count-proof).
+          awk '/^test result:/ {
+                 for (i=1; i<=NF; i++) {
+                   if ($i == "passed;") p += $(i-1);
+                   if ($i == "failed;") f += $(i-1);
+                   if ($i == "ignored;") g += $(i-1);
+                 }
+                 n++
+               }
+               END { printf "::error::SUMMARY binaries=%d passed=%d failed=%d ignored=%d\n", n, p, f, g }' "$L"
           grep -E "^test .* FAILED$" "$L" | while IFS= read -r line; do
             echo "::error::$line"
           done
