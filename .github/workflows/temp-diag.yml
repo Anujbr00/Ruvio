@@ -1,0 +1,31 @@
+name: TEMP diag (delete after use)
+on:
+  push:
+    branches: [arena/34f0dc40-ruvio]
+    paths:
+      - '.github/workflows/temp-diag.yml'
+      - 'crates/ruvio-tracking/**'
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Capture tracking errors
+        run: |
+          cargo check -p ruvio-tracking --all-targets --keep-going 2>&1 | grep -E "^(error|warning)" | head -60 > diag.txt || true
+          cargo test -p ruvio-tracking --no-fail-fast 2>&1 | tail -80 >> diag.txt || true
+          echo "---END---" >> diag.txt
+      - name: Commit diag back
+        run: |
+          git config user.email "diag@arena.local"; git config user.name "temp-diag"
+          git add diag.txt || true
+          git commit -m "TEMP diag output (revert with workflow)" || true
+          git push || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: diag
+          path: diag.txt
+          if-no-files-found: ignore
