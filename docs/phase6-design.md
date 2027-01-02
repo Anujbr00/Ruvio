@@ -73,6 +73,14 @@ Rust outside the smoke test), no other sync domains, no
 sign-up, no real-account run yet (throwaway-account runbook is
 step 6b polish once the maintainer gate text is filed).
 
+Verification (code commits `2881dd2`, `c1c13fd`, `b9b1a78`):
+workspace **656 passed / 0 failed / 0 ignored** (646 baseline +
+7 login + 3 wire). One latent bug found and fixed by the new
+tests: `AuthRepository::new` dropped its watch receiver, and
+Tokio watch drops sends with zero receivers, freezing
+`state()` at `Loading` until first subscribe; the receiver is
+now kept alive in the struct (StateFlow parity).
+
 ## Remaining sequence
 
 1. **6b — throwaway-account runbook + maintainer gate filed.**
