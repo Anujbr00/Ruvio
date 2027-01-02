@@ -158,7 +158,8 @@ fn decode_library_item(o: &Map<String, Value>) -> LibraryItem {
         tracking_provider_id: attribution(o).provider_id,
         tracking_provider_item_id: attribution(o).provider_item_id,
         tracking_source_url: attribution(o).source_url,
-        saved_at_epoch_ms: g_i64(o, &["saved_at_epoch_ms", "savedAtEpochMs", "saved_at"]).unwrap_or(0),
+        // Kotlin wire name is `added_at` (LibrarySyncItem.addedAt).
+        saved_at_epoch_ms: g_i64(o, &["added_at", "saved_at_epoch_ms", "savedAtEpochMs", "saved_at"]).unwrap_or(0),
         status: g_str(o, &["status"]).and_then(|s| TrackingListStatus::from_wire_value(Some(&s))),
         status_updated_at_epoch_ms: g_i64(o, &["status_updated_at", "statusUpdatedAt"]).unwrap_or(0),
     }
